@@ -195,7 +195,8 @@ jobs:
         else
           PATCH=130
         fi
-        if [ "$PATCH" -lt 130 ]; then PATCH=130; fi
+        # O aplicativo instalado já está na 1.0.965; a próxima release precisa ser superior.
+        if [ "$PATCH" -lt 965 ]; then PATCH=965; fi
         NEXT_PATCH=$((PATCH + 1))
         NEXT_TAG="v1.0.$NEXT_PATCH"
         # Reserve the tag atomically: parallel merged builds must not overwrite one APK version.
