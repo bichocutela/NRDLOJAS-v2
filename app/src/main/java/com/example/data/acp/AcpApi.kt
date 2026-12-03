@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 internal class AcpUnauthorized : IOException("Confirme novamente seu acesso à ACP.")
 internal class AcpFailure(message: String) : IOException(message)
 
-/** Isolated NextAuth session; never changes NRD/Firebase/Nossa Gente authentication. */
+/** Isolated NextAuth session; never changes NRD/Firebase/Área Restrita authentication. */
 internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient.Builder = OkHttpClient.Builder(),
     private val bundledLogin: String = "", private val bundledPassword: String = "",
     private val gateway: AcpGatewayClient? = null) {

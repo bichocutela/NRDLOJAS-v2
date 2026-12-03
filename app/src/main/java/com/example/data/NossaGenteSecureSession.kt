@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Persiste somente o token de sessão do Nossa Gente, cifrado com uma chave AES
+ * Persiste somente o token de sessão do Área Restrita, cifrado com uma chave AES
  * mantida pelo Android Keystore. CPF e senha nunca são gravados no aparelho.
  */
 internal class NossaGenteSecureSession(context: Context) {

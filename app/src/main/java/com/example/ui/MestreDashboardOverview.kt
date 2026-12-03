@@ -408,7 +408,7 @@ internal fun MestreSettingsHub(
     Spacer(modifier = Modifier.height(6.dp))
     PanelAreaCard(
         title = "Inserir Escala",
-        description = "Ler foto, conferir matrículas na Nossa Gente e publicar folgas",
+        description = "Ler foto, conferir matrículas na Área Restrita e publicar folgas",
         icon = Icons.Default.CalendarMonth,
         onClick = onOpenWorkSchedule
     )

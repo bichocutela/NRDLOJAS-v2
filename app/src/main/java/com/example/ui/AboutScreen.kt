@@ -135,7 +135,7 @@ fun AboutScreen(onNavigateBack: () -> Unit, updateRequired: Boolean = false) {
             )
             
             LinkText(
-                text = "App Nossa Gente: ",
+                text = "App Área Restrita: ",
                 linkText = "https://app.nordestao.com.br/",
                 url = "https://app.nordestao.com.br/",
                 uriHandler = uriHandler

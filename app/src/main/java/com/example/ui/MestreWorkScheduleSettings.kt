@@ -249,7 +249,7 @@ internal fun MestreWorkScheduleSettings() {
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Inserir Escala", style = MaterialTheme.typography.headlineSmall)
-        Text("Escolha foto, cadastro manual ou texto. Revise os dias, confirme a matrícula na Nossa Gente e salve cada funcionário.", style = MaterialTheme.typography.bodyMedium)
+        Text("Escolha foto, cadastro manual ou texto. Revise os dias, confirme a matrícula na Área Restrita e salve cada funcionário.", style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { imagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) {
                 Text("Foto", maxLines = 1)
@@ -419,7 +419,7 @@ internal fun MestreWorkScheduleSettings() {
                                 TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Fechar" else if (row.verified) "Ver/Corrigir" else "Corrigir") }
                             }
                             if (expanded) {
-                                Text(if (row.verified) "✓ Matrícula confirmada pela Nossa Gente" else "Matrícula pendente de confirmação",
+                                Text(if (row.verified) "✓ Matrícula confirmada pela Área Restrita" else "Matrícula pendente de confirmação",
                                     color = if (row.verified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.labelMedium)
                                 OutlinedTextField(row.name, { employees[index] = row.copy(name = it, verified = false); matchedName = null }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
@@ -449,7 +449,7 @@ internal fun MestreWorkScheduleSettings() {
                                 if (editVacation) ScheduleDayGrid(row.vacationDays, month.toIntOrNull(), year.toIntOrNull()) { day ->
                                     employees[index] = row.copy(vacationDays = row.vacationDays.toggle(day))
                                 }
-                                Text("A conferência consulta o cadastro de colaboradores com a sessão Nossa Gente autenticada em Meu Perfil.",
+                                Text("A conferência consulta o cadastro de colaboradores com a sessão Área Restrita autenticada em Meu Perfil.",
                                     style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     scope.launch {
@@ -457,7 +457,7 @@ internal fun MestreWorkScheduleSettings() {
                                         val result = NossaGenteApi(context.applicationContext)
                                             .findEmployeeByRegistration(row.registration)
                                         when (result) {
-                                            NossaGenteDirectoryResult.Unauthorized -> message = "Entre no Nossa Gente para consultar a matrícula."
+                                            NossaGenteDirectoryResult.Unauthorized -> message = "Entre no Área Restrita para consultar a matrícula."
                                             is NossaGenteDirectoryResult.Error -> message = result.message
                                             is NossaGenteDirectoryResult.Success -> {
                                                 val official = result.employees.firstOrNull {
@@ -470,7 +470,7 @@ internal fun MestreWorkScheduleSettings() {
                                         }
                                         busy = false
                                     }
-                                }, enabled = !busy && row.registration.isNotBlank()) { Text("Consultar matrícula na Nossa Gente") }
+                                }, enabled = !busy && row.registration.isNotBlank()) { Text("Consultar matrícula na Área Restrita") }
                                 matchedName?.let { official ->
                                     Text("Funcionário encontrado: $official", color = MaterialTheme.colorScheme.primary)
                                     Button(onClick = {

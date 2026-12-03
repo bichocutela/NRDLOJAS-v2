@@ -22,7 +22,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** Cliente mínimo para autenticar e consultar promoções da Nossa Gente.
+/** Cliente mínimo para autenticar e consultar promoções da Área Restrita.
  *  A senha é usada somente na requisição de login e nunca é persistida.
  */
 class NossaGenteApi(context: Context) {
@@ -84,7 +84,7 @@ class NossaGenteApi(context: Context) {
                 NossaGenteLoginResult.Success
             }
         } catch (_: Exception) {
-            NossaGenteLoginResult.Error("Não foi possível conectar ao Nossa Gente. Tente novamente.")
+            NossaGenteLoginResult.Error("Não foi possível conectar ao Área Restrita. Tente novamente.")
         }
     }
 
@@ -92,7 +92,7 @@ class NossaGenteApi(context: Context) {
         fetchPromotionsOnce(allowSavedCredentialRecovery = true)
     }
 
-    /** Endpoint confirmado no APK oficial do Nossa Gente: GET /ponto?limit=. */
+    /** Endpoint confirmado no APK oficial do Área Restrita: GET /ponto?limit=. */
     suspend fun fetchPoint(limit: Int = 100): NossaGentePointResult = withContext(Dispatchers.IO) {
         fetchPointOnce(limit.coerceIn(1, 100), allowSavedCredentialRecovery = true)
     }
@@ -102,7 +102,7 @@ class NossaGenteApi(context: Context) {
         fetchEmployeeProfileOnce(allowSavedCredentialRecovery = true)
     }
 
-    /** /me is the authoritative identity of the active Nossa Gente session. */
+    /** /me is the authoritative identity of the active Área Restrita session. */
     suspend fun verifyCurrentEmployeeRegistration(registration: String): NossaGenteDirectoryResult {
         val expected = registration.filter(Char::isDigit)
         if (expected.isBlank()) return NossaGenteDirectoryResult.Error("Informe uma matrícula antes de consultar.")
@@ -113,16 +113,16 @@ class NossaGenteApi(context: Context) {
         }
     }
 
-    /** Consulta o cadastro de colaboradores com a sessão Nossa Gente do Mestre. */
+    /** Consulta o cadastro de colaboradores com a sessão Área Restrita do Mestre. */
     suspend fun findEmployeeByRegistration(registration: String): NossaGenteDirectoryResult = withContext(Dispatchers.IO) {
         val expected = registration.filter(Char::isDigit)
         if (expected.isBlank()) return@withContext NossaGenteDirectoryResult.Error("Informe uma matrícula antes de consultar.")
         findEmployeeByRegistrationOnce(expected, allowSavedCredentialRecovery = true)
     }
 
-    /** Recupera somente a escala da identidade Nossa Gente confirmada no servidor. */
+    /** Recupera somente a escala da identidade Área Restrita confirmada no servidor. */
     suspend fun fetchMyWorkSchedules(): Result<List<WorkSchedule>> = withContext(Dispatchers.IO) {
-        val token = currentToken() ?: return@withContext Result.failure(IllegalStateException("Entre no Nossa Gente para recuperar suas folgas."))
+        val token = currentToken() ?: return@withContext Result.failure(IllegalStateException("Entre no Área Restrita para recuperar suas folgas."))
         runCatching {
             val supabaseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
             val supabaseKey = BuildConfig.SUPABASE_ANON_KEY.trim()
@@ -158,7 +158,7 @@ class NossaGenteApi(context: Context) {
 
     /** Persiste somente as folgas da matrícula retornada pelo /me autenticado. */
     suspend fun saveMyScheduleDaysOff(year: Int, month: Int, days: List<Int>): Result<Unit> = withContext(Dispatchers.IO) {
-        val token = currentToken() ?: return@withContext Result.failure(IllegalStateException("Entre no Nossa Gente para salvar suas folgas."))
+        val token = currentToken() ?: return@withContext Result.failure(IllegalStateException("Entre no Área Restrita para salvar suas folgas."))
         if (year !in 2000..2100 || month !in 1..12) return@withContext Result.failure(IllegalArgumentException("Mês e ano inválidos."))
         val lastDay = java.util.GregorianCalendar(year, month - 1, 1).getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
         val validDays = days.distinct().sorted()
@@ -187,7 +187,7 @@ class NossaGenteApi(context: Context) {
 
     /** Uploads the authenticated employee's monthly roster photo, then attaches it to that month. */
     suspend fun saveMyRosterPhoto(uri: Uri, registration: String, year: Int, month: Int): Result<String> = withContext(Dispatchers.IO) {
-        val token = currentToken() ?: return@withContext Result.failure(IllegalStateException("Entre no Nossa Gente para registrar a foto."))
+        val token = currentToken() ?: return@withContext Result.failure(IllegalStateException("Entre no Área Restrita para registrar a foto."))
         val digits = registration.filter(Char::isDigit)
         if (digits.isBlank() || year !in 2000..2100 || month !in 1..12) {
             return@withContext Result.failure(IllegalArgumentException("Matrícula, mês ou ano inválidos."))
@@ -262,7 +262,7 @@ class NossaGenteApi(context: Context) {
                     return NossaGenteDirectoryResult.Unauthorized
                 }
                 if (response.code == 403) return NossaGenteDirectoryResult.Error(
-                    "Sua conta Nossa Gente não tem permissão para consultar o cadastro de colaboradores. Solicite acesso à API para o Mestre."
+                    "Sua conta Área Restrita não tem permissão para consultar o cadastro de colaboradores. Solicite acesso à API para o Mestre."
                 )
                 if (!response.successful) return NossaGenteDirectoryResult.Error(
                     "A consulta de colaboradores falhou (HTTP ${response.code}). Tente novamente."
@@ -278,7 +278,7 @@ class NossaGenteApi(context: Context) {
                     return NossaGenteDirectoryResult.Success(listOf(it))
                 }
                 if (!parsed.hasNext) return NossaGenteDirectoryResult.Error(
-                    "Matrícula $expected não encontrada no cadastro de colaboradores da Nossa Gente."
+                    "Matrícula $expected não encontrada no cadastro de colaboradores da Área Restrita."
                 )
             }
             NossaGenteDirectoryResult.Error("A consulta atingiu o limite de páginas. A matrícula ainda não foi confirmada.")
@@ -303,7 +303,7 @@ class NossaGenteApi(context: Context) {
 
             var profile = parseEmployeeProfile(meResponse.body)
             if (profile.name.isNullOrBlank() && profile.admissionDate.isNullOrBlank()) {
-                return NossaGenteProfileResult.Error("O Nossa Gente não retornou os dados do colaborador.")
+                return NossaGenteProfileResult.Error("O Área Restrita não retornou os dados do colaborador.")
             }
 
             runCatching {
@@ -323,7 +323,7 @@ class NossaGenteApi(context: Context) {
     /**
      * Foto autenticada do colaborador.
      *
-     * O APK oficial do Nossa Gente não depende de uma URL dentro do GET /me:
+     * O APK oficial do Área Restrita não depende de uma URL dentro do GET /me:
      * ele possui o endpoint dedicado GET /me/foto. Por isso este método consulta
      * primeiro esse endpoint e usa a URL do perfil apenas como compatibilidade.
      */
@@ -560,7 +560,7 @@ class NossaGenteApi(context: Context) {
         data object Unauthorized : ProfilePhotoEndpointResult
     }
 
-    /** Banco de horas do Nossa Gente. O contrato oficial usa SALDOTOTAL e MESES. */
+    /** Banco de horas do Área Restrita. O contrato oficial usa SALDOTOTAL e MESES. */
     suspend fun fetchHours(): NossaGenteHoursResult = withContext(Dispatchers.IO) {
         fetchHoursOnce(allowSavedCredentialRecovery = true)
     }
@@ -583,7 +583,7 @@ class NossaGenteApi(context: Context) {
         }
     }
 
-    /** Convênio e compras do usuário, usando os mesmos endpoints do app Nossa Gente. */
+    /** Convênio e compras do usuário, usando os mesmos endpoints do app Área Restrita. */
     suspend fun fetchBenefit(): NossaGenteBenefitResult = withContext(Dispatchers.IO) {
         fetchBenefitOnce(allowSavedCredentialRecovery = true)
     }
@@ -1072,7 +1072,7 @@ class NossaGenteApi(context: Context) {
                 }
                 val promotions = parsePromotions(body)
                 if (body.isBlank() || (promotions.isEmpty() && !isEmptyPromotionsPayload(body))) {
-                    return NossaGentePromotionsResult.Error("O Nossa Gente respondeu em um formato inesperado. Tente novamente.")
+                    return NossaGentePromotionsResult.Error("O Área Restrita respondeu em um formato inesperado. Tente novamente.")
                 }
                 NossaGentePromotionsResult.Success(
                     promotions = promotions,
@@ -1411,10 +1411,10 @@ internal fun matchAuthenticatedProfile(profile: EmployeeProfile, registration: S
     val actual = profile.registration?.filter(Char::isDigit).orEmpty()
     return when {
         actual.isBlank() -> NossaGenteDirectoryResult.Error(
-            "A API Nossa Gente não informou a matrícula desta sessão. Não é possível confirmar este funcionário."
+            "A API Área Restrita não informou a matrícula desta sessão. Não é possível confirmar este funcionário."
         )
         actual != expected -> NossaGenteDirectoryResult.Error(
-            "A sessão Nossa Gente está em ${profile.name ?: "outro funcionário"} (matrícula $actual). " +
+            "A sessão Área Restrita está em ${profile.name ?: "outro funcionário"} (matrícula $actual). " +
                 "Entre com os dados da matrícula $expected no Meu Perfil para confirmar este registro."
         )
         profile.name.isNullOrBlank() -> NossaGenteDirectoryResult.Error(
@@ -1524,7 +1524,7 @@ internal fun nossaGenteLoginErrorMessage(code: Int, body: String): String {
         serverCode == "app_atualizacao_necessaria" -> "A integração de acesso precisa ser atualizada. Avise o Mestre."
         serverCode.startsWith("seguranca_") || serverCode == "configuracao_seguranca_invalida" -> "Não foi possível validar o acesso ao serviço. Avise o Mestre."
         serverCode in setOf("login_email_nao_confirmado", "email_nao_verificado") -> "Confirme seu e-mail no aplicativo oficial antes de entrar."
-        serverCode.contains("bloque") -> "Acesso bloqueado. Procure o suporte do Nossa Gente."
+        serverCode.contains("bloque") -> "Acesso bloqueado. Procure o suporte do Área Restrita."
         code == 429 || serverCode.contains("rate_limit") -> "Muitas tentativas. Aguarde um pouco e tente novamente."
         serverCode in setOf("dados_invalidos", "credenciais_invalidas", "login_invalido") || code == 401 -> "CPF ou senha incorretos."
         code == 403 -> "O serviço não autorizou este acesso. Avise o Mestre."

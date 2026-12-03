@@ -124,7 +124,7 @@ object FirebaseService {
     /** Saves one API-confirmed employee while preserving every other row in the month. */
     suspend fun publishVerifiedWorkScheduleEmployee(year: Int, month: Int, row: WorkScheduleEmployee): Boolean {
         if (!row.verified || row.registration.isBlank() || month !in 1..12 || year !in 2000..2100) {
-            lastError = "Confirme a matrícula na Nossa Gente e informe mês/ano válidos."
+            lastError = "Confirme a matrícula na Área Restrita e informe mês/ano válidos."
             return false
         }
         if (!prepareManagementWrite("publicar folgas do funcionário")) return false

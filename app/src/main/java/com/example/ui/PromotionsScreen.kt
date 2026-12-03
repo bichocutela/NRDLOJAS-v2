@@ -212,10 +212,10 @@ fun PromotionsLoginScreen(
                 modifier = Modifier.size(48.dp)
             )
             Spacer(Modifier.height(12.dp))
-            Text("Entre com o mesmo acesso do Nossa Gente", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text("Entre com o mesmo acesso do Área Restrita", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Use seu CPF e sua senha do Nossa Gente. Se quiser, você pode salvar o acesso neste aparelho para não precisar digitar toda vez.",
+                "Use seu CPF e sua senha do Área Restrita. Se quiser, você pode salvar o acesso neste aparelho para não precisar digitar toda vez.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
@@ -244,7 +244,7 @@ fun PromotionsLoginScreen(
                     Column(Modifier.padding(end = 12.dp)) {
                         Text("Ativar Meu Perfil", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Sincronizar ponto e convênio do Nossa Gente neste aparelho.",
+                            "Sincronizar ponto e convênio do Área Restrita neste aparelho.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

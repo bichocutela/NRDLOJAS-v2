@@ -282,7 +282,7 @@ fun MyPointScreen(
                     if (loading) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Default.Refresh, "Atualizar dados do Nossa Gente")
+                        Icon(Icons.Default.Refresh, "Atualizar dados do Área Restrita")
                     }
                 }
                 IconButton(
@@ -825,7 +825,7 @@ private fun EmployeeProfileCard(
                         color = palette?.let { if (glassEnabled) it.text else it.heroText } ?: MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "Dados sincronizados com o Nossa Gente",
+                        "Dados sincronizados com o Área Restrita",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette?.let { if (glassEnabled) it.secondaryText else it.heroSecondaryText } ?: MaterialTheme.colorScheme.onSurfaceVariant
                     )

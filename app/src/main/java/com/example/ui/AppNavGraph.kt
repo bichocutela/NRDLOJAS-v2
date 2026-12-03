@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
@@ -334,6 +335,12 @@ fun AppNavGraph(
                         scope.launch { drawerState.close() }
                         navController.navigate("promotions")
                     },
+                    onGoToRestricted = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate(if (nossaGenteApi.hasSession()) "restricted_hub" else "restricted_prompt") {
+                            launchSingleTop = true
+                        }
+                    },
                     onGoToMyPoint = {
                         scope.launch { drawerState.close() }
                         openProfileSection("profile")
@@ -448,6 +455,118 @@ fun AppNavGraph(
                         LaunchedEffect(Unit) {
                             navController.navigate("promotions") { popUpTo("promotions_login") { inclusive = true }; launchSingleTop = true }
                         }
+                    }
+                }
+                composable("restricted_prompt") {
+                    RestrictedAccessPromptScreen(
+                        onYes = {
+                            navController.navigate("restricted_login") {
+                                popUpTo("restricted_prompt") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
+                        onNo = { navController.navigateToSearch() },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+                composable("restricted_login") {
+                    PromotionsLoginScreen(
+                        api = nossaGenteApi,
+                        title = "Acesso Restrito",
+                        onNavigateBack = { navController.popBackStack() },
+                        onLoginSuccess = {
+                            // O acesso Restrito sempre entrega o Meu Perfil após autenticar.
+                            profileEnabled = true
+                            promotionsEnabled = true
+                            nossaGenteCredentialStore.setProfileEnabled(true)
+                            nossaGenteCredentialStore.setPromotionsEnabled(true)
+                            navController.navigate("restricted_hub") {
+                                popUpTo("restricted_login") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    )
+                }
+                composable("restricted_hub") {
+                    if (!nossaGenteApi.hasSession()) {
+                        LaunchedEffect(Unit) {
+                            navController.navigate("restricted_login") {
+                                popUpTo("restricted_hub") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        RestrictedHubScreen(
+                            onOpenProfile = { navController.navigate("restricted_profile") },
+                            onOpenPromotions = { navController.navigate("restricted_promotions") },
+                            onNavigateBack = { navController.popBackStack() },
+                            onLogout = {
+                                nossaGenteApi.logout()
+                                nossaGenteCredentialStore.clear()
+                                nossaGenteCredentialStore.setProfileEnabled(false)
+                                nossaGenteCredentialStore.setPromotionsEnabled(false)
+                                profileEnabled = false
+                                promotionsEnabled = false
+                                navController.navigate("search") {
+                                    popUpTo("restricted_hub") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                }
+                composable("restricted_profile") {
+                    if (!nossaGenteApi.hasSession()) {
+                        LaunchedEffect(Unit) {
+                            navController.navigate("restricted_login") {
+                                popUpTo("restricted_profile") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        MyPointScreen(
+                            api = nossaGenteApi,
+                            onNavigateBack = { navController.popBackStack() },
+                            onSignOut = {
+                                nossaGenteApi.logout()
+                                nossaGenteCredentialStore.clear()
+                                nossaGenteCredentialStore.setProfileEnabled(false)
+                                nossaGenteCredentialStore.setPromotionsEnabled(false)
+                                profileEnabled = false
+                                promotionsEnabled = false
+                                navController.navigate("search") {
+                                    popUpTo("restricted_profile") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+                }
+                composable("restricted_promotions") {
+                    if (!nossaGenteApi.hasSession()) {
+                        LaunchedEffect(Unit) {
+                            navController.navigate("restricted_login") {
+                                popUpTo("restricted_promotions") { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        PromotionsScreen(
+                            api = nossaGenteApi,
+                            onNavigateBack = { navController.popBackStack() },
+                            onLogout = {
+                                nossaGenteApi.logout()
+                                nossaGenteCredentialStore.clear()
+                                nossaGenteCredentialStore.setProfileEnabled(false)
+                                nossaGenteCredentialStore.setPromotionsEnabled(false)
+                                profileEnabled = false
+                                promotionsEnabled = false
+                                navController.navigate("search") {
+                                    popUpTo("restricted_promotions") { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
                     }
                 }
                 composable(
@@ -785,6 +904,7 @@ fun LoginDrawerContent(
     onLogout: () -> Unit,
     onGoToAdmin: () -> Unit,
     onGoToPromotions: () -> Unit,
+    onGoToRestricted: () -> Unit,
     onGoToMyPoint: () -> Unit,
     onGoToSettings: () -> Unit,
     onGoToEncartes: () -> Unit,
@@ -1110,6 +1230,13 @@ fun LoginDrawerContent(
             label = "Promoções",
             icon = Icons.Default.LocalOffer,
             onClick = onGoToPromotions
+        )
+        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
+        DrawerActionButton(
+            label = "Restrito",
+            icon = Icons.Default.Lock,
+            onClick = onGoToRestricted,
+            emphasized = expressive
         )
         Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         if (showFlyers) DrawerActionButton(label = "Encartes", icon = Icons.Default.MenuBook, onClick = onGoToEncartes)
