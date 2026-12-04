@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
@@ -334,12 +333,6 @@ fun AppNavGraph(
                     onGoToPromotions = {
                         scope.launch { drawerState.close() }
                         navController.navigate("promotions")
-                    },
-                    onGoToRestricted = {
-                        scope.launch { drawerState.close() }
-                        navController.navigate(if (nossaGenteApi.hasSession()) "restricted_hub" else "restricted_prompt") {
-                            launchSingleTop = true
-                        }
                     },
                     onGoToMyPoint = {
                         scope.launch { drawerState.close() }
@@ -904,7 +897,6 @@ fun LoginDrawerContent(
     onLogout: () -> Unit,
     onGoToAdmin: () -> Unit,
     onGoToPromotions: () -> Unit,
-    onGoToRestricted: () -> Unit,
     onGoToMyPoint: () -> Unit,
     onGoToSettings: () -> Unit,
     onGoToEncartes: () -> Unit,
@@ -1230,13 +1222,6 @@ fun LoginDrawerContent(
             label = "Promoções",
             icon = Icons.Default.LocalOffer,
             onClick = onGoToPromotions
-        )
-        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        DrawerActionButton(
-            label = "Restrito",
-            icon = Icons.Default.Lock,
-            onClick = onGoToRestricted,
-            emphasized = expressive
         )
         Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         if (showFlyers) DrawerActionButton(label = "Encartes", icon = Icons.Default.MenuBook, onClick = onGoToEncartes)
