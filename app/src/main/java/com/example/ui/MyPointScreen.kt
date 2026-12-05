@@ -1,7 +1,6 @@
 package com.example.ui
 
 import android.graphics.BitmapFactory
-import android.net.Uri
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -420,9 +419,6 @@ fun MyPointScreen(
                     ProfileNotificationSwitch("Folgas manuais: véspera e no dia", manualDayOffReminders) { requestNotificationPermission(it); clockRepository.setDayOffReminders(it) }
                     Text("Os avisos usam sua jornada e as folgas do perfil ou marcadas no ponto. Ao tocar, o ponto abre automaticamente. Horário do almoço: configure em Meu ponto → Escalas, lembretes e compensações.", style = MaterialTheme.typography.bodySmall)
                     Text("Os lembretes precisam da permissão de notificações e podem atrasar com economia de bateria.", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { val intent = if (android.os.Build.VERSION.SDK_INT >= 26) android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        else android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                        context.startActivity(intent) }) { Text("Permissões e canais do Android") }
                     TextButton(onClick = { showProfileNotificationSettings = false }) { Text("Concluir") }
                 }
             }
