@@ -29,17 +29,19 @@ internal object FirebaseEncartesSource {
             )
             leaflet.takeIf {
                 it.id > 0 && it.isActive() &&
-                    isTrustedAsset(it.pdf, ".pdf") && isTrustedAsset(it.image, ".png")
+                    isTrustedAsset(it.pdf, setOf(".pdf")) && isTrustedAsset(it.image, IMAGE_SUFFIXES)
             }
         }.distinctBy { it.id }
             .sortedWith(compareByDescending<StoreEncarte> { it.startDate }.thenBy { it.id })
     }
 
-    private fun isTrustedAsset(raw: String, suffix: String): Boolean = runCatching {
+    private val IMAGE_SUFFIXES = setOf(".png", ".jpg", ".jpeg", ".webp")
+
+    private fun isTrustedAsset(raw: String, suffixes: Set<String>): Boolean = runCatching {
         val uri = URI(raw)
         uri.scheme == "https" &&
             uri.host == "datalakeidever.blob.core.windows.net" &&
             uri.userInfo == null && uri.port == -1 &&
-            uri.path.lowercase(Locale.ROOT).endsWith(suffix)
+            suffixes.any { uri.path.lowercase(Locale.ROOT).endsWith(it) }
     }.getOrDefault(false)
 }

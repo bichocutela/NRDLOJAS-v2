@@ -16,10 +16,10 @@ is retained after a failed refresh. A source outage yields 503 and the app offer
 The app refreshes on opening/resuming and every minute while visible. The effective
 source delay is up to five minutes plus one polling interval/network latency.
 
-Only editions available to a known Natal metropolitan store are included. Mossoró-only
-editions are excluded; a nationwide/shared edition remains eligible for Natal.
-Names alone are never used to deduplicate; the source ID identifies an edition.
-Invalid, future and expired entries are excluded. RN timestamps are UTC-03:00.
+Every valid active edition published by the source is included, without filtering by
+store or city; the NRD must mirror the source catalog. Names alone are never used to
+deduplicate; the source ID identifies an edition. Invalid, future and expired entries
+are excluded. RN timestamps are UTC-03:00.
 The Android client also checks validity so a warm cache cannot show an expired leaflet.
 
 Public asset URLs must use HTTPS and `datalakeidever.blob.core.windows.net`. Covers and

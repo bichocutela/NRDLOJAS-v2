@@ -35,10 +35,10 @@ for (const target of targets) {
   if (target.array === 'tabloids') {
     for (const item of parsed.tabloids) {
       if (!Number.isSafeInteger(item.id) || item.id <= 0) throw Error('Invalid tabloid id');
-      for (const [field, ext] of [['uri','.pdf'],['image','.png']]) {
+      for (const [field, extensions] of [['uri',['.pdf']],['image',['.png','.jpg','.jpeg','.webp']]]) {
         const url = new URL(item[field]);
         if (url.protocol !== 'https:' || url.hostname !== 'datalakeidever.blob.core.windows.net' ||
-            url.username || url.password || url.port || !url.pathname.toLowerCase().endsWith(ext)) {
+            url.username || url.password || url.port || !extensions.some(ext => url.pathname.toLowerCase().endsWith(ext))) {
           throw Error('Untrusted tabloid asset');
         }
       }

@@ -51,7 +51,7 @@ object EncartesRepository {
                             val item = array.getJSONObject(index)
                             val encarte = StoreEncarte(item.getLong("id"), item.getString("name"),
                                 item.getString("startDate"), item.getString("endDate"), item.getString("uri"), item.getString("image"))
-                            encarte.takeIf { e -> e.isActive() && safeAsset(e.pdf, ".pdf") && safeAsset(e.image, ".png") }
+                            encarte.takeIf { e -> e.isActive() && safeAsset(e.pdf, setOf(".pdf")) && safeAsset(e.image, IMAGE_SUFFIXES) }
                         }.distinctBy { it.id }.sortedWith(compareByDescending<StoreEncarte> { it.startDate }.thenBy { it.id })
                     }
                 }
@@ -59,9 +59,11 @@ object EncartesRepository {
             }
         })
     }
-    private fun safeAsset(raw: String, suffix: String): Boolean = runCatching {
+    private val IMAGE_SUFFIXES = setOf(".png", ".jpg", ".jpeg", ".webp")
+
+    private fun safeAsset(raw: String, suffixes: Set<String>): Boolean = runCatching {
         val uri = java.net.URI(raw)
         uri.scheme == "https" && uri.host == "datalakeidever.blob.core.windows.net" &&
-            uri.userInfo == null && uri.port == -1 && uri.path.lowercase(Locale.ROOT).endsWith(suffix)
+            uri.userInfo == null && uri.port == -1 && suffixes.any { uri.path.lowercase(Locale.ROOT).endsWith(it) }
     }.getOrDefault(false)
 }
