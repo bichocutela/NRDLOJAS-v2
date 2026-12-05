@@ -739,6 +739,9 @@ private fun ResearchDayDialog(year: Int, month: Int, day: Int, initialValue: Int
                     value = text,
                     onValueChange = { value -> if (value.all(Char::isDigit) && value.length <= 5) text = value },
                     label = { Text("Quantidade") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    ),
                     singleLine = true
                 )
                 if (initialValue > 0) Text("Digite 0 para remover o registro do dia.", style = MaterialTheme.typography.bodySmall)
