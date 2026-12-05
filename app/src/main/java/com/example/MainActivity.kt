@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
             val remoteLauncherIcon by remoteLauncherIconFlow
                 .collectAsState(initial = com.example.data.RemoteLauncherIconSettings())
             LaunchedEffect(remoteLauncherIcon) {
+                if (remoteLauncherIcon.revision <= 0L) return@LaunchedEffect
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.example.util.AppIconManager.applyRemoteIcon(applicationContext, remoteLauncherIcon)
                 }

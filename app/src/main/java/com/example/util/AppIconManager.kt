@@ -33,6 +33,10 @@ object AppIconManager {
     /** Aplica o último agendamento válido mesmo quando o app estiver sem internet. */
     fun applyLastKnownRemoteIcon(context: Context): Boolean {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!preferences.contains(SAVED_THEME)) {
+            Log.d(TAG, "Nenhum estado remoto salvo; aguardando leitura do Firestore")
+            return false
+        }
         return applyRemoteIcon(
             context,
             RemoteLauncherIconSettings(

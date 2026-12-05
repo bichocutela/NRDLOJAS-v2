@@ -40,6 +40,11 @@ class MyApplication : Application(), ImageLoaderFactory {
             Log.d("MyApplication", "Firebase initialized manually")
             applicationScope.launch {
                 com.example.data.FirebaseService.fetchLauncherIconSettings()?.let { settings ->
+                    Log.i(
+                        "MyApplication",
+                        "Configuração remota do launcher recebida: theme=${settings.theme}, " +
+                            "start=${settings.startDate}, end=${settings.endDate}, revision=${settings.revision}"
+                    )
                     com.example.util.AppIconManager.applyRemoteIcon(this@MyApplication, settings)
                 }
                 if (!com.example.data.DeviceInstallationTracker.register(this@MyApplication)) {

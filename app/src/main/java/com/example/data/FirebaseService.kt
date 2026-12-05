@@ -1091,7 +1091,13 @@ object FirebaseService {
     suspend fun fetchLauncherIconSettings(): RemoteLauncherIconSettings? = withContext(Dispatchers.IO) {
         if (!isFirebaseConfigured()) return@withContext null
         runCatching {
-            val snapshot = FirebaseFirestore.getInstance().collection("config").document("appSettings").get().await()
+            val reference = FirebaseFirestore.getInstance().collection("config").document("appSettings")
+            val snapshot = try {
+                reference.get(com.google.firebase.firestore.Source.SERVER).await()
+            } catch (serverError: Exception) {
+                Log.w("FirebaseService", "Leitura do ícone no servidor falhou; usando cache local", serverError)
+                reference.get(com.google.firebase.firestore.Source.CACHE).await()
+            }
             RemoteLauncherIconSettings(
                 theme = snapshot.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
                 startDate = snapshot.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
