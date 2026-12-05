@@ -62,7 +62,8 @@ private val launcherIconOptions = listOf(
 
 @Composable
 internal fun MestreLauncherIconSettings() {
-    val remote by FirebaseService.observeLauncherIconSettings().collectAsState(initial = RemoteLauncherIconSettings())
+    val remoteFlow = remember { FirebaseService.observeLauncherIconSettings() }
+    val remote by remoteFlow.collectAsState(initial = RemoteLauncherIconSettings())
     var selectedTheme by remember(remote.theme) { mutableStateOf(remote.theme) }
     var startDate by remember(remote.startDate) { mutableStateOf(remote.startDate.orEmpty()) }
     var endDate by remember(remote.endDate) { mutableStateOf(remote.endDate.orEmpty()) }

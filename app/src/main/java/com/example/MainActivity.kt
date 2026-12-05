@@ -214,7 +214,8 @@ class MainActivity : ComponentActivity() {
                 .collectAsState(initial = false)
             val remoteAppearance by com.example.data.FirebaseService.observeAppearanceSettings()
                 .collectAsState(initial = AppearanceSettings())
-            val remoteLauncherIcon by com.example.data.FirebaseService.observeLauncherIconSettings()
+            val remoteLauncherIconFlow = remember { com.example.data.FirebaseService.observeLauncherIconSettings() }
+            val remoteLauncherIcon by remoteLauncherIconFlow
                 .collectAsState(initial = com.example.data.RemoteLauncherIconSettings())
             LaunchedEffect(remoteLauncherIcon) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
