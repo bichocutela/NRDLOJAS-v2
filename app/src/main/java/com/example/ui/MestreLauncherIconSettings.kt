@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.example.R
 import com.example.data.FirebaseService
 import com.example.data.RemoteLauncherIconSettings
+import com.example.util.AppIconManager
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -71,6 +72,7 @@ internal fun MestreLauncherIconSettings() {
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var diagnostic by remember { mutableStateOf(AppIconManager.diagnose(context, remote)) }
     val selected = launcherIconOptions.firstOrNull { it.key == selectedTheme } ?: launcherIconOptions.first()
 
     fun openDatePicker(current: String, onSelected: (String) -> Unit) {
@@ -192,6 +194,30 @@ internal fun MestreLauncherIconSettings() {
                 Text(if (saving) "Publicando..." else "Publicar agendamento para todos")
             }
             message?.let { Text(it, color = if (it.startsWith("Ícone")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Diagnóstico do launcher", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Dados reais recebidos e retornados pelo Android. Toque em atualizar depois de abrir o app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Firestore: tema=${diagnostic.remoteTheme}, início=${diagnostic.remoteStartDate ?: "-"}, fim=${diagnostic.remoteEndDate ?: "-"}, revisão=${diagnostic.remoteRevision}")
+            Text("Esperado: ${diagnostic.expectedTheme} → ${diagnostic.expectedAlias}")
+            Text("Habilitados agora: ${diagnostic.enabledAliases.joinToString().ifBlank { "nenhum" }}")
+            Text("Resultado da última aplicação: ${diagnostic.lastResult}")
+            Text("Último alias solicitado: ${diagnostic.lastAlias}")
+            Text("Último erro: ${diagnostic.lastError}")
+            Text("Estados dos aliases:", fontWeight = FontWeight.SemiBold)
+            diagnostic.componentStates.forEach { (alias, state) ->
+                Text("• $alias = $state", style = MaterialTheme.typography.bodySmall)
+            }
+            Button(
+                onClick = { diagnostic = AppIconManager.diagnose(context, remote) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Atualizar diagnóstico")
+            }
         }
     }
 }

@@ -16,6 +16,9 @@ object AppIconManager {
     private const val SAVED_THEME = "saved_theme"
     private const val SAVED_START = "saved_start"
     private const val SAVED_END = "saved_end"
+    private const val LAST_RESULT = "last_result"
+    private const val LAST_ALIAS = "last_alias"
+    private const val LAST_ERROR = "last_error"
 
     private val aliases = linkedMapOf(
         "multicolor" to "MainActivityMulticolor",
@@ -29,6 +32,44 @@ object AppIconManager {
         "summer" to "MainActivitySummer",
         "carnival" to "MainActivityCarnival"
     )
+
+    data class LauncherIconDiagnostic(
+        val remoteTheme: String,
+        val remoteStartDate: String?,
+        val remoteEndDate: String?,
+        val remoteRevision: Long,
+        val expectedTheme: String,
+        val expectedAlias: String,
+        val enabledAliases: List<String>,
+        val componentStates: Map<String, String>,
+        val lastResult: String,
+        val lastAlias: String,
+        val lastError: String
+    )
+
+    fun diagnose(context: Context, settings: RemoteLauncherIconSettings): LauncherIconDiagnostic {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val expectedTheme = activeTheme(settings)
+        return LauncherIconDiagnostic(
+            remoteTheme = settings.theme,
+            remoteStartDate = settings.startDate,
+            remoteEndDate = settings.endDate,
+            remoteRevision = settings.revision,
+            expectedTheme = expectedTheme,
+            expectedAlias = aliases[expectedTheme] ?: aliases.getValue(DEFAULT_ICON),
+            enabledAliases = enabledAliases(context),
+            componentStates = aliases.values.associateWith { aliasName ->
+                when (context.packageManager.getComponentEnabledSetting(componentName(context, aliasName))) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> "ENABLED"
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> "DISABLED"
+                    else -> "DEFAULT"
+                }
+            },
+            lastResult = preferences.getString(LAST_RESULT, "sem registro").orEmpty(),
+            lastAlias = preferences.getString(LAST_ALIAS, "-").orEmpty(),
+            lastError = preferences.getString(LAST_ERROR, "-").orEmpty()
+        )
+    }
 
     /** Aplica o último agendamento válido mesmo quando o app estiver sem internet. */
     fun applyLastKnownRemoteIcon(context: Context): Boolean {
@@ -60,9 +101,11 @@ object AppIconManager {
             setOnlyAliasEnabled(context, selectedAlias)
             if (!verifyIconState(context, selectedAlias)) {
                 Log.e(TAG, "Estado de launcher inválido após aplicar $selectedIcon")
+                saveLastResult(context, "FALHA: aliases não ficaram consistentes", selectedAlias, "aliases habilitados=${enabledAliases(context)}")
                 restoreSingleAlias(context, recoveryAlias)
                 false
             } else {
+                saveLastResult(context, "OK", selectedAlias, null)
                 if (persist && isValidContract(settings)) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString(SAVED_THEME, normalizeRemoteTheme(settings.theme))
                     .putString(SAVED_START, settings.startDate)
@@ -72,9 +115,18 @@ object AppIconManager {
             }
         } catch (exception: Exception) {
             Log.e(TAG, "Não foi possível aplicar o ícone $selectedIcon", exception)
+            saveLastResult(context, "FALHA: exceção", selectedAlias, exception.javaClass.simpleName + ": " + (exception.message ?: "sem mensagem"))
             restoreSingleAlias(context, recoveryAlias)
             false
         }
+    }
+
+    private fun saveLastResult(context: Context, result: String, alias: String, error: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(LAST_RESULT, result)
+            .putString(LAST_ALIAS, alias)
+            .putString(LAST_ERROR, error ?: "-")
+            .apply()
     }
 
     private fun activeTheme(settings: RemoteLauncherIconSettings): String {
