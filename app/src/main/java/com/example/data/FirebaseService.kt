@@ -1111,7 +1111,7 @@ object FirebaseService {
     suspend fun saveLauncherIconSettings(settings: RemoteLauncherIconSettings): Boolean {
         lastError = null
         val theme = settings.theme.trim().lowercase()
-        if (theme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival")) {
+        if (theme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")) {
             lastError = "Selecione um ícone válido."
             return false
         }

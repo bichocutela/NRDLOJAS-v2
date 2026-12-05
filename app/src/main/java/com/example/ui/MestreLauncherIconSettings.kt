@@ -58,7 +58,11 @@ private val launcherIconOptions = listOf(
     LauncherIconOption("christmas", "Natal", R.drawable.icon_christmas),
     LauncherIconOption("new_year", "Fim de ano", R.drawable.icon_new_year),
     LauncherIconOption("summer", "Verão", R.drawable.icon_summer),
-    LauncherIconOption("carnival", "Carnaval", R.drawable.icon_carnival)
+    LauncherIconOption("carnival", "Carnaval", R.drawable.icon_carnival),
+    LauncherIconOption("fathers_day", "Dia dos Pais", R.drawable.icon_fathers_day),
+    LauncherIconOption("mothers_day", "Dia das Mães", R.drawable.icon_mothers_day),
+    LauncherIconOption("easter", "Páscoa", R.drawable.icon_easter),
+    LauncherIconOption("sao_joao", "São João", R.drawable.icon_sao_joao)
 )
 
 @Composable

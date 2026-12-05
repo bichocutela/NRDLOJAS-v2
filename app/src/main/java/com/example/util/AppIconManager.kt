@@ -33,7 +33,11 @@ object AppIconManager {
         "christmas" to "MainActivityChristmas",
         "new_year" to "MainActivityNewYear",
         "summer" to "MainActivitySummer",
-        "carnival" to "MainActivityCarnival"
+        "carnival" to "MainActivityCarnival",
+        "fathers_day" to "MainActivityFathersDay",
+        "mothers_day" to "MainActivityMothersDay",
+        "easter" to "MainActivityEaster",
+        "sao_joao" to "MainActivitySaoJoao"
     )
 
     data class LauncherIconDiagnostic(
@@ -146,12 +150,12 @@ object AppIconManager {
     }
 
     private fun normalizeRemoteTheme(value: String?): String = value?.trim()?.lowercase()?.takeIf {
-        it in setOf("multicolor", "christmas", "new_year", "summer", "carnival")
+        it in setOf("multicolor", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")
     } ?: DEFAULT_ICON
 
     private fun isValidContract(settings: RemoteLauncherIconSettings): Boolean {
         val normalizedTheme = settings.theme.trim().lowercase()
-        if (normalizedTheme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival")) return false
+        if (normalizedTheme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")) return false
         val start = parseDate(settings.startDate)
         val end = parseDate(settings.endDate)
         if (settings.startDate != null && start == null || settings.endDate != null && end == null) return false
