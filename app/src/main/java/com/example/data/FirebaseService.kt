@@ -1087,6 +1087,20 @@ object FirebaseService {
         awaitClose { registration.remove() }
     }
 
+    /** Leitura única pública usada no startup para reconciliar o launcher antes da UI. */
+    suspend fun fetchLauncherIconSettings(): RemoteLauncherIconSettings? = withContext(Dispatchers.IO) {
+        if (!isFirebaseConfigured()) return@withContext null
+        runCatching {
+            val snapshot = FirebaseFirestore.getInstance().collection("config").document("appSettings").get().await()
+            RemoteLauncherIconSettings(
+                theme = snapshot.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
+                startDate = snapshot.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
+                endDate = snapshot.getString("launcherIconEndDate")?.trim()?.takeIf { it.isNotBlank() },
+                revision = snapshot.getLong("launcherIconRevision") ?: 0L
+            )
+        }.onFailure { Log.w("FirebaseService", "Não foi possível ler o ícone remoto no startup", it) }.getOrNull()
+    }
+
     /** Publica o ícone sazonal selecionado e seu período para todos os aparelhos. */
     suspend fun saveLauncherIconSettings(settings: RemoteLauncherIconSettings): Boolean {
         lastError = null

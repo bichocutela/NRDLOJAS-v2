@@ -39,6 +39,9 @@ class MyApplication : Application(), ImageLoaderFactory {
             com.example.data.FirebaseService.initialize(this)
             Log.d("MyApplication", "Firebase initialized manually")
             applicationScope.launch {
+                com.example.data.FirebaseService.fetchLauncherIconSettings()?.let { settings ->
+                    com.example.util.AppIconManager.applyRemoteIcon(this@MyApplication, settings)
+                }
                 if (!com.example.data.DeviceInstallationTracker.register(this@MyApplication)) {
                     com.example.util.InstallationRegistrationWorker.schedule(this@MyApplication)
                 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -138,32 +139,38 @@ internal fun MestreLauncherIconSettings() {
             Text("Período de exibição para todos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text("Use o formato AAAA-MM-DD. Deixe em branco para não limitar aquele lado do período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = startDate,
-                    onValueChange = {},
-                    label = { Text("Data inicial") },
-                    placeholder = { Text("Toque para escolher") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    modifier = Modifier.weight(1f).clickable {
+                Box(Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = startDate,
+                        onValueChange = {},
+                        label = { Text("Data inicial") },
+                        placeholder = { Text("Toque para escolher") },
+                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        readOnly = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    Box(Modifier.matchParentSize().clickable {
                         openDatePicker(startDate) { startDate = it; message = null }
-                    },
-                    singleLine = true,
-                    readOnly = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
-                OutlinedTextField(
-                    value = endDate,
-                    onValueChange = {},
-                    label = { Text("Data final") },
-                    placeholder = { Text("Toque para escolher") },
-                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    modifier = Modifier.weight(1f).clickable {
+                    })
+                }
+                Box(Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = endDate,
+                        onValueChange = {},
+                        label = { Text("Data final") },
+                        placeholder = { Text("Toque para escolher") },
+                        leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        readOnly = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    Box(Modifier.matchParentSize().clickable {
                         openDatePicker(endDate) { endDate = it; message = null }
-                    },
-                    singleLine = true,
-                    readOnly = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                )
+                    })
+                }
             }
             Button(
                 onClick = {
