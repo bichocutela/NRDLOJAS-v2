@@ -4,10 +4,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import com.example.data.RemoteLauncherIconSettings
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 object AppIconManager {
     private const val TAG = "AppIconManager"
     private const val DEFAULT_ICON = "multicolor"
+    private const val PREFS = "launcher_icon_state"
+    private const val SAVED_THEME = "saved_theme"
+    private const val SAVED_START = "saved_start"
+    private const val SAVED_END = "saved_end"
 
     private val aliases = linkedMapOf(
         "multicolor" to "MainActivityMulticolor",
@@ -15,27 +22,48 @@ object AppIconManager {
         "green" to "MainActivityGreen",
         "blue" to "MainActivityBlue",
         "orange" to "MainActivityOrange",
-        "gold" to "MainActivityGold"
+        "gold" to "MainActivityGold",
+        "christmas" to "MainActivityChristmas",
+        "new_year" to "MainActivityNewYear",
+        "summer" to "MainActivitySummer",
+        "carnival" to "MainActivityCarnival"
     )
 
-    /**
-     * Troca o ícone mantendo exatamente um activity-alias de launcher habilitado.
-     * Em caso de falha na confirmação, restaura o alias que estava consistente
-     * antes da tentativa — ou Multicolorido quando não houver estado recuperável.
-     */
-    fun applyIcon(context: Context, iconName: String): Boolean {
-        val selectedIcon = normalizeIcon(iconName)
-        val selectedAlias = aliases.getValue(selectedIcon)
-        val recoveryAlias = currentSingleEnabledAlias(context) ?: aliases.getValue(DEFAULT_ICON)
+    /** Aplica o último agendamento válido mesmo quando o app estiver sem internet. */
+    fun applyLastKnownRemoteIcon(context: Context): Boolean {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return applyRemoteIcon(
+            context,
+            RemoteLauncherIconSettings(
+                theme = preferences.getString(SAVED_THEME, DEFAULT_ICON) ?: DEFAULT_ICON,
+                startDate = preferences.getString(SAVED_START, null),
+                endDate = preferences.getString(SAVED_END, null)
+            ),
+            persist = false
+        )
+    }
 
+    /** Aplica a configuração pública do Mestre; qualquer configuração inválida usa o original. */
+    fun applyRemoteIcon(context: Context, settings: RemoteLauncherIconSettings): Boolean =
+        applyRemoteIcon(context, settings, persist = true)
+
+    private fun applyRemoteIcon(context: Context, settings: RemoteLauncherIconSettings, persist: Boolean): Boolean {
+        val selectedIcon = activeTheme(settings)
+        val selectedAlias = aliases[selectedIcon] ?: aliases.getValue(DEFAULT_ICON)
+        val recoveryAlias = currentSingleEnabledAlias(context) ?: aliases.getValue(DEFAULT_ICON)
         return try {
             setOnlyAliasEnabled(context, selectedAlias)
-            if (verifyIconState(context, selectedAlias)) {
-                true
-            } else {
-                Log.e(TAG, "A troca para $selectedIcon não produziu um único alias habilitado.")
+            if (!verifyIconState(context, selectedAlias)) {
+                Log.e(TAG, "Estado de launcher inválido após aplicar $selectedIcon")
                 restoreSingleAlias(context, recoveryAlias)
                 false
+            } else {
+                if (persist && isValidContract(settings)) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(SAVED_THEME, normalizeRemoteTheme(settings.theme))
+                    .putString(SAVED_START, settings.startDate)
+                    .putString(SAVED_END, settings.endDate)
+                    .apply()
+                true
             }
         } catch (exception: Exception) {
             Log.e(TAG, "Não foi possível aplicar o ícone $selectedIcon", exception)
@@ -44,63 +72,59 @@ object AppIconManager {
         }
     }
 
-    /**
-     * Reconcilia o estado na abertura do aplicativo. Retorna a chave válida que
-     * pode ser persistida; retorna null se não foi possível garantir um único alias.
-     */
-    fun ensureValidIconState(context: Context, savedIcon: String?): String? {
-        val selectedIcon = normalizeIcon(savedIcon)
-        val expectedAlias = aliases.getValue(selectedIcon)
-
-        if (verifyIconState(context, expectedAlias)) {
-            return selectedIcon
-        }
-
-        Log.w(TAG, "Estado de aliases inválido. Restaurando $selectedIcon")
-        return if (applyIcon(context, selectedIcon)) selectedIcon else null
+    private fun activeTheme(settings: RemoteLauncherIconSettings): String {
+        val theme = normalizeRemoteTheme(settings.theme)
+        if (theme == DEFAULT_ICON) return DEFAULT_ICON
+        val start = parseDate(settings.startDate)
+        val end = parseDate(settings.endDate)
+        if (settings.startDate != null && start == null || settings.endDate != null && end == null) return DEFAULT_ICON
+        val today = LocalDate.now()
+        if (start != null && today.isBefore(start)) return DEFAULT_ICON
+        if (end != null && today.isAfter(end)) return DEFAULT_ICON
+        if (start != null && end != null && end.isBefore(start)) return DEFAULT_ICON
+        return theme
     }
 
-    private fun normalizeIcon(iconName: String?): String =
-        iconName?.takeIf { it in aliases } ?: DEFAULT_ICON
+    private fun normalizeRemoteTheme(value: String?): String = value?.trim()?.lowercase()?.takeIf {
+        it in setOf("multicolor", "christmas", "new_year", "summer", "carnival")
+    } ?: DEFAULT_ICON
+
+    private fun isValidContract(settings: RemoteLauncherIconSettings): Boolean {
+        val normalizedTheme = settings.theme.trim().lowercase()
+        if (normalizedTheme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival")) return false
+        val start = parseDate(settings.startDate)
+        val end = parseDate(settings.endDate)
+        if (settings.startDate != null && start == null || settings.endDate != null && end == null) return false
+        return start == null || end == null || !end.isBefore(start)
+    }
+
+    private fun parseDate(value: String?): LocalDate? = value?.trim()?.takeIf { it.isNotBlank() }?.let {
+        try { LocalDate.parse(it) } catch (_: DateTimeParseException) { null }
+    }
 
     private fun setOnlyAliasEnabled(context: Context, enabledAlias: String) {
         val packageManager = context.packageManager
-
         aliases.values.forEach { aliasName ->
-            packageManager.setComponentEnabledSetting(
-                componentName(context, aliasName),
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP
-            )
+            packageManager.setComponentEnabledSetting(componentName(context, aliasName), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
-
-        packageManager.setComponentEnabledSetting(
-            componentName(context, enabledAlias),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP
-        )
+        packageManager.setComponentEnabledSetting(componentName(context, enabledAlias), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
     }
 
     private fun restoreSingleAlias(context: Context, preferredAlias: String) {
-        runCatching {
-            setOnlyAliasEnabled(context, preferredAlias)
-        }.onFailure { exception ->
-            Log.e(TAG, "Não foi possível restaurar um único alias de launcher", exception)
-        }
+        runCatching { setOnlyAliasEnabled(context, preferredAlias) }
+            .onFailure { Log.e(TAG, "Não foi possível restaurar o ícone original", it) }
     }
 
-    private fun currentSingleEnabledAlias(context: Context): String? =
-        enabledAliases(context).singleOrNull()
+    private fun currentSingleEnabledAlias(context: Context): String? = enabledAliases(context).singleOrNull()
 
     private fun verifyIconState(context: Context, expectedAlias: String): Boolean {
-        val enabledAliases = enabledAliases(context)
-        return enabledAliases.size == 1 && enabledAliases.single() == expectedAlias
+        val enabled = enabledAliases(context)
+        return enabled.size == 1 && enabled.single() == expectedAlias
     }
 
     private fun enabledAliases(context: Context): List<String> {
         val packageManager = context.packageManager
         val defaultAlias = aliases.getValue(DEFAULT_ICON)
-
         return aliases.values.filter { aliasName ->
             when (packageManager.getComponentEnabledSetting(componentName(context, aliasName))) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
@@ -110,6 +134,5 @@ object AppIconManager {
         }
     }
 
-    private fun componentName(context: Context, aliasName: String) =
-        ComponentName(context.packageName, "${context.packageName}.$aliasName")
+    private fun componentName(context: Context, aliasName: String) = ComponentName(context.packageName, "${context.packageName}.$aliasName")
 }

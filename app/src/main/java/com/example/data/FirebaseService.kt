@@ -1060,6 +1060,33 @@ object FirebaseService {
         awaitClose { registration.remove() }
     }
 
+    /** Observa somente a configuração pública do ícone sazonal do Mestre. */
+    fun observeLauncherIconSettings(): Flow<RemoteLauncherIconSettings> = callbackFlow {
+        if (!isFirebaseConfigured()) {
+            trySend(RemoteLauncherIconSettings())
+            close()
+            return@callbackFlow
+        }
+        val registration = FirebaseFirestore.getInstance()
+            .collection("config")
+            .document("appSettings")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w("FirebaseService", "Ícone remoto indisponível; mantendo último estado local", error)
+                    return@addSnapshotListener
+                }
+                trySend(
+                    RemoteLauncherIconSettings(
+                        theme = snapshot?.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
+                        startDate = snapshot?.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
+                        endDate = snapshot?.getString("launcherIconEndDate")?.trim()?.takeIf { it.isNotBlank() },
+                        revision = snapshot?.getLong("launcherIconRevision") ?: 0L
+                    )
+                )
+            }
+        awaitClose { registration.remove() }
+    }
+
     fun observeNovelties(): Flow<List<RemoteNovelty>> = callbackFlow {
         if (!isFirebaseConfigured()) { trySend(emptyList()); close(); return@callbackFlow }
         val registration = FirebaseFirestore.getInstance().collection("app_novelties")

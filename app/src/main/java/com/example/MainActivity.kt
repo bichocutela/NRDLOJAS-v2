@@ -184,6 +184,9 @@ class MainActivity : ComponentActivity() {
             com.example.ui.VisualMixOrderProcesses.resume(intent?.getStringExtra("orderSessionId"))
         }
         enableEdgeToEdge()
+        // Usa o último agendamento válido mesmo offline; a configuração pública
+        // do Mestre é reconciliada novamente assim que o Firestore responder.
+        com.example.util.AppIconManager.applyLastKnownRemoteIcon(applicationContext)
         setContent {
 
             val fontScale by userPreferences.fontScale.collectAsState(initial = 1.0f)
@@ -211,6 +214,13 @@ class MainActivity : ComponentActivity() {
                 .collectAsState(initial = false)
             val remoteAppearance by com.example.data.FirebaseService.observeAppearanceSettings()
                 .collectAsState(initial = AppearanceSettings())
+            val remoteLauncherIcon by com.example.data.FirebaseService.observeLauncherIconSettings()
+                .collectAsState(initial = com.example.data.RemoteLauncherIconSettings())
+            LaunchedEffect(remoteLauncherIcon) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.example.util.AppIconManager.applyRemoteIcon(applicationContext, remoteLauncherIcon)
+                }
+            }
             val effectiveAppTheme = com.example.data.resolveEffectiveAppearanceValue(
                 remoteValue = remoteAppearance.theme,
                 localValue = appTheme,
