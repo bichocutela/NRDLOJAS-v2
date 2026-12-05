@@ -19,9 +19,9 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@drawable/icon_multicolor_original"
+        android:icon="@drawable/icon_multicolor_adaptive"
         android:label="@string/app_name"
-        android:roundIcon="@drawable/icon_multicolor_original"
+        android:roundIcon="@drawable/icon_multicolor_adaptive"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
         <provider
@@ -45,7 +45,7 @@
             android:name=".MainActivityMulticolor"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/icon_multicolor_original"
+            android:icon="@drawable/icon_multicolor_adaptive"
             android:label="@string/app_name"
             android:roundIcon="@drawable/icon_multicolor_original"
             android:targetActivity=".MainActivity">
@@ -55,16 +55,16 @@
             </intent-filter>
         </activity-alias>
 
-        <activity-alias android:name=".MainActivityRed" android:enabled="false" android:exported="true" android:icon="@drawable/icon_red" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityGreen" android:enabled="false" android:exported="true" android:icon="@drawable/icon_green" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityBlue" android:enabled="false" android:exported="true" android:icon="@drawable/icon_blue" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityOrange" android:enabled="false" android:exported="true" android:icon="@drawable/icon_orange" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityGold" android:enabled="false" android:exported="true" android:icon="@drawable/icon_gold" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityRed" android:enabled="false" android:exported="true" android:icon="@drawable/icon_red_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityGreen" android:enabled="false" android:exported="true" android:icon="@drawable/icon_green_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityBlue" android:enabled="false" android:exported="true" android:icon="@drawable/icon_blue_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityOrange" android:enabled="false" android:exported="true" android:icon="@drawable/icon_orange_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityGold" android:enabled="false" android:exported="true" android:icon="@drawable/icon_gold_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
 
-        <activity-alias android:name=".MainActivityChristmas" android:enabled="false" android:exported="true" android:icon="@drawable/icon_christmas" android:roundIcon="@drawable/icon_christmas" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityNewYear" android:enabled="false" android:exported="true" android:icon="@drawable/icon_new_year" android:roundIcon="@drawable/icon_new_year" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivitySummer" android:enabled="false" android:exported="true" android:icon="@drawable/icon_summer" android:roundIcon="@drawable/icon_summer" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityCarnival" android:enabled="false" android:exported="true" android:icon="@drawable/icon_carnival" android:roundIcon="@drawable/icon_carnival" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityChristmas" android:enabled="false" android:exported="true" android:icon="@drawable/icon_christmas_adaptive" android:roundIcon="@drawable/icon_christmas_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityNewYear" android:enabled="false" android:exported="true" android:icon="@drawable/icon_new_year_adaptive" android:roundIcon="@drawable/icon_new_year_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivitySummer" android:enabled="false" android:exported="true" android:icon="@drawable/icon_summer_adaptive" android:roundIcon="@drawable/icon_summer_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityCarnival" android:enabled="false" android:exported="true" android:icon="@drawable/icon_carnival_adaptive" android:roundIcon="@drawable/icon_carnival_adaptive" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
 
         <activity-alias
             android:name=".ImportOrderShareTarget"
