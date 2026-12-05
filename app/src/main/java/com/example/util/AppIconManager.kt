@@ -11,6 +11,9 @@ import java.time.format.DateTimeParseException
 
 object AppIconManager {
     private const val TAG = "AppIconManager"
+    // Os aliases são declarados no namespace Kotlin/Manifest (com.example),
+    // enquanto o applicationId distribuído é com.aistudio.codigomercado.xzbkql.
+    private const val MANIFEST_NAMESPACE = "com.example"
     private const val DEFAULT_ICON = "multicolor"
     private const val PREFS = "launcher_icon_state"
     private const val SAVED_THEME = "saved_theme"
@@ -203,5 +206,6 @@ object AppIconManager {
         }
     }
 
-    private fun componentName(context: Context, aliasName: String) = ComponentName(context.packageName, "${context.packageName}.$aliasName")
+    private fun componentName(context: Context, aliasName: String) =
+        ComponentName(context.packageName, "$MANIFEST_NAMESPACE.$aliasName")
 }
