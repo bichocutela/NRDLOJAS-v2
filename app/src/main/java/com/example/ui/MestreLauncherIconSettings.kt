@@ -38,10 +38,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.example.R
 import com.example.data.FirebaseService
 import com.example.data.RemoteLauncherIconSettings
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 private data class LauncherIconOption(val key: String, val name: String, val resource: Int)
 
@@ -62,7 +68,22 @@ internal fun MestreLauncherIconSettings() {
     var message by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val selected = launcherIconOptions.firstOrNull { it.key == selectedTheme } ?: launcherIconOptions.first()
+
+    fun openDatePicker(current: String, onSelected: (String) -> Unit) {
+        val calendar = Calendar.getInstance()
+        runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(current)?.let { calendar.time = it }
+        }
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, day -> onSelected("%04d-%02d-%02d".format(Locale.US, year, month + 1, day)) },
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH),
+            calendar.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     MestreSectionHeader(
         title = "Ícones",
@@ -119,21 +140,29 @@ internal fun MestreLauncherIconSettings() {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = startDate,
-                    onValueChange = { startDate = it.take(10); message = null },
+                    onValueChange = {},
                     label = { Text("Data inicial") },
-                    placeholder = { Text("2026-12-01") },
+                    placeholder = { Text("Toque para escolher") },
                     leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
+                    modifier = Modifier.weight(1f).clickable {
+                        openDatePicker(startDate) { startDate = it; message = null }
+                    },
+                    singleLine = true,
+                    readOnly = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 OutlinedTextField(
                     value = endDate,
-                    onValueChange = { endDate = it.take(10); message = null },
+                    onValueChange = {},
                     label = { Text("Data final") },
-                    placeholder = { Text("2026-12-31") },
+                    placeholder = { Text("Toque para escolher") },
                     leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
+                    modifier = Modifier.weight(1f).clickable {
+                        openDatePicker(endDate) { endDate = it; message = null }
+                    },
+                    singleLine = true,
+                    readOnly = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
             Button(
