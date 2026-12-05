@@ -1,0 +1,160 @@
+package com.example.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.FirebaseService
+import com.example.data.RemoteLauncherIconSettings
+import kotlinx.coroutines.launch
+
+private data class LauncherIconOption(val key: String, val name: String, val resource: Int)
+
+private val launcherIconOptions = listOf(
+    LauncherIconOption("multicolor", "Multicolor original", R.drawable.icon_multicolor_original),
+    LauncherIconOption("christmas", "Natal", R.drawable.icon_christmas),
+    LauncherIconOption("new_year", "Fim de ano", R.drawable.icon_new_year),
+    LauncherIconOption("summer", "Verão", R.drawable.icon_summer),
+    LauncherIconOption("carnival", "Carnaval", R.drawable.icon_carnival)
+)
+
+@Composable
+internal fun MestreLauncherIconSettings() {
+    val remote by FirebaseService.observeLauncherIconSettings().collectAsState(initial = RemoteLauncherIconSettings())
+    var selectedTheme by remember(remote.theme) { mutableStateOf(remote.theme) }
+    var startDate by remember(remote.startDate) { mutableStateOf(remote.startDate.orEmpty()) }
+    var endDate by remember(remote.endDate) { mutableStateOf(remote.endDate.orEmpty()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val selected = launcherIconOptions.firstOrNull { it.key == selectedTheme } ?: launcherIconOptions.first()
+
+    MestreSectionHeader(
+        title = "Ícones",
+        description = "Escolha a arte e programe quando ela será exibida para todos os usuários."
+    )
+    Spacer(Modifier.height(10.dp))
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Escolha um ícone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            launcherIconOptions.forEach { option ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selectedTheme = option.key
+                        message = null
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selectedTheme == option.key) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(option.resource),
+                            contentDescription = option.name,
+                            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        RadioButton(selected = selectedTheme == option.key, onClick = {
+                            selectedTheme = option.key
+                            message = null
+                        })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(option.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (selectedTheme == option.key) "Selecionado para publicação" else "Toque para ver e selecionar",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (selectedTheme == option.key) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            Text("Ícone selecionado: ${selected.name}", fontWeight = FontWeight.SemiBold)
+            Image(
+                painter = painterResource(selected.resource),
+                contentDescription = "Prévia do ícone ${selected.name}",
+                modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(22.dp)),
+                contentScale = ContentScale.Fit
+            )
+            Text("Período de exibição para todos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Use o formato AAAA-MM-DD. Deixe em branco para não limitar aquele lado do período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = startDate,
+                    onValueChange = { startDate = it.take(10); message = null },
+                    label = { Text("Data inicial") },
+                    placeholder = { Text("2026-12-01") },
+                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = endDate,
+                    onValueChange = { endDate = it.take(10); message = null },
+                    label = { Text("Data final") },
+                    placeholder = { Text("2026-12-31") },
+                    leadingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = null) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+            }
+            Button(
+                onClick = {
+                    scope.launch {
+                        saving = true
+                        val ok = FirebaseService.saveLauncherIconSettings(
+                            RemoteLauncherIconSettings(selectedTheme, startDate.trim().ifBlank { null }, endDate.trim().ifBlank { null })
+                        )
+                        message = if (ok) "Ícone publicado para todos os usuários." else FirebaseService.lastError ?: "Não foi possível publicar."
+                        saving = false
+                    }
+                },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.CloudUpload, contentDescription = null)
+                Spacer(Modifier.size(8.dp))
+                Text(if (saving) "Publicando..." else "Publicar agendamento para todos")
+            }
+            message?.let { Text(it, color = if (it.startsWith("Ícone")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+        }
+    }
+}

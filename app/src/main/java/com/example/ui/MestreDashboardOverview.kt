@@ -340,6 +340,7 @@ internal fun MestreSettingsHub(
     onOpenBubbles: () -> Unit,
     onOpenConsultationAppearance: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenLauncherIcons: () -> Unit,
     onOpenNovelties: () -> Unit,
     onOpenWorkSchedule: () -> Unit,
     onOpenAccess: () -> Unit,
@@ -397,6 +398,13 @@ internal fun MestreSettingsHub(
         description = "Políticas aplicadas aos aparelhos dos usuários",
         icon = Icons.Default.Notifications,
         onClick = onOpenNotifications
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    PanelAreaCard(
+        title = "Ícones",
+        description = "Visualizar artes e programar o ícone para todos os usuários",
+        icon = Icons.Default.Palette,
+        onClick = onOpenLauncherIcons
     )
     Spacer(modifier = Modifier.height(6.dp))
     PanelAreaCard(

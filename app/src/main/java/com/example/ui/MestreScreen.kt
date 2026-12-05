@@ -109,6 +109,7 @@ private enum class MestrePanelPage(val title: String) {
     WORK_SCHEDULE_SETTINGS("Inserir Escala"),
     HOME_SETTINGS("Configurações da Home"),
     NOTIFICATION_SETTINGS("Notificações globais"),
+    LAUNCHER_ICON_SETTINGS("Ícones"),
     APPEARANCE_SETTINGS("Fundos por tema"),
     CARD_APPEARANCE_SETTINGS("Aparência Cartão"),
     BUBBLE_SETTINGS("Movimentos das Bolhas"),
@@ -601,6 +602,7 @@ fun MestreScreen(
                     onOpenBubbles = { openPage(MestrePanelPage.BUBBLE_SETTINGS) },
                     onOpenConsultationAppearance = { openPage(MestrePanelPage.CONSULTATION_APPEARANCE_SETTINGS) },
                     onOpenNotifications = { openPage(MestrePanelPage.NOTIFICATION_SETTINGS) },
+                    onOpenLauncherIcons = { openPage(MestrePanelPage.LAUNCHER_ICON_SETTINGS) },
                     onOpenNovelties = { openPage(MestrePanelPage.NOVELTY_SETTINGS) },
                     onOpenWorkSchedule = { openPage(MestrePanelPage.WORK_SCHEDULE_SETTINGS) },
                     onOpenAccess = { openPage(MestrePanelPage.ACCESS_SETTINGS) },
@@ -619,6 +621,7 @@ fun MestreScreen(
 
             if (currentPage == MestrePanelPage.UPDATE_SETTINGS) { MestreUpdateSettings(onOpenLegacyNotice = { openPage(MestrePanelPage.NOVELTY_SETTINGS) }) }
             if (currentPage == MestrePanelPage.PWA_SETTINGS) { MestrePwaSettings() }
+            if (currentPage == MestrePanelPage.LAUNCHER_ICON_SETTINGS) { MestreLauncherIconSettings() }
             if (currentPage == MestrePanelPage.PROMOTION_STORES) { MestrePromotionStores() }
             if (currentPage == MestrePanelPage.ACCESS_SETTINGS) { MestreAccessSettings() }
             if (currentPage == MestrePanelPage.INTEGRATION_LOGINS) { MestreLoginsSettings() }

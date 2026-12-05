@@ -1087,6 +1087,43 @@ object FirebaseService {
         awaitClose { registration.remove() }
     }
 
+    /** Publica o ícone sazonal selecionado e seu período para todos os aparelhos. */
+    suspend fun saveLauncherIconSettings(settings: RemoteLauncherIconSettings): Boolean {
+        lastError = null
+        val theme = settings.theme.trim().lowercase()
+        if (theme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival")) {
+            lastError = "Selecione um ícone válido."
+            return false
+        }
+        val start = settings.startDate?.trim()?.takeIf { it.isNotBlank() }
+        val end = settings.endDate?.trim()?.takeIf { it.isNotBlank() }
+        val parsedStart = start?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        val parsedEnd = end?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        if ((start != null && parsedStart == null) || (end != null && parsedEnd == null) ||
+            (parsedStart != null && parsedEnd != null && parsedEnd.isBefore(parsedStart))) {
+            lastError = "Use datas ISO válidas (AAAA-MM-DD) e um fim igual ou posterior ao início."
+            return false
+        }
+        if (!isFirebaseConfigured() || !hasManagementAccess()) {
+            lastError = "Usuário sem permissão para publicar os ícones."
+            return false
+        }
+        return runCatching {
+            FirebaseFirestore.getInstance().collection("config").document("appSettings")
+                .set(mapOf(
+                    "launcherIconTheme" to theme,
+                    "launcherIconStartDate" to start,
+                    "launcherIconEndDate" to end,
+                    "launcherIconRevision" to System.currentTimeMillis()
+                ), com.google.firebase.firestore.SetOptions.merge()).await()
+            true
+        }.getOrElse { error ->
+            lastError = error.message ?: "Não foi possível publicar o ícone."
+            Log.e("FirebaseService", "Erro ao publicar agendamento do ícone", error)
+            false
+        }
+    }
+
     fun observeNovelties(): Flow<List<RemoteNovelty>> = callbackFlow {
         if (!isFirebaseConfigured()) { trySend(emptyList()); close(); return@callbackFlow }
         val registration = FirebaseFirestore.getInstance().collection("app_novelties")
