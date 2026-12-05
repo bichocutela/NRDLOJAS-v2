@@ -149,6 +149,7 @@ fun MyPointScreen(
     var workSchedules by remember { mutableStateOf<List<WorkSchedule>>(emptyList()) }
     var selectedScheduleKey by remember { mutableStateOf(currentMonthKey()) }
     var daysOffExpanded by remember { mutableStateOf(false) }
+    var researchRevision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -174,6 +175,7 @@ fun MyPointScreen(
     val pendingClockReminders = remember(clockSettingsRevision) { clockRepository.pendingReminders() }
     val manualDayOffReminders = remember(clockSettingsRevision) { clockRepository.dayOffReminders() }
     val manualDaysOff = remember(context) { com.example.data.ManualDaysOffRepository(context.applicationContext) }
+    val researchRepository = remember(context) { com.example.data.ResearchRepository(context.applicationContext) }
     LaunchedEffect(manualDaysOff) {
         manualDaysOff.observe().collect { workSchedules = it }
     }
@@ -329,6 +331,12 @@ fun MyPointScreen(
                         palette = profilePalette,
                         onToggle = { daysOffExpanded = !daysOffExpanded },
                         onSelectMonth = { selectedScheduleKey = it }
+                    )
+                    ResearchCard(
+                        repository = researchRepository,
+                        revision = researchRevision,
+                        palette = profilePalette,
+                        onChanged = { researchRevision++ }
                     )
                     benefit?.takeIf { cardAppearance.benefitCardEnabled }?.let { summary ->
                         BenefitCardSurface(
@@ -584,6 +592,185 @@ private fun DaysOffCalendarDialog(year: Int, month: Int, selectedDay: Int, onDis
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } }
+    )
+}
+
+@Composable
+private fun ResearchCard(
+    repository: com.example.data.ResearchRepository,
+    revision: Int,
+    palette: ProfileThemePalette? = null,
+    onChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var selectorExpanded by remember { mutableStateOf(false) }
+    var settingsExpanded by remember { mutableStateOf(false) }
+    val now = remember { java.util.Calendar.getInstance() }
+    var selectedYear by remember { mutableIntStateOf(now.get(java.util.Calendar.YEAR)) }
+    var selectedMonth by remember { mutableIntStateOf(now.get(java.util.Calendar.MONTH) + 1) }
+    var selectedDay by remember { mutableStateOf<Int?>(null) }
+    val values = remember(selectedYear, selectedMonth, revision) { repository.values(selectedYear, selectedMonth) }
+    val total = values.values.sum()
+    val goal = remember(revision) { repository.goal() }
+    val shape = if (LocalExpressiveStyle.current.enabled) RoundedCornerShape(28.dp) else MaterialTheme.shapes.medium
+    Card(Modifier.fillMaxWidth(), shape = shape, colors = CardDefaults.cardColors(containerColor = palette?.section ?: MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Pesquisas", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = palette?.text ?: MaterialTheme.colorScheme.onSurface)
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Expandir Pesquisas", tint = palette?.accent ?: MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            if (expanded) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.OutlinedButton(onClick = { selectorExpanded = true }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("${monthName(selectedMonth)}/$selectedYear")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.TextButton(onClick = { settingsExpanded = true }) { Text("Lembrete e meta") }
+                }
+                if (selectorExpanded) MonthYearPickerDialog(
+                    initialYear = selectedYear,
+                    initialMonth = selectedMonth,
+                    onDismiss = { selectorExpanded = false },
+                    onSelect = { year, month -> selectedYear = year; selectedMonth = month; selectorExpanded = false }
+                )
+                Spacer(Modifier.height(12.dp))
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = palette?.highlight ?: MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Total realizado no mês", style = MaterialTheme.typography.labelLarge, color = palette?.secondaryText ?: MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(total.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = palette?.text ?: MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("pesquisas", style = MaterialTheme.typography.bodyMedium, color = palette?.secondaryText ?: MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                ResearchCalendar(selectedYear, selectedMonth, values, palette) { selectedDay = it }
+                Spacer(Modifier.height(8.dp))
+                Text("Toque em uma data para registrar ou alterar a quantidade feita naquele dia.", style = MaterialTheme.typography.bodySmall, color = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                val reminder = repository.reminderText()
+                if (repository.reminderEnabled() && reminder.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Lembrete: $reminder", style = MaterialTheme.typography.bodySmall, color = palette?.accent ?: MaterialTheme.colorScheme.primary)
+                }
+                if (goal > 0 && total >= goal) {
+                    Spacer(Modifier.height(12.dp))
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE8A3)), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("🎉  Meta batida!  🎈", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color(0xFF6D4C00))
+                            Text("Você atingiu sua meta de $goal pesquisas.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF6D4C00))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    selectedDay?.let { day ->
+        ResearchDayDialog(
+            year = selectedYear,
+            month = selectedMonth,
+            day = day,
+            initialValue = values[day] ?: 0,
+            onDismiss = { selectedDay = null },
+            onSave = { amount ->
+                repository.save(selectedYear, selectedMonth, day, amount)
+                selectedDay = null
+                onChanged()
+            }
+        )
+    }
+    if (settingsExpanded) ResearchSettingsDialog(
+        repository = repository,
+        onDismiss = { settingsExpanded = false },
+        onSaved = { settingsExpanded = false; onChanged() }
+    )
+}
+
+@Composable
+private fun ResearchCalendar(year: Int, month: Int, values: Map<Int, Int>, palette: ProfileThemePalette?, onDayClick: (Int) -> Unit) {
+    val calendar = java.util.GregorianCalendar(year, month - 1, 1)
+    val offset = calendar.get(java.util.Calendar.DAY_OF_WEEK) - 1
+    val count = calendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    val cells = List(offset) { null } + (1..count).map { it }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb").forEach { label ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text(label, style = MaterialTheme.typography.labelSmall, color = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                week.forEach { day ->
+                    if (day == null) Spacer(Modifier.weight(1f).height(56.dp))
+                    else Box(
+                        Modifier.weight(1f).height(56.dp)
+                            .background(if (values.containsKey(day)) (palette?.highlight ?: MaterialTheme.colorScheme.primaryContainer) else (palette?.tile ?: MaterialTheme.colorScheme.surface), RoundedCornerShape(10.dp))
+                            .clickable { onDayClick(day) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(day.toString(), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = palette?.text ?: MaterialTheme.colorScheme.onSurface)
+                            values[day]?.let { Text(it.toString(), style = MaterialTheme.typography.labelSmall, color = palette?.accent ?: MaterialTheme.colorScheme.primary) }
+                        }
+                    }
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(56.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResearchDayDialog(year: Int, month: Int, day: Int, initialValue: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var text by remember(year, month, day, initialValue) { mutableStateOf(if (initialValue == 0) "" else initialValue.toString()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pesquisas de $day de ${monthName(month)}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Informe quantas pesquisas foram feitas nesta data.", style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { value -> if (value.all(Char::isDigit) && value.length <= 5) text = value },
+                    label = { Text("Quantidade") },
+                    singleLine = true
+                )
+                if (initialValue > 0) Text("Digite 0 para remover o registro do dia.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text.toIntOrNull() ?: 0) }) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
+
+@Composable
+private fun ResearchSettingsDialog(repository: com.example.data.ResearchRepository, onDismiss: () -> Unit, onSaved: () -> Unit) {
+    var reminderEnabled by remember { mutableStateOf(repository.reminderEnabled()) }
+    var reminderText by remember { mutableStateOf(repository.reminderText()) }
+    var absences by remember { mutableStateOf(repository.absences().takeIf { it > 0 }?.toString() ?: "") }
+    var goal by remember { mutableStateOf(repository.goal().takeIf { it > 0 }?.toString() ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Lembrete e meta de pesquisas") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Lembrar pesquisa", Modifier.weight(1f))
+                    Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                }
+                androidx.compose.material3.OutlinedTextField(value = reminderText, onValueChange = { reminderText = it.take(160) }, label = { Text("Texto do lembrete") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(value = absences, onValueChange = { if (it.all(Char::isDigit)) absences = it }, label = { Text("Quantas faltas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(value = goal, onValueChange = { if (it.all(Char::isDigit)) goal = it }, label = { Text("Meta mensal de pesquisas") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(onClick = { repository.setReminderEnabled(reminderEnabled); repository.setReminderText(reminderText); repository.setAbsences(absences.toIntOrNull() ?: 0); repository.setGoal(goal.toIntOrNull() ?: 0); onSaved() }) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
 
