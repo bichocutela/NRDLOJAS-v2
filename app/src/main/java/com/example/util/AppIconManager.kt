@@ -2,6 +2,7 @@ package com.example.util
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.content.pm.PackageManager
 import android.util.Log
 import com.example.data.RemoteLauncherIconSettings
@@ -104,6 +105,18 @@ object AppIconManager {
 
     private fun setOnlyAliasEnabled(context: Context, enabledAlias: String) {
         val packageManager = context.packageManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val enabledStates = aliases.values.map { aliasName ->
+                PackageManager.ComponentEnabledSetting(
+                    componentName(context, aliasName),
+                    if (aliasName == enabledAlias) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+            packageManager.setComponentEnabledSettings(enabledStates)
+            return
+        }
         aliases.values.forEach { aliasName ->
             packageManager.setComponentEnabledSetting(componentName(context, aliasName), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
