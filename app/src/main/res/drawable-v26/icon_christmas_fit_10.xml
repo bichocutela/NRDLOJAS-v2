@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_christmas_bleed" />
+    <foreground>
+        <inset android:drawable="@drawable/icon_christmas" android:inset="23.050%" />
+    </foreground>
+</adaptive-icon>

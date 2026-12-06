@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:gradientRadius="49%p"
+                android:centerX="0.5" android:centerY="0.46"
+                android:startColor="#077F95" android:centerColor="#066E87" android:endColor="#085D74" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/icon_summer" android:inset="24.150%" />
+    </foreground>
+</adaptive-icon>

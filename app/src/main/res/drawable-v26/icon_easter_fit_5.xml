@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:gradientRadius="49%p"
+                android:centerX="0.5" android:centerY="0.46"
+                android:startColor="#54068E" android:centerColor="#43037B" android:endColor="#310262" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/icon_easter" android:inset="25.325%" />
+    </foreground>
+</adaptive-icon>

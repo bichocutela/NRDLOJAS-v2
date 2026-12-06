@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:gradientRadius="49%p"
+                android:centerX="0.5" android:centerY="0.46"
+                android:startColor="#24124F" android:centerColor="#1A0A44" android:endColor="#170536" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/icon_sao_joao" android:inset="24.150%" />
+    </foreground>
+</adaptive-icon>
