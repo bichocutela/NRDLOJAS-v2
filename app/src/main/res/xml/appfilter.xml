@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMulticolor}" drawable="icon_multicolor_original" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityRed}" drawable="icon_red" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityGreen}" drawable="icon_green" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityBlue}" drawable="icon_blue" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityOrange}" drawable="icon_orange" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityGold}" drawable="icon_gold" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityChristmas}" drawable="icon_christmas_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityNewYear}" drawable="icon_new_year" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySummer}" drawable="icon_summer" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityCarnival}" drawable="icon_carnival" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityFathersDay}" drawable="icon_fathers_day" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMothersDay}" drawable="icon_mothers_day" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityEaster}" drawable="icon_easter" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySaoJoao}" drawable="icon_sao_joao" />
+</resources>
