@@ -56,21 +56,24 @@ jobs:
     needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      NRD_RUN_ANDROID_REGRESSION_TESTS: 'false'
     permissions:
       contents: read
       id-token: write
     steps:
     - uses: actions/checkout@v4
     - name: Set up JDK 17
+      if: ${{ env.NRD_RUN_ANDROID_REGRESSION_TESTS == 'true' && needs.scope.outputs.android == 'true' }}
       uses: actions/setup-java@v4
       with:
         java-version: '17'
         distribution: 'temurin'
     - name: Restore and refresh Gradle build cache
-      if: needs.scope.outputs.android == 'true'
+      if: ${{ env.NRD_RUN_ANDROID_REGRESSION_TESTS == 'true' && needs.scope.outputs.android == 'true' }}
       uses: gradle/actions/setup-gradle@v4
       with:
-        cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+        cache-read-only: true
         cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
     - uses: actions/setup-node@v4
       with:
@@ -113,10 +116,10 @@ jobs:
       uses: gradle/actions/wrapper-validation@v4
 
     - name: Grant execute permission for gradlew
-      if: needs.scope.outputs.android == 'true'
+      if: ${{ env.NRD_RUN_ANDROID_REGRESSION_TESTS == 'true' && needs.scope.outputs.android == 'true' }}
       run: chmod +x gradlew
     - name: Create google-services.json
-      if: needs.scope.outputs.android == 'true'
+      if: ${{ env.NRD_RUN_ANDROID_REGRESSION_TESTS == 'true' && needs.scope.outputs.android == 'true' }}
       env:
         GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
       run: |
@@ -125,11 +128,11 @@ jobs:
         test -s app/google-services.json
     # The Android test harness currently crashes inside KSP because its
     # IntelliJ Application context is unavailable in the GitHub runner.
-    # Keep the required command declared for the CI contract, but do not run
-    # it until the runner/KSP compatibility issue is fixed. The signed
+    # Turn on NRD_RUN_ANDROID_REGRESSION_TESTS above only after the runner/KSP
+    # compatibility issue is fixed. The signed
     # release build is performed and verified independently by `package`.
     - name: Android regression tests (temporarily disabled)
-      if: ${{ false }}
+      if: ${{ env.NRD_RUN_ANDROID_REGRESSION_TESTS == 'true' && needs.scope.outputs.android == 'true' }}
       run: bash scripts/ci/android-checks.sh "${{ github.event_name == 'pull_request' && 'pr' || 'main' }}"
 
   package:
@@ -148,10 +151,21 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
+    # Cache writes stay enabled. Avoid starting a second Gradle daemon for
+    # housekeeping on every push; prune periodically or on a manual run.
+    - name: Choose Gradle cache cleanup cadence
+      id: gradle-cache
+      run: |
+        cleanup=never
+        if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || (( GITHUB_RUN_NUMBER % 10 == 0 )); then
+          cleanup=on-success
+        fi
+        echo "cleanup=$cleanup" >> "$GITHUB_OUTPUT"
     - name: Restore and refresh Gradle build cache
       uses: gradle/actions/setup-gradle@v4
       with:
         cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+        cache-cleanup: ${{ steps.gradle-cache.outputs.cleanup }}
         cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
     - name: Verify committed Gradle wrapper
       uses: gradle/actions/wrapper-validation@v4
