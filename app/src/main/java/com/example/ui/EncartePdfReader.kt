@@ -3,6 +3,9 @@ package com.example.ui
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -18,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -53,9 +57,31 @@ internal data class EncarteTransform(val scale: Float = 1f, val offset: Offset =
     }
 }
 
+private data class RenderedEncartePage(val index: Int, val bitmap: Bitmap)
+
+internal class EncartePageTurn(val forward: Boolean) {
+    fun rotation(progress: Float): Float = progress.coerceIn(0f, 1f) * (if (forward) -88f else 88f)
+
+    fun hingeX(viewport: IntSize, image: IntSize): Float {
+        val width = viewport.width.toFloat()
+        val height = viewport.height.toFloat()
+        val paperFraction = if (width > 0f && height > 0f && image.width > 0 && image.height > 0)
+            (height * image.width / image.height / width).coerceIn(0f, 1f) else 1f
+        return if (forward) (1f - paperFraction) / 2f else (1f + paperFraction) / 2f
+    }
+}
+
 /** Full remaining viewport. Page is fitted completely before pinch/pan; no capped card. */
 @Composable
-internal fun EncartePageCanvas(bitmap: Bitmap, page: Int, modifier: Modifier = Modifier, onPageDelta: (Int) -> Unit = {}) {
+internal fun EncartePageCanvas(
+    bitmap: Bitmap,
+    page: Int,
+    modifier: Modifier = Modifier,
+    turningPage: Bitmap? = null,
+    turnForward: Boolean = true,
+    turnProgress: () -> Float = { 1f },
+    onPageDelta: (Int) -> Unit = {},
+) {
     val changePage by rememberUpdatedState(onPageDelta)
     var transform by remember(bitmap, page) { mutableStateOf(EncarteTransform()) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
@@ -111,6 +137,19 @@ internal fun EncartePageCanvas(bitmap: Bitmap, page: Int, modifier: Modifier = M
                     scaleX = transform.scale; scaleY = transform.scale
                     translationX = transform.offset.x; translationY = transform.offset.y
                 }, contentScale = ContentScale.Fit)
+            turningPage?.let { paper ->
+                val turn = remember(turnForward) { EncartePageTurn(turnForward) }
+                val paperSize = remember(paper) { IntSize(paper.width, paper.height) }
+                Image(paper.asImageBitmap(), contentDescription = null,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        val progress = turnProgress()
+                        transformOrigin = TransformOrigin(turn.hingeX(viewport, paperSize), 0.5f)
+                        rotationY = turn.rotation(progress)
+                        cameraDistance = maxOf(1f, viewport.width * 2f)
+                        // Remove the thin edge smoothly before releasing the outgoing bitmap.
+                        alpha = ((1f - progress) * 10f).coerceIn(0f, 1f)
+                    }, contentScale = ContentScale.Fit)
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Deslize para trocar de página. Use a pinça ou dois toques para ampliar.", modifier = Modifier.weight(1f),
@@ -151,7 +190,9 @@ internal fun EncartePdfReader(url: String, modifier: Modifier = Modifier) {
 private fun EncartePdfPages(file: File, modifier: Modifier) {
     var renderer by remember(file) { mutableStateOf<PdfRenderer?>(null) }
     var page by remember(file) { mutableIntStateOf(0) }
-    var bitmap by remember(file, page) { mutableStateOf<Bitmap?>(null) }
+    var shown by remember(file) { mutableStateOf<RenderedEncartePage?>(null) }
+    var outgoing by remember(file) { mutableStateOf<RenderedEncartePage?>(null) }
+    val progress = remember(file) { Animatable(1f) }
     var failed by remember(file, page) { mutableStateOf(false) }
     var retry by remember(file) { mutableIntStateOf(0) }
     DisposableEffect(file, retry) {
@@ -173,10 +214,10 @@ private fun EncartePdfPages(file: File, modifier: Modifier) {
     LaunchedEffect(active, page, retry) {
         if (active == null) return@LaunchedEffect
         try {
-            bitmap = withContext(Dispatchers.IO) {
+            val next = withContext(Dispatchers.IO) {
                 synchronized(active) {
                     active.openPage(page).use { pdfPage ->
-                        // One bounded page at a time: zoom never allocates a full document bitmap.
+                        // Render a single bounded bitmap per request, not the entire PDF.
                         val factor = min(2f, 2400f / maxOf(pdfPage.width, pdfPage.height))
                         Bitmap.createBitmap((pdfPage.width * factor).toInt().coerceAtLeast(1),
                             (pdfPage.height * factor).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
@@ -186,12 +227,32 @@ private fun EncartePdfPages(file: File, modifier: Modifier) {
                     }
                 }
             }
+            val previous = shown
+            if (previous != null && previous.index != page) {
+                progress.snapTo(0f)
+                outgoing = previous
+                shown = RenderedEncartePage(page, next)
+                try {
+                    progress.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+                } finally {
+                    outgoing = null
+                }
+            } else {
+                shown = RenderedEncartePage(page, next)
+            }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { failed = true }
     }
     val count = active?.pageCount ?: 0
+    val current = shown
+    val turning = outgoing
+    val canPage = current?.index == page && turning == null && !failed && count > 1
+    fun requestPage(delta: Int) {
+        // Read the live state as well so a second tap cannot skip a page before recomposition.
+        if (canPage && shown?.index == page && outgoing == null)
+            page = (page + delta).coerceIn(0, count - 1)
+    }
     Column(modifier) {
-        val image = bitmap
         when {
             failed -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -199,15 +260,18 @@ private fun EncartePdfPages(file: File, modifier: Modifier) {
                     TextButton(onClick = { failed = false; retry++ }) { Text("Tentar novamente") }
                 }
             }
-            image != null -> EncartePageCanvas(image, page, Modifier.weight(1f).fillMaxWidth(),
-                onPageDelta = { delta -> page = (page + delta).coerceIn(0, (count - 1).coerceAtLeast(0)) })
+            current != null -> EncartePageCanvas(
+                current.bitmap, current.index, Modifier.weight(1f).fillMaxWidth(),
+                turningPage = turning?.bitmap, turnForward = turning == null || current.index > turning.index,
+                turnProgress = { progress.value }, onPageDelta = { requestPage(it) },
+            )
             else -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         if (count > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { page-- }, enabled = page > 0) { Text("Anterior") }
-            Text("${page + 1} de $count")
-            TextButton(onClick = { page++ }, enabled = page + 1 < count) { Text("Próxima") }
+            TextButton(onClick = { requestPage(-1) }, enabled = canPage && page > 0) { Text("Anterior") }
+            Text("${(current?.index ?: page) + 1} de $count")
+            TextButton(onClick = { requestPage(1) }, enabled = canPage && page + 1 < count) { Text("Próxima") }
         }
     }
 }
