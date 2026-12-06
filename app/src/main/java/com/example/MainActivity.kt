@@ -46,12 +46,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 
 import androidx.core.view.WindowCompat
-import androidx.room.Room
 import com.example.data.AppDatabase
 import com.example.data.AppearanceSettings
 import com.example.data.ProductRepository
 import com.example.data.UserPreferences
 import com.example.data.dataStore
+import com.example.entrypoints.NrdQuickAction
 import com.example.ui.AppNavGraph
 import com.example.ui.MainViewModel
 import com.example.ui.MainViewModelFactory
@@ -75,12 +75,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val db by lazy {
-        Room.databaseBuilder(
-            applicationContext,
-            AppDatabase::class.java, "products.db"
-        ).addMigrations(AppDatabase.MIGRATION_5_6).fallbackToDestructiveMigration().build()
-    }
+    private val db by lazy { AppDatabase.open(applicationContext) }
     
     private val repository by lazy {
         ProductRepository(db.productDao(), db.dynamicTabDao())
@@ -104,17 +99,20 @@ class MainActivity : ComponentActivity() {
     private var profileNotificationNavigationKey by mutableStateOf(0L)
     private var productCodeFromNotification: String? = null
     private var productNotificationNavigationKey by mutableStateOf(0L)
+    private var quickAction by mutableStateOf<NrdQuickAction?>(null)
     private var sharedOrderPdfUri by mutableStateOf<String?>(null)
     private var sharedOrderPdfRequestKey by mutableStateOf(0L)
 
     override fun onResume() {
         super.onResume()
         com.example.util.AppIconManager.applyLastKnownRemoteIcon(applicationContext)
+        runCatching { com.example.entrypoints.NrdLeafletWidgets.onAppResumed(this) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
+        captureNrdQuickAction(intent)
         captureSharedOrderPdf(intent)
         if (intent?.getStringExtra("type") == "NEW_TRAINING") trainingNotificationNavigationKey = 1L
         if (intent?.getStringExtra("type") == "NEW_ENCARTE") encarteNotificationNavigationKey = 1L
@@ -344,6 +342,8 @@ class MainActivity : ComponentActivity() {
                                 profileSectionFromNotification = profileSectionFromNotification,
                                 profileNotificationNavigationKey = profileNotificationNavigationKey,
                                 productCodeFromNotification = productCodeFromNotification,
+                                quickAction = quickAction,
+                                onQuickActionConsumed = { quickAction = null },
                                 sharedOrderPdfUri = sharedOrderPdfUri,
                                 sharedOrderPdfRequestKey = sharedOrderPdfRequestKey,
                                 onSharedOrderPdfConsumed = { sharedOrderPdfUri = null }
@@ -379,6 +379,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        captureNrdQuickAction(intent)
         if (intent.getBooleanExtra(EXTRA_INSTALL_READY_UPDATE, false)) {
             intent.removeExtra(EXTRA_INSTALL_READY_UPDATE)
             lifecycleScope.launch { runCatching { com.example.util.UpdateChecker.installLatestDownloadedApk(this@MainActivity) } }
@@ -411,6 +412,13 @@ class MainActivity : ComponentActivity() {
             viewModel.updateSearchQuery(code)
             productNotificationNavigationKey += 1L
         }
+    }
+
+    private fun captureNrdQuickAction(intent: Intent?) {
+        val action = NrdQuickAction.fromIntent(intent) ?: return
+        quickAction = action
+        // Do not reopen the same destination when Android recreates this activity.
+        intent?.action = null
     }
 
     private fun captureSharedOrderPdf(intent: Intent?) {

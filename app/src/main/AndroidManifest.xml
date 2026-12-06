@@ -58,23 +58,24 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
 
-        <activity-alias android:name=".MainActivityMulticolorGlass" android:enabled="false" android:exported="true" android:icon="@drawable/icon_multicolor_glass_launcher" android:roundIcon="@drawable/icon_multicolor_glass_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityRed" android:enabled="false" android:exported="true" android:icon="@drawable/icon_red" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityGreen" android:enabled="false" android:exported="true" android:icon="@drawable/icon_green" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityBlue" android:enabled="false" android:exported="true" android:icon="@drawable/icon_blue" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityOrange" android:enabled="false" android:exported="true" android:icon="@drawable/icon_orange" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityGold" android:enabled="false" android:exported="true" android:icon="@drawable/icon_gold" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityMulticolorGlass" android:enabled="false" android:exported="true" android:icon="@drawable/icon_multicolor_glass_launcher" android:roundIcon="@drawable/icon_multicolor_glass_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityRed" android:enabled="false" android:exported="true" android:icon="@drawable/icon_red" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityGreen" android:enabled="false" android:exported="true" android:icon="@drawable/icon_green" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityBlue" android:enabled="false" android:exported="true" android:icon="@drawable/icon_blue" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityOrange" android:enabled="false" android:exported="true" android:icon="@drawable/icon_orange" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityGold" android:enabled="false" android:exported="true" android:icon="@drawable/icon_gold" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
 
-        <activity-alias android:name=".MainActivityChristmas" android:enabled="false" android:exported="true" android:icon="@drawable/icon_christmas_launcher" android:roundIcon="@drawable/icon_christmas_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityNewYear" android:enabled="false" android:exported="true" android:icon="@drawable/icon_new_year_launcher" android:roundIcon="@drawable/icon_new_year_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivitySummer" android:enabled="false" android:exported="true" android:icon="@drawable/icon_summer_launcher" android:roundIcon="@drawable/icon_summer_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityCarnival" android:enabled="false" android:exported="true" android:icon="@drawable/icon_carnival_launcher" android:roundIcon="@drawable/icon_carnival_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityFathersDay" android:enabled="false" android:exported="true" android:icon="@drawable/icon_fathers_day_launcher" android:roundIcon="@drawable/icon_fathers_day_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityMothersDay" android:enabled="false" android:exported="true" android:icon="@drawable/icon_mothers_day_launcher" android:roundIcon="@drawable/icon_mothers_day_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivityEaster" android:enabled="false" android:exported="true" android:icon="@drawable/icon_easter_launcher" android:roundIcon="@drawable/icon_easter_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
-        <activity-alias android:name=".MainActivitySaoJoao" android:enabled="false" android:exported="true" android:icon="@drawable/icon_sao_joao_launcher" android:roundIcon="@drawable/icon_sao_joao_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".MainActivityChristmas" android:enabled="false" android:exported="true" android:icon="@drawable/icon_christmas_launcher" android:roundIcon="@drawable/icon_christmas_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityNewYear" android:enabled="false" android:exported="true" android:icon="@drawable/icon_new_year_launcher" android:roundIcon="@drawable/icon_new_year_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivitySummer" android:enabled="false" android:exported="true" android:icon="@drawable/icon_summer_launcher" android:roundIcon="@drawable/icon_summer_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityCarnival" android:enabled="false" android:exported="true" android:icon="@drawable/icon_carnival_launcher" android:roundIcon="@drawable/icon_carnival_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityFathersDay" android:enabled="false" android:exported="true" android:icon="@drawable/icon_fathers_day_launcher" android:roundIcon="@drawable/icon_fathers_day_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityMothersDay" android:enabled="false" android:exported="true" android:icon="@drawable/icon_mothers_day_launcher" android:roundIcon="@drawable/icon_mothers_day_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivityEaster" android:enabled="false" android:exported="true" android:icon="@drawable/icon_easter_launcher" android:roundIcon="@drawable/icon_easter_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
+        <activity-alias android:name=".MainActivitySaoJoao" android:enabled="false" android:exported="true" android:icon="@drawable/icon_sao_joao_launcher" android:roundIcon="@drawable/icon_sao_joao_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter><meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" /></activity-alias>
 
         <!-- Optional launcher sizes for Glass artwork; never exposed as separate app entries. -->
         <activity-alias
@@ -89,6 +90,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityMulticolorGlassFit10"
@@ -102,6 +104,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityChristmasFit5"
@@ -115,6 +118,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityChristmasFit10"
@@ -128,6 +132,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityNewYearFit5"
@@ -141,6 +146,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityNewYearFit10"
@@ -154,6 +160,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivitySummerFit5"
@@ -167,6 +174,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivitySummerFit10"
@@ -180,6 +188,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityCarnivalFit5"
@@ -193,6 +202,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityCarnivalFit10"
@@ -206,6 +216,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityFathersDayFit5"
@@ -219,6 +230,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityFathersDayFit10"
@@ -232,6 +244,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityMothersDayFit5"
@@ -245,6 +258,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityMothersDayFit10"
@@ -258,6 +272,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityEasterFit5"
@@ -271,6 +286,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivityEasterFit10"
@@ -284,6 +300,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivitySaoJoaoFit5"
@@ -297,6 +314,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
         <activity-alias
             android:name=".MainActivitySaoJoaoFit10"
@@ -310,6 +328,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/nrd_quick_shortcuts" />
         </activity-alias>
 
         <activity-alias
@@ -325,6 +344,57 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity-alias>
+
+        <activity
+            android:name=".entrypoints.NrdWidgetSearchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NrdWidgetSearch"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <receiver
+            android:name=".entrypoints.NrdProductSearchWidget"
+            android:exported="false"
+            android:label="@string/nrd_widget_product_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/nrd_product_search_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".entrypoints.NrdLeafletWidget"
+            android:exported="false"
+            android:label="@string/nrd_leaflet_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/nrd_leaflet_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".entrypoints.NrdQuickWidget"
+            android:exported="false"
+            android:label="@string/nrd_quick_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/nrd_quick_widget_info" />
+        </receiver>
+
+        <service
+            android:name=".entrypoints.NrdScanTile"
+            android:exported="true"
+            android:icon="@drawable/nrd_quick_tile"
+            android:label="@string/nrd_quick_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <receiver android:name=".util.InstallationUpdatedReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>

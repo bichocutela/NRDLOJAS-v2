@@ -147,6 +147,7 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             
+            NrdQuickAccessSettings()
             SettingsSectionHeader(
                 title = "Aparência",
                 summary = "Fonte, temas, modo de aparência e vibração",

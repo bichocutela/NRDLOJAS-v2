@@ -1,0 +1,17 @@
+// GitHub's Maven Central egress repeatedly returned HTTP 429 for this runtime.
+// Resolve only this exact test-only module through Google's Maven Central mirror.
+settingsEvaluated { settings ->
+    settings.dependencyResolutionManagement.repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'GoogleMavenCentralRobolectricRuntime'
+                    url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+                }
+            }
+            filter {
+                includeVersion('org.robolectric', 'nativeruntime-dist-compat', '1.0.18')
+            }
+        }
+    }
+}

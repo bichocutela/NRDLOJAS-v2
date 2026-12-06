@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:padding="10dp"
+    android:background="@drawable/nrd_quick_widget_background">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
+        android:paddingBottom="5dp"
+        android:text="@string/nrd_quick_title"
+        android:textColor="#FFFFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold"/>
+
+    <TextView
+        android:id="@+id/nrd_quick_search_button"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:ellipsize="end" android:maxLines="1"
+        android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp"
+        android:drawableStart="@drawable/nrd_quick_search" android:drawablePadding="8dp"
+        android:background="@drawable/nrd_quick_widget_button"
+        android:text="@string/nrd_widget_search_hint" android:textColor="#FFFFFFFF" android:textSize="13sp"/>
+    <TextView
+        android:id="@+id/nrd_widget_result_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="2" android:paddingStart="6dp" android:paddingEnd="6dp"
+        android:paddingTop="4dp" android:text="@string/nrd_widget_search_empty" android:textColor="#FFFFFFFF" android:textSize="13sp"/>
+    <TextView
+        android:id="@+id/nrd_widget_result_code" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:paddingStart="6dp" android:paddingEnd="6dp"
+        android:textColor="#FFD2DCFF" android:textSize="13sp" android:textStyle="bold" android:visibility="gone"/>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:orientation="horizontal" android:baselineAligned="false">
+        <TextView
+            android:id="@+id/nrd_quick_scan_button"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:minHeight="48dp" android:layout_marginEnd="3dp" android:gravity="center"
+            android:paddingStart="4dp" android:paddingEnd="4dp" android:drawableStart="@drawable/nrd_quick_tile"
+            android:background="@drawable/nrd_quick_widget_scan_button"
+            android:contentDescription="@string/nrd_quick_tile" android:text="@string/nrd_quick_scan"
+            android:textColor="#FFFFFFFF" android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/nrd_quick_flyers_button"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:minHeight="48dp" android:layout_marginStart="3dp" android:gravity="center"
+            android:paddingStart="4dp" android:paddingEnd="4dp" android:drawableStart="@drawable/nrd_quick_flyers"
+            android:background="@drawable/nrd_quick_widget_button"
+            android:text="@string/nrd_quick_flyers" android:textColor="#FFFFFFFF" android:textSize="12sp"/>
+    </LinearLayout>
+</LinearLayout>

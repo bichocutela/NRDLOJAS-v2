@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/nrd_widget_product_description"
+    android:initialLayout="@layout/nrd_product_search_widget"
+    android:minWidth="200dp" android:minHeight="128dp"
+    android:minResizeWidth="185dp" android:minResizeHeight="128dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:previewLayout="@layout/nrd_product_search_widget"
+    android:previewImage="@drawable/nrd_quick_search"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"/>

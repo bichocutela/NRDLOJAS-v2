@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nrd_leaflet_widget_label">Encarte Natal/RN</string>
+    <string name="nrd_leaflet_widget_title">Encartes · Natal/RN</string>
+    <string name="nrd_leaflet_widget_description">Capa e validade dos encartes públicos de Natal e região.</string>
+    <string name="nrd_leaflet_widget_cover">Capa do encarte</string>
+    <string name="nrd_leaflet_widget_validity">Validade: %1$s</string>
+    <string name="nrd_leaflet_widget_open">Toque para consultar os encartes no NRD.</string>
+    <string name="nrd_leaflet_widget_empty">Nenhum encarte vigente na última consulta.</string>
+    <string name="nrd_leaflet_widget_saved">Lista salva</string>
+    <plurals name="nrd_leaflet_widget_more">
+        <item quantity="one">+%d edição</item>
+        <item quantity="other">+%d edições</item>
+    </plurals>
+</resources>

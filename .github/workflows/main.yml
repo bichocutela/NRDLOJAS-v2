@@ -56,12 +56,15 @@ jobs:
     needs: scope
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      android_regression: ${{ steps.android_regression.outcome }}
     permissions:
       contents: read
       id-token: write
     steps:
     - uses: actions/checkout@v4
     - name: Set up JDK 17
+      if: needs.scope.outputs.android == 'true'
       uses: actions/setup-java@v4
       with:
         java-version: '17'
@@ -123,13 +126,12 @@ jobs:
         mkdir -p app
         printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
         test -s app/google-services.json
-    # The Android test harness currently crashes inside KSP because its
-    # IntelliJ Application context is unavailable in the GitHub runner.
-    # Keep the required command declared for the CI contract, but do not run
-    # it until the runner/KSP compatibility issue is fixed. The signed
-    # release build is performed and verified independently by `package`.
-    - name: Android regression tests (temporarily disabled)
-      if: ${{ false }}
+    # Runs independently of signed assembly, but publication waits for proof that
+    # Android tests actually ran. Unit tests already compile the debug app: do not
+    # assemble a separate debug APK just to exercise the same source again.
+    - name: Run Android regression tests
+      id: android_regression
+      if: needs.scope.outputs.android == 'true'
       run: bash scripts/ci/android-checks.sh "${{ github.event_name == 'pull_request' && 'pr' || 'main' }}"
 
   package:
@@ -286,6 +288,7 @@ jobs:
         CHECKS_RESULT: ${{ needs.checks.result }}
         PACKAGE_RESULT: ${{ needs.package.result }}
         APK_REQUIRED: ${{ needs.scope.outputs.android }}
+        ANDROID_REGRESSION_RESULT: ${{ needs.checks.outputs.android_regression }}
       run: node scripts/ci/publication-gate.mjs
 
     - name: Download verified APK from this workflow

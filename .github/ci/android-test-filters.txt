@@ -28,3 +28,8 @@ com.example.util.ProfileNotificationRoutingTest
 com.example.util.InstallationNotificationPolicyTest
 com.example.data.NordestaoStoresTest
 com.example.ui.NordestaoStoresScreenTest
+com.example.data.AppDatabaseMigrationTest
+com.example.data.EncartesSnapshotTest
+com.example.entrypoints.NrdQuickAccessTest
+com.example.entrypoints.NrdWidgetSearchTest
+com.example.entrypoints.NrdLeafletWidgetPolicyTest

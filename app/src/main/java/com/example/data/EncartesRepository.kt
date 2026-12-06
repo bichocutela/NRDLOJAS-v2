@@ -5,27 +5,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
 import org.json.JSONObject
 import java.io.IOException
-import java.text.SimpleDateFormat
 import java.util.Locale
-import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-
-data class StoreEncarte(val id: Long, val name: String, val startDate: String, val endDate: String,
-    val pdf: String, val image: String) {
-    fun isActive(now: Long = System.currentTimeMillis()): Boolean {
-        fun parse(value: String): Long? = runCatching {
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).apply {
-                timeZone = TimeZone.getTimeZone("America/Fortaleza"); isLenient = false
-            }.parse(value)?.time
-        }.getOrNull()
-        val start = parse(startDate) ?: return false
-        val end = parse(endDate) ?: return false
-        return now in start..end
-    }
-    val validity: String get() = "${startDate.substring(8, 10)}/${startDate.substring(5, 7)} a ${endDate.substring(8, 10)}/${endDate.substring(5, 7)}"
-}
 
 object EncartesRepository {
     private val client = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS)
@@ -46,19 +29,30 @@ object EncartesRepository {
                 val result = runCatching {
                     response.use {
                         if (!it.isSuccessful) throw IOException("Encartes indisponíveis")
-                        val array = JSONObject(it.body?.string().orEmpty()).getJSONArray("tabloids")
-                        (0 until array.length()).mapNotNull { index ->
-                            val item = array.getJSONObject(index)
-                            val encarte = StoreEncarte(item.getLong("id"), item.getString("name"),
-                                item.getString("startDate"), item.getString("endDate"), item.getString("uri"), item.getString("image"))
-                            encarte.takeIf { e -> e.isActive() && safeAsset(e.pdf, setOf(".pdf")) && safeAsset(e.image, IMAGE_SUFFIXES) }
-                        }.distinctBy { it.id }.sortedWith(compareByDescending<StoreEncarte> { it.startDate }.thenBy { it.id })
+                        decode(it.body?.string().orEmpty())
                     }
                 }
                 if (continuation.isActive) result.fold({ continuation.resume(it) }, { continuation.resumeWithException(it) })
             }
         })
     }
+    internal fun decode(raw: String, now: Long = System.currentTimeMillis()): List<StoreEncarte> {
+        val array = JSONObject(raw).getJSONArray("tabloids")
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.getJSONObject(index)
+            val leaflet = StoreEncarte(
+                item.getLong("id"), item.getString("name"),
+                item.getString("startDate"), item.getString("endDate"),
+                item.getString("uri"), item.getString("image"),
+            )
+            leaflet.takeIf {
+                it.id > 0 && it.isActive(now) && safeAsset(it.pdf, setOf(".pdf")) &&
+                    safeAsset(it.image, IMAGE_SUFFIXES)
+            }
+        }.distinctBy { it.id }
+            .sortedWith(compareByDescending<StoreEncarte> { it.startDate }.thenBy { it.id })
+    }
+
     private val IMAGE_SUFFIXES = setOf(".png", ".jpg", ".jpeg", ".webp")
 
     private fun safeAsset(raw: String, suffixes: Set<String>): Boolean = runCatching {

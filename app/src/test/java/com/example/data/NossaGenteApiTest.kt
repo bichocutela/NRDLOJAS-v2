@@ -30,7 +30,10 @@ class NossaGenteApiTest {
         assertEquals("O serviço não autorizou este acesso. Avise o Mestre.", nossaGenteLoginErrorMessage(403, "{}"))
         assertEquals("Muitas tentativas. Aguarde um pouco e tente novamente.", nossaGenteLoginErrorMessage(429, "{}"))
         assertEquals("Não foi possível autenticar agora.", nossaGenteLoginErrorMessage(503, "not json"))
-        assertEquals("Acesso bloqueado. Procure o suporte do Nossa Gente.", nossaGenteLoginErrorMessage(403, """{"erro":"usuario_bloqueado"}"""))
+        val blocked = nossaGenteLoginErrorMessage(403, """{"erro":"usuario_bloqueado"}""")
+        org.junit.Assert.assertTrue(blocked.startsWith("Acesso bloqueado."))
+        org.junit.Assert.assertTrue(blocked.contains("suporte"))
+        assertNotEquals(nossaGenteLoginErrorMessage(403, "{}"), blocked)
     }
 
     @Test
@@ -49,10 +52,15 @@ class NossaGenteApiTest {
         val profile = EmployeeProfile(name = "Alessandro Paulo da Silva", registration = "10293613")
         val found = matchAuthenticatedProfile(profile, "10293613")
         org.junit.Assert.assertTrue(found is NossaGenteDirectoryResult.Success)
-        assertEquals("Alessandro Paulo da Silva", (found as NossaGenteDirectoryResult.Success).employees.single().name)
+        val employee = (found as NossaGenteDirectoryResult.Success).employees.single()
+        assertEquals("Alessandro Paulo da Silva", employee.name)
+        assertEquals("10293613", employee.registration)
         val other = matchAuthenticatedProfile(profile, "1012716")
         org.junit.Assert.assertTrue(other is NossaGenteDirectoryResult.Error)
-        org.junit.Assert.assertTrue((other as NossaGenteDirectoryResult.Error).message.contains("A sessão Nossa Gente está"))
+        val mismatch = (other as NossaGenteDirectoryResult.Error).message
+        org.junit.Assert.assertTrue(mismatch.contains("matrícula 10293613"))
+        org.junit.Assert.assertTrue(mismatch.contains("matrícula 1012716"))
+        org.junit.Assert.assertTrue(mismatch.contains("Meu Perfil"))
         val missing = matchAuthenticatedProfile(EmployeeProfile(name = "Alessandro"), "10293613")
         org.junit.Assert.assertTrue(missing is NossaGenteDirectoryResult.Error)
         org.junit.Assert.assertTrue((missing as NossaGenteDirectoryResult.Error).message.contains("não informou a matrícula"))
