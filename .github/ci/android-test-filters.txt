@@ -31,3 +31,5 @@ com.example.ui.NordestaoStoresScreenTest
 com.example.data.AppDatabaseMigrationTest
 com.example.data.EncartesSnapshotTest
 com.example.entrypoints.NrdQuickAccessTest
+com.example.entrypoints.NrdWidgetSearchTest
+com.example.entrypoints.NrdLeafletWidgetPolicyTest

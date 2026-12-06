@@ -12,7 +12,6 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.TileService
-import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
 
@@ -39,12 +38,13 @@ enum class NrdQuickAction(val key: String, val label: Int, val glyph: Int) {
 
 class NrdQuickWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
-        val views = RemoteViews(context.packageName, R.layout.nrd_quick_widget)
-        views.setOnClickPendingIntent(R.id.nrd_quick_search_button, NrdQuickAction.SEARCH.pendingIntent(context))
-        views.setOnClickPendingIntent(R.id.nrd_quick_scan_button, NrdQuickAction.SCAN.pendingIntent(context))
-        views.setOnClickPendingIntent(R.id.nrd_quick_flyers_button, NrdQuickAction.FLYERS.pendingIntent(context))
-        manager.updateAppWidget(widgetIds, views)
+        widgetIds.forEach { NrdWidgetSearch.render(context, manager, it, quick = true) }
     }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) = NrdWidgetSearch.delete(context, appWidgetIds)
+
+    override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) =
+        NrdWidgetSearch.delete(context, oldIds + newIds)
 }
 
 class NrdScanTile : TileService() {
@@ -64,12 +64,15 @@ class NrdScanTile : TileService() {
 }
 
 internal object NrdQuickAccess {
-    fun pinWidget(context: Context): Boolean {
+    fun pinWidget(context: Context, provider: Class<out AppWidgetProvider> = NrdQuickWidget::class.java): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = AppWidgetManager.getInstance(context)
         return runCatching {
             manager.isRequestPinAppWidgetSupported &&
-                manager.requestPinAppWidget(ComponentName(context, NrdQuickWidget::class.java), null, null)
+                manager.requestPinAppWidget(
+                    ComponentName(context, provider),
+                    null, null
+                )
         }.getOrDefault(false)
     }
 

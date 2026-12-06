@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.example.util.AppIconManager.applyLastKnownRemoteIcon(applicationContext)
+        runCatching { com.example.entrypoints.NrdLeafletWidgets.onAppResumed(this) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

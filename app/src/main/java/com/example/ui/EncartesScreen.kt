@@ -27,6 +27,7 @@ import coil.compose.AsyncImage
 import com.example.data.EncartesCache
 import com.example.data.EncartesRepository
 import com.example.data.EncartesSnapshot
+import com.example.entrypoints.NrdLeafletWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -118,6 +119,7 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
                 loading = false
                 if (fresh != null) withContext(Dispatchers.IO) {
                     EncartesCache.write(context.cacheDir, fresh)
+                    NrdLeafletWidgets.onCatalogChanged(context, fresh)
                 }
                 delay(60_000)
             }

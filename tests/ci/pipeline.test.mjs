@@ -38,7 +38,8 @@ test('all existing Android regression suites remain in the central check', () =>
     'com.example.ui.VisualMixOrderSessionTest', 'com.example.ui.DynamicMediaUrlTest', 'com.example.ui.theme.GlassSoftThemeTest', 'com.example.ui.theme.ExpressiveThemeTest',
     'com.example.util.EncarteNotificationsTest', 'com.example.util.NativeNotificationColorsTest', 'com.example.util.ProductNotificationContentTest',
     'com.example.util.XiaomiProgressPolicyTest', 'com.example.util.ProfileNotificationRoutingTest', 'com.example.util.InstallationNotificationPolicyTest', 'com.example.data.NordestaoStoresTest', 'com.example.ui.NordestaoStoresScreenTest',
-    'com.example.data.AppDatabaseMigrationTest', 'com.example.data.EncartesSnapshotTest', 'com.example.entrypoints.NrdQuickAccessTest'];
+    'com.example.data.AppDatabaseMigrationTest', 'com.example.data.EncartesSnapshotTest', 'com.example.entrypoints.NrdQuickAccessTest',
+    'com.example.entrypoints.NrdWidgetSearchTest', 'com.example.entrypoints.NrdLeafletWidgetPolicyTest'];
   assert.deepEqual(filters, required);
   assert.match(jobs.checks, /android_regression: .*steps\.android_regression\.outcome/);
   assert.match(jobs.checks, /id: android_regression\n      if: needs\.scope\.outputs\.android == 'true'/);

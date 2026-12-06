@@ -345,6 +345,36 @@
             </intent-filter>
         </activity-alias>
 
+        <activity
+            android:name=".entrypoints.NrdWidgetSearchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NrdWidgetSearch"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <receiver
+            android:name=".entrypoints.NrdProductSearchWidget"
+            android:exported="false"
+            android:label="@string/nrd_widget_product_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/nrd_product_search_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".entrypoints.NrdLeafletWidget"
+            android:exported="false"
+            android:label="@string/nrd_leaflet_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/nrd_leaflet_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".entrypoints.NrdQuickWidget"
             android:exported="false"

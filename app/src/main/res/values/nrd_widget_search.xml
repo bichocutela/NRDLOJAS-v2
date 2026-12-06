@@ -1,0 +1,18 @@
+<resources>
+    <string name="nrd_widget_product_title">Consultar Código</string>
+    <string name="nrd_widget_product_description">Consulte nomes e códigos do catálogo do NRD já salvo neste aparelho.</string>
+    <string name="nrd_widget_search_hint">Digite o nome ou código</string>
+    <string name="nrd_widget_search_empty">Toque no campo para consultar.</string>
+    <string name="nrd_widget_search_wait">Buscando no catálogo…</string>
+    <string name="nrd_widget_search_not_found">Nenhum produto encontrado.</string>
+    <string name="nrd_widget_search_unavailable">Catálogo indisponível. Abra o NRD para sincronizar.</string>
+    <string name="nrd_widget_search_update">Atualize o NRD para consultar códigos.</string>
+    <string name="nrd_widget_search_code">Código: %1$s</string>
+    <string name="nrd_widget_search_choose">Toque em um produto para deixá-lo no widget.</string>
+    <string name="nrd_widget_search_clear">Limpar</string>
+    <string name="nrd_widget_search_close">Fechar</string>
+    <style name="Theme.NrdWidgetSearch" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#4645A0</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

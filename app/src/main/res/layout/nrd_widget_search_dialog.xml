@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/nrd_widget_product_title" android:textStyle="bold" android:textSize="20sp"/>
+        <EditText android:id="@+id/nrd_widget_search_query" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="8dp"
+            android:singleLine="true" android:inputType="textFilter|textNoSuggestions"
+            android:imeOptions="actionSearch|flagNoPersonalizedLearning|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:hint="@string/nrd_widget_search_hint"/>
+        <TextView android:id="@+id/nrd_widget_search_status" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
+            android:paddingTop="6dp" android:paddingBottom="6dp" android:text="@string/nrd_widget_search_empty"/>
+        <LinearLayout android:id="@+id/nrd_widget_search_matches" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="end" android:orientation="horizontal">
+            <Button android:id="@+id/nrd_widget_search_clear" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/nrd_widget_search_clear"/>
+            <Button android:id="@+id/nrd_widget_search_close" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:text="@string/nrd_widget_search_close"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
