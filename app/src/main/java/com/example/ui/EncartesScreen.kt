@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 internal fun encartePdfDownloadName(name: String): String {
@@ -47,20 +48,23 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
     var error by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selected = encartes.firstOrNull { it.id == selectedId && it.isActive() }
+    var readyPdf by remember(selected?.pdf) { mutableStateOf<File?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var pendingPdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPdfPath by rememberSaveable { mutableStateOf<String?>(null) }
     var savingPdf by remember { mutableStateOf(false) }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination ->
-        val url = pendingPdfUrl
-        pendingPdfUrl = null
-        if (destination != null && url != null) {
+        val path = pendingPdfPath
+        pendingPdfPath = null
+        if (destination != null && path != null) {
             savingPdf = true
             scope.launch {
                 val message = try {
                     withContext(Dispatchers.IO) {
-                        val pdf = loadValidatedPdfIntoCache(context.cacheDir, context, url)
+                        val pdf = File(path)
+                        if (!pdf.isFile) throw IOException("Cached PDF unavailable")
                         val output = context.contentResolver.openOutputStream(destination)
                             ?: throw IOException("Destination unavailable")
                         output.use { stream -> pdf.inputStream().use { it.copyTo(stream) } }
@@ -97,7 +101,6 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
             }
         }
     }
-    val selected = encartes.firstOrNull { it.id == selectedId && it.isActive() }
     val goBack = { if (selectedId != null) selectedId = null else onNavigateBack() }
     BackHandler(onBack = goBack)
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), snackbarHost = { SnackbarHost(snackbar) }, topBar = {
@@ -106,13 +109,14 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
             actions = {
                 if (selected != null) {
                     IconButton(
-                        enabled = pendingPdfUrl == null && !savingPdf,
+                        enabled = readyPdf != null && pendingPdfPath == null && !savingPdf,
                         onClick = {
-                            pendingPdfUrl = selected.pdf
+                            val pdf = readyPdf ?: return@IconButton
+                            pendingPdfPath = pdf.absolutePath
                             try {
                                 savePdf.launch(encartePdfDownloadName(selected.name))
                             } catch (_: ActivityNotFoundException) {
-                                pendingPdfUrl = null
+                                pendingPdfPath = null
                                 scope.launch { snackbar.showSnackbar("Não foi possível abrir o seletor de arquivos.") }
                             }
                         },
@@ -129,7 +133,8 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (selected != null) {
                 Text("Natal e região • ${selected.validity}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                EncartePdfReader(url = selected.pdf, modifier = Modifier.weight(1f).fillMaxWidth())
+                EncartePdfReader(url = selected.pdf, modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onPdfReady = { readyPdf = it })
             } else {
                 Text("Natal e região", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 when {
