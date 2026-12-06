@@ -9,4 +9,5 @@
     <item name="icon_mothers_day_launcher" type="drawable">@drawable/icon_mothers_day</item>
     <item name="icon_easter_launcher" type="drawable">@drawable/icon_easter</item>
     <item name="icon_sao_joao_launcher" type="drawable">@drawable/icon_sao_joao</item>
+    <item name="icon_multicolor_glass_launcher" type="drawable">@drawable/icon_multicolor_glass</item>
 </resources>

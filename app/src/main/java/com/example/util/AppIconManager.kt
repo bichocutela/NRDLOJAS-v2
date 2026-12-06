@@ -25,6 +25,7 @@ object AppIconManager {
 
     private val aliases = linkedMapOf(
         "multicolor" to "MainActivityMulticolor",
+        "multicolor_glass" to "MainActivityMulticolorGlass",
         "red" to "MainActivityRed",
         "green" to "MainActivityGreen",
         "blue" to "MainActivityBlue",
@@ -150,12 +151,12 @@ object AppIconManager {
     }
 
     private fun normalizeRemoteTheme(value: String?): String = value?.trim()?.lowercase()?.takeIf {
-        it in setOf("multicolor", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")
+        it in setOf("multicolor", "multicolor_glass", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")
     } ?: DEFAULT_ICON
 
     private fun isValidContract(settings: RemoteLauncherIconSettings): Boolean {
         val normalizedTheme = settings.theme.trim().lowercase()
-        if (normalizedTheme !in setOf("multicolor", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")) return false
+        if (normalizedTheme !in setOf("multicolor", "multicolor_glass", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")) return false
         val start = parseDate(settings.startDate)
         val end = parseDate(settings.endDate)
         if (settings.startDate != null && start == null || settings.endDate != null && end == null) return false

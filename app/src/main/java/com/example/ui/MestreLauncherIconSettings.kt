@@ -55,6 +55,7 @@ private data class LauncherIconOption(val key: String, val name: String, val res
 
 private val launcherIconOptions = listOf(
     LauncherIconOption("multicolor", "Multicolor original", R.drawable.icon_multicolor_original),
+    LauncherIconOption("multicolor_glass", "Multicolorido Glass 2.0", R.drawable.icon_multicolor_glass),
     LauncherIconOption("christmas", "Natal", R.drawable.icon_christmas),
     LauncherIconOption("new_year", "Fim de ano", R.drawable.icon_new_year),
     LauncherIconOption("summer", "Verão", R.drawable.icon_summer),

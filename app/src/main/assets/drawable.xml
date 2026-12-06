@@ -3,6 +3,7 @@
     <version>1</version>
     <category title="Cores" />
     <item drawable="icon_multicolor_original" />
+    <item drawable="icon_multicolor_glass_launcher" />
     <item drawable="icon_red" />
     <item drawable="icon_green" />
     <item drawable="icon_blue" />

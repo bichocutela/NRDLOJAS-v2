@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:gradientRadius="49%p"
+                android:centerX="0.5" android:centerY="0.46"
+                android:startColor="#AA5AE3" android:centerColor="#662AAB" android:endColor="#461480" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@drawable/icon_multicolor_glass" android:inset="26.5%" />
+    </foreground>
+</adaptive-icon>

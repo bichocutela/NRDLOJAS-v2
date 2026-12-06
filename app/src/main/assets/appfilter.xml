@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMulticolor}" drawable="icon_multicolor_original" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMulticolorGlass}" drawable="icon_multicolor_glass_launcher" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityRed}" drawable="icon_red" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityGreen}" drawable="icon_green" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityBlue}" drawable="icon_blue" />
