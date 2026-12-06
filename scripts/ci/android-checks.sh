@@ -16,6 +16,9 @@ fi
 reports=app/build/test-results/testDebugUnitTest
 # Prevent old local test reports from passing if this invocation emitted none.
 rm -rf -- "$reports"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  args+=(--init-script scripts/ci/android-test-repositories.init.gradle)
+fi
 ./gradlew "${args[@]}" --stacktrace
 python3 - "$reports" <<'PY_CHECK'
 from pathlib import Path

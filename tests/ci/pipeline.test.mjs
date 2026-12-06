@@ -109,6 +109,17 @@ test('PR and main run one test task and require new passing JUnit evidence', () 
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('only the rate-limited test runtime uses the official mirror', () => {
+  const init = readFileSync('scripts/ci/android-test-repositories.init.gradle', 'utf8');
+  const runner = readFileSync('scripts/ci/android-checks.sh', 'utf8');
+  assert.match(init, /https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\//);
+  assert.ok(init.includes("includeVersion('org.robolectric', 'nativeruntime-dist-compat', '1.0.18')"));
+  assert.match(init, /exclusiveContent/);
+  assert.doesNotMatch(init, /include(Group|Module)\(/);
+  assert.match(runner, /GITHUB_ACTIONS[\s\S]*--init-script scripts\/ci\/android-test-repositories\.init\.gradle/);
+  assert.doesNotMatch(jobs.package, /android-checks\.sh|android-test-repositories/);
+});
+
 test('quota outage warns while unexpected notification failures still block publication', () => {
   const live = jobs.checks.slice(jobs.checks.indexOf('name: Verify live installation notification server'), jobs.checks.indexOf('name: Verify committed Gradle wrapper'));
   assert.match(live, /\[ "\$STATUS" = "402" \]/);
