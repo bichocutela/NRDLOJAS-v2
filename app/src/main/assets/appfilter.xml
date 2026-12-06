@@ -7,11 +7,11 @@
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityOrange}" drawable="icon_orange" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityGold}" drawable="icon_gold" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityChristmas}" drawable="icon_christmas_launcher" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityNewYear}" drawable="icon_new_year" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySummer}" drawable="icon_summer" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityCarnival}" drawable="icon_carnival" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityFathersDay}" drawable="icon_fathers_day" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMothersDay}" drawable="icon_mothers_day" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityEaster}" drawable="icon_easter" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySaoJoao}" drawable="icon_sao_joao" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityNewYear}" drawable="icon_new_year_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySummer}" drawable="icon_summer_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityCarnival}" drawable="icon_carnival_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityFathersDay}" drawable="icon_fathers_day_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMothersDay}" drawable="icon_mothers_day_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityEaster}" drawable="icon_easter_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySaoJoao}" drawable="icon_sao_joao_launcher" />
 </resources>
