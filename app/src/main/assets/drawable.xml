@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <version>1</version>
+    <category title="Cores" />
+    <item drawable="icon_multicolor_original" />
+    <item drawable="icon_red" />
+    <item drawable="icon_green" />
+    <item drawable="icon_blue" />
+    <item drawable="icon_orange" />
+    <item drawable="icon_gold" />
+
+    <category title="Datas comemorativas" />
+    <item drawable="icon_christmas" />
+    <item drawable="icon_new_year" />
+    <item drawable="icon_summer" />
+    <item drawable="icon_carnival" />
+    <item drawable="icon_fathers_day" />
+    <item drawable="icon_mothers_day" />
+    <item drawable="icon_easter" />
+    <item drawable="icon_sao_joao" />
+</resources>
