@@ -15,4 +15,22 @@
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMothersDay}" drawable="icon_mothers_day_launcher" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityEaster}" drawable="icon_easter_launcher" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySaoJoao}" drawable="icon_sao_joao_launcher" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMulticolorGlassFit5}" drawable="icon_multicolor_glass_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMulticolorGlassFit10}" drawable="icon_multicolor_glass_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityChristmasFit5}" drawable="icon_christmas_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityChristmasFit10}" drawable="icon_christmas_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityNewYearFit5}" drawable="icon_new_year_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityNewYearFit10}" drawable="icon_new_year_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySummerFit5}" drawable="icon_summer_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySummerFit10}" drawable="icon_summer_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityCarnivalFit5}" drawable="icon_carnival_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityCarnivalFit10}" drawable="icon_carnival_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityFathersDayFit5}" drawable="icon_fathers_day_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityFathersDayFit10}" drawable="icon_fathers_day_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMothersDayFit5}" drawable="icon_mothers_day_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityMothersDayFit10}" drawable="icon_mothers_day_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityEasterFit5}" drawable="icon_easter_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityEasterFit10}" drawable="icon_easter_fit_10" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySaoJoaoFit5}" drawable="icon_sao_joao_fit_5" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySaoJoaoFit10}" drawable="icon_sao_joao_fit_10" />
 </resources>

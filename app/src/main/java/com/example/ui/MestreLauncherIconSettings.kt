@@ -48,25 +48,31 @@ import com.example.data.FirebaseService
 import com.example.data.RemoteLauncherIconSettings
 import com.example.data.LauncherIconCalendar
 import com.example.data.LauncherIconPeriod
+import com.example.data.LauncherIconFit
 import com.example.util.AppIconManager
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-private data class LauncherIconOption(val key: String, val name: String, val resource: Int)
+private data class LauncherIconOption(
+    val key: String,
+    val name: String,
+    val resource: Int,
+    val adaptive: Int? = null
+)
 
 private val launcherIconOptions = listOf(
     LauncherIconOption("multicolor", "Multicolor original", R.drawable.icon_multicolor_original),
-    LauncherIconOption("multicolor_glass", "Multicolorido Glass 2.0", R.drawable.icon_multicolor_glass),
-    LauncherIconOption("christmas", "Natal", R.drawable.icon_christmas),
-    LauncherIconOption("new_year", "Fim de ano", R.drawable.icon_new_year),
-    LauncherIconOption("summer", "Verão", R.drawable.icon_summer),
-    LauncherIconOption("carnival", "Carnaval", R.drawable.icon_carnival),
-    LauncherIconOption("fathers_day", "Dia dos Pais", R.drawable.icon_fathers_day),
-    LauncherIconOption("mothers_day", "Dia das Mães", R.drawable.icon_mothers_day),
-    LauncherIconOption("easter", "Páscoa", R.drawable.icon_easter),
-    LauncherIconOption("sao_joao", "São João", R.drawable.icon_sao_joao)
+    LauncherIconOption("multicolor_glass", "Multicolorido Glass 2.0", R.drawable.icon_multicolor_glass, R.drawable.icon_multicolor_glass_launcher),
+    LauncherIconOption("christmas", "Natal", R.drawable.icon_christmas, R.drawable.icon_christmas_launcher),
+    LauncherIconOption("new_year", "Fim de ano", R.drawable.icon_new_year, R.drawable.icon_new_year_launcher),
+    LauncherIconOption("summer", "Verão", R.drawable.icon_summer, R.drawable.icon_summer_launcher),
+    LauncherIconOption("carnival", "Carnaval", R.drawable.icon_carnival, R.drawable.icon_carnival_launcher),
+    LauncherIconOption("fathers_day", "Dia dos Pais", R.drawable.icon_fathers_day, R.drawable.icon_fathers_day_launcher),
+    LauncherIconOption("mothers_day", "Dia das Mães", R.drawable.icon_mothers_day, R.drawable.icon_mothers_day_launcher),
+    LauncherIconOption("easter", "Páscoa", R.drawable.icon_easter, R.drawable.icon_easter_launcher),
+    LauncherIconOption("sao_joao", "São João", R.drawable.icon_sao_joao, R.drawable.icon_sao_joao_launcher)
 )
 
 @Composable
@@ -86,6 +92,10 @@ internal fun MestreLauncherIconSettings() {
     var message by remember { mutableStateOf<String?>(null) }
     var calendarMessage by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var fitting by remember { mutableStateOf<LauncherIconOption?>(null) }
+    var fitSaving by remember { mutableStateOf(false) }
+    var fitMessage by remember { mutableStateOf<String?>(null) }
+    var fitError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var diagnostic by remember { mutableStateOf(AppIconManager.diagnose(context, remote)) }
@@ -103,6 +113,36 @@ internal fun MestreLauncherIconSettings() {
             calendar.get(Calendar.MONTH),
             calendar.get(Calendar.DAY_OF_MONTH)
         ).show()
+    }
+
+    fitting?.let { option ->
+        option.adaptive?.let { adaptive ->
+            LauncherIconFitEditor(
+                theme = option.key,
+                title = option.name,
+                artwork = option.resource,
+                adaptive = adaptive,
+                publishedFit = remote.fits[option.key] ?: LauncherIconFit.STANDARD,
+                saving = fitSaving,
+                error = fitError,
+                onDismiss = { fitting = null },
+                onPublish = { fit ->
+                    fitSaving = true
+                    fitError = null
+                    scope.launch {
+                        try {
+                            FirebaseService.saveLauncherIconFit(option.key, fit).fold(
+                                onSuccess = {
+                                    fitMessage = "Tamanho ${fit.label()} publicado para ${option.name}. A agenda não mudou."
+                                    fitting = null
+                                },
+                                onFailure = { fitError = "Não foi possível publicar o tamanho. Confira sua conexão e permissão." }
+                            )
+                        } finally { fitSaving = false }
+                    }
+                }
+            )
+        }
     }
 
     MestreSectionHeader(
@@ -218,12 +258,30 @@ internal fun MestreLauncherIconSettings() {
                 }
             }
             Text("Ícone selecionado: ${selected.name}", fontWeight = FontWeight.SemiBold)
-            Image(
-                painter = painterResource(selected.resource),
-                contentDescription = "Prévia do ícone ${selected.name}",
-                modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(22.dp)),
-                contentScale = ContentScale.Fit
-            )
+            val selectedAdaptive = selected.adaptive
+            if (supportsCalendar && selectedAdaptive != null) {
+                val publishedFit = remote.fits[selected.key] ?: LauncherIconFit.STANDARD
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(150.dp).clickable(
+                        onClickLabel = "Ajustar tamanho de ${selected.name}"
+                    ) { fitError = null; fitMessage = null; fitting = selected },
+                    contentAlignment = Alignment.Center
+                ) {
+                    LauncherIconFitPreview(selected.key, selected.resource, selectedAdaptive,
+                        publishedFit.zoomPercent.toFloat(), false, false, 112)
+                }
+                TextButton(onClick = { fitError = null; fitMessage = null; fitting = selected }) {
+                    Text("Ajustar tamanho · ${publishedFit.label()}")
+                }
+                fitMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            } else {
+                Image(
+                    painter = painterResource(selected.resource),
+                    contentDescription = "Prévia do ícone ${selected.name}",
+                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(22.dp)),
+                    contentScale = ContentScale.Fit
+                )
+            }
             Text("Período de exibição para todos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text("Use o formato AAAA-MM-DD. Deixe em branco para não limitar aquele lado do período.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {

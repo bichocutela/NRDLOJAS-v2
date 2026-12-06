@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Manifest resource fallbacks; the editor only applies presets on Android 8+. -->
+    <item name="icon_multicolor_glass_fit_5" type="drawable">@drawable/icon_multicolor_glass</item>
+    <item name="icon_multicolor_glass_fit_10" type="drawable">@drawable/icon_multicolor_glass</item>
+    <item name="icon_christmas_fit_5" type="drawable">@drawable/icon_christmas</item>
+    <item name="icon_christmas_fit_10" type="drawable">@drawable/icon_christmas</item>
+    <item name="icon_new_year_fit_5" type="drawable">@drawable/icon_new_year</item>
+    <item name="icon_new_year_fit_10" type="drawable">@drawable/icon_new_year</item>
+    <item name="icon_summer_fit_5" type="drawable">@drawable/icon_summer</item>
+    <item name="icon_summer_fit_10" type="drawable">@drawable/icon_summer</item>
+    <item name="icon_carnival_fit_5" type="drawable">@drawable/icon_carnival</item>
+    <item name="icon_carnival_fit_10" type="drawable">@drawable/icon_carnival</item>
+    <item name="icon_fathers_day_fit_5" type="drawable">@drawable/icon_fathers_day</item>
+    <item name="icon_fathers_day_fit_10" type="drawable">@drawable/icon_fathers_day</item>
+    <item name="icon_mothers_day_fit_5" type="drawable">@drawable/icon_mothers_day</item>
+    <item name="icon_mothers_day_fit_10" type="drawable">@drawable/icon_mothers_day</item>
+    <item name="icon_easter_fit_5" type="drawable">@drawable/icon_easter</item>
+    <item name="icon_easter_fit_10" type="drawable">@drawable/icon_easter</item>
+    <item name="icon_sao_joao_fit_5" type="drawable">@drawable/icon_sao_joao</item>
+    <item name="icon_sao_joao_fit_10" type="drawable">@drawable/icon_sao_joao</item>
+</resources>

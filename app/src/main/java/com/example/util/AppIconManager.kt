@@ -6,6 +6,8 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.util.Log
 import com.example.data.RemoteLauncherIconSettings
+import com.example.data.LauncherIconFit
+import com.example.data.LauncherIconFitting
 import com.example.data.LauncherIconCalendar
 import com.example.data.LauncherIconPeriod
 import org.json.JSONArray
@@ -25,6 +27,7 @@ object AppIconManager {
     private const val SAVED_END = "saved_end"
     private const val SAVED_REVISION = "saved_revision"
     private const val SAVED_CALENDAR_ENABLED = "saved_calendar_enabled"
+    private const val SAVED_FITS = "saved_icon_fits"
     private const val SAVED_CALENDAR = "saved_calendar"
     private const val LAST_RESULT = "last_result"
     private const val LAST_ALIAS = "last_alias"
@@ -47,6 +50,17 @@ object AppIconManager {
         "easter" to "MainActivityEaster",
         "sao_joao" to "MainActivitySaoJoao"
     )
+
+    private val managedAliases = aliases.values + aliases.flatMap { (theme, alias) ->
+        LauncherIconFit.entries.filter { it != LauncherIconFit.STANDARD }
+            .map { LauncherIconFitting.alias(theme, alias, it) }.filter { it != alias }
+    }
+
+    private fun aliasFor(theme: String, settings: RemoteLauncherIconSettings): String {
+        val base = aliases[theme] ?: aliases.getValue(DEFAULT_ICON)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return base
+        return LauncherIconFitting.alias(theme, base, settings.fits[theme])
+    }
 
     data class LauncherIconDiagnostic(
         val remoteTheme: String,
@@ -71,9 +85,9 @@ object AppIconManager {
             remoteEndDate = settings.endDate,
             remoteRevision = settings.revision,
             expectedTheme = expectedTheme,
-            expectedAlias = aliases[expectedTheme] ?: aliases.getValue(DEFAULT_ICON),
+            expectedAlias = aliasFor(expectedTheme, settings),
             enabledAliases = enabledAliases(context),
-            componentStates = aliases.values.associateWith { aliasName ->
+            componentStates = managedAliases.associateWith { aliasName ->
                 when (context.packageManager.getComponentEnabledSetting(componentName(context, aliasName))) {
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> "ENABLED"
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> "DISABLED"
@@ -99,7 +113,8 @@ object AppIconManager {
                 endDate = p.getString(SAVED_END, null),
                 revision = p.getLong(SAVED_REVISION, 0L),
                 calendarEnabled = p.getString(SAVED_CALENDAR_ENABLED, null)?.toBooleanStrictOrNull(),
-                calendarPeriods = calendar
+                calendarPeriods = calendar,
+                fits = decodeFits(p.getString(SAVED_FITS, null))
             ),
             persist = false
         )
@@ -111,6 +126,12 @@ object AppIconManager {
         if (settings.revision < saved) return false
         return applyRemoteIcon(context, settings, persist = true)
     }
+
+    private fun decodeFits(json: String?): Map<String, LauncherIconFit> = runCatching {
+        if (json == null) return@runCatching emptyMap()
+        val objectValue = JSONObject(json)
+        LauncherIconFitting.read(LauncherIconFitting.themes.associateWith { objectValue.opt(it) })
+    }.getOrDefault(emptyMap())
 
     private fun decodePeriods(json: String): List<LauncherIconPeriod>? = runCatching {
         val array = JSONArray(json)
@@ -130,7 +151,7 @@ object AppIconManager {
 
     private fun applyRemoteIcon(context: Context, settings: RemoteLauncherIconSettings, persist: Boolean): Boolean {
         val selectedIcon = activeTheme(settings)
-        val selectedAlias = aliases[selectedIcon] ?: aliases.getValue(DEFAULT_ICON)
+        val selectedAlias = aliasFor(selectedIcon, settings)
         val recoveryAlias = currentSingleEnabledAlias(context) ?: aliases.getValue(DEFAULT_ICON)
         return try {
             if (currentSingleEnabledAlias(context) != selectedAlias) setOnlyAliasEnabled(context, selectedAlias)
@@ -148,6 +169,7 @@ object AppIconManager {
                     .putLong(SAVED_REVISION, settings.revision)
                     .putString(SAVED_CALENDAR_ENABLED, settings.calendarEnabled?.toString())
                     .putString(SAVED_CALENDAR, settings.calendarPeriods?.let(::encodePeriods))
+                    .putString(SAVED_FITS, JSONObject(settings.fits.mapValues { it.value.wire }).toString())
                     .apply()
                 true
             }
@@ -215,7 +237,7 @@ object AppIconManager {
     private fun setOnlyAliasEnabled(context: Context, enabledAlias: String) {
         val packageManager = context.packageManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val enabledStates = aliases.values.map { aliasName ->
+            val enabledStates = managedAliases.map { aliasName ->
                 PackageManager.ComponentEnabledSetting(
                     componentName(context, aliasName),
                     if (aliasName == enabledAlias) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -226,10 +248,11 @@ object AppIconManager {
             packageManager.setComponentEnabledSettings(enabledStates)
             return
         }
-        aliases.values.forEach { aliasName ->
+        // On older Android enable the destination first so a failure cannot leave no entry.
+        packageManager.setComponentEnabledSetting(componentName(context, enabledAlias), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+        enabledAliases(context).filter { it != enabledAlias }.forEach { aliasName ->
             packageManager.setComponentEnabledSetting(componentName(context, aliasName), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
         }
-        packageManager.setComponentEnabledSetting(componentName(context, enabledAlias), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
     }
 
     private fun restoreSingleAlias(context: Context, preferredAlias: String) {
@@ -247,7 +270,7 @@ object AppIconManager {
     private fun enabledAliases(context: Context): List<String> {
         val packageManager = context.packageManager
         val defaultAlias = aliases.getValue(DEFAULT_ICON)
-        return aliases.values.filter { aliasName ->
+        return managedAliases.filter { aliasName ->
             when (packageManager.getComponentEnabledSetting(componentName(context, aliasName))) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> aliasName == defaultAlias

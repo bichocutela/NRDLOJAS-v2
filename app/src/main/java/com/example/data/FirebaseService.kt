@@ -1063,6 +1063,7 @@ object FirebaseService {
     private fun decodeLauncherIconSettings(snapshot: com.google.firebase.firestore.DocumentSnapshot?): RemoteLauncherIconSettings? {
         val manualRevision = snapshot?.getLong("launcherIconRevision") ?: 0L
         val calendarRevision = snapshot?.getLong("launcherIconCalendarRevision") ?: 0L
+        val fitRevision = (snapshot?.get("launcherIconFitRevision") as? Long) ?: 0L
         val calendarFlag = snapshot?.get("launcherIconCalendarEnabled") as? Boolean
         val raw = snapshot?.get("launcherIconCalendar")
         val supportsCalendar = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
@@ -1072,9 +1073,10 @@ object FirebaseService {
             theme = snapshot?.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
             startDate = snapshot?.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
             endDate = snapshot?.getString("launcherIconEndDate")?.trim()?.takeIf { it.isNotBlank() },
-            revision = maxOf(manualRevision, calendarRevision),
+            revision = maxOf(manualRevision, calendarRevision, fitRevision),
             calendarEnabled = calendarFlag?.let { it && calendarRevision >= manualRevision },
-            calendarPeriods = periods
+            calendarPeriods = periods,
+            fits = LauncherIconFitting.read(snapshot?.get("launcherIconFits"))
         )
     }
 
@@ -1140,6 +1142,24 @@ object FirebaseService {
             lastError = error.message ?: "Não foi possível publicar a agenda dos ícones."
             false
         }
+    }
+
+    /** Atualiza apenas o tamanho do tema, sem tocar na agenda ou na seleção manual. */
+    suspend fun saveLauncherIconFit(theme: String, fit: LauncherIconFit): Result<Unit> {
+        if (!LauncherIconFitting.supports(theme) || !isFirebaseConfigured() || !hasManagementAccess()) {
+            return Result.failure(IllegalStateException("Sem permissão ou tema incompatível com o ajuste."))
+        }
+        return runCatching {
+            FirebaseFirestore.getInstance().collection("config").document("appSettings")
+                .set(
+                    mapOf(
+                        "launcherIconFits" to mapOf(theme to fit.wire),
+                        "launcherIconFitRevision" to System.currentTimeMillis()
+                    ),
+                    com.google.firebase.firestore.SetOptions.merge()
+                ).await()
+            Unit
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     /** Publica o ícone sazonal selecionado e seu período para todos os aparelhos. */

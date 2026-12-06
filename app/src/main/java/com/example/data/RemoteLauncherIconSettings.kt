@@ -7,5 +7,6 @@ data class RemoteLauncherIconSettings(
     val endDate: String? = null,
     val revision: Long = 0L,
     val calendarEnabled: Boolean? = null,
-    val calendarPeriods: List<LauncherIconPeriod>? = null
+    val calendarPeriods: List<LauncherIconPeriod>? = null,
+    val fits: Map<String, LauncherIconFit> = emptyMap()
 )

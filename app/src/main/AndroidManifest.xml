@@ -76,6 +76,242 @@
         <activity-alias android:name=".MainActivityEaster" android:enabled="false" android:exported="true" android:icon="@drawable/icon_easter_launcher" android:roundIcon="@drawable/icon_easter_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
         <activity-alias android:name=".MainActivitySaoJoao" android:enabled="false" android:exported="true" android:icon="@drawable/icon_sao_joao_launcher" android:roundIcon="@drawable/icon_sao_joao_launcher" android:label="@string/app_name" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
 
+        <!-- Optional launcher sizes for Glass artwork; never exposed as separate app entries. -->
+        <activity-alias
+            android:name=".MainActivityMulticolorGlassFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_multicolor_glass_fit_5"
+            android:roundIcon="@drawable/icon_multicolor_glass_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityMulticolorGlassFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_multicolor_glass_fit_10"
+            android:roundIcon="@drawable/icon_multicolor_glass_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityChristmasFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_christmas_fit_5"
+            android:roundIcon="@drawable/icon_christmas_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityChristmasFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_christmas_fit_10"
+            android:roundIcon="@drawable/icon_christmas_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityNewYearFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_new_year_fit_5"
+            android:roundIcon="@drawable/icon_new_year_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityNewYearFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_new_year_fit_10"
+            android:roundIcon="@drawable/icon_new_year_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivitySummerFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_summer_fit_5"
+            android:roundIcon="@drawable/icon_summer_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivitySummerFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_summer_fit_10"
+            android:roundIcon="@drawable/icon_summer_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityCarnivalFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_carnival_fit_5"
+            android:roundIcon="@drawable/icon_carnival_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityCarnivalFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_carnival_fit_10"
+            android:roundIcon="@drawable/icon_carnival_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityFathersDayFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_fathers_day_fit_5"
+            android:roundIcon="@drawable/icon_fathers_day_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityFathersDayFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_fathers_day_fit_10"
+            android:roundIcon="@drawable/icon_fathers_day_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityMothersDayFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_mothers_day_fit_5"
+            android:roundIcon="@drawable/icon_mothers_day_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityMothersDayFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_mothers_day_fit_10"
+            android:roundIcon="@drawable/icon_mothers_day_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityEasterFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_easter_fit_5"
+            android:roundIcon="@drawable/icon_easter_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivityEasterFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_easter_fit_10"
+            android:roundIcon="@drawable/icon_easter_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivitySaoJoaoFit5"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_sao_joao_fit_5"
+            android:roundIcon="@drawable/icon_sao_joao_fit_5"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".MainActivitySaoJoaoFit10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/icon_sao_joao_fit_10"
+            android:roundIcon="@drawable/icon_sao_joao_fit_10"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <activity-alias
             android:name=".ImportOrderShareTarget"
             android:enabled="true"
