@@ -2,6 +2,10 @@ package com.example.ui
 
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.withFrameNanos
+import com.example.entrypoints.NrdQuickAction
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -379,6 +383,8 @@ private fun homeStrongColors(index: Int): Pair<Color, Color> {
 fun SearchScreen(
     viewModel: MainViewModel,
     notificationProductCode: String? = null,
+    quickAction: NrdQuickAction? = null,
+    onQuickActionConsumed: () -> Unit = {},
     onOpenDrawer: () -> Unit = {},
     canQuickEditBanner: Boolean = false,
     canQuickAddProduct: Boolean = false,
@@ -504,6 +510,35 @@ fun SearchScreen(
     val homeListState = rememberLazyListState()
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val quickSearchFocus = remember { FocusRequester() }
+    var quickScannerOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(quickAction) {
+        when (quickAction) {
+            NrdQuickAction.SEARCH -> {
+                quickScannerOpen = false
+                withFrameNanos { }
+                quickSearchFocus.requestFocus()
+                withFrameNanos { }
+                keyboardController?.show()
+                onQuickActionConsumed()
+            }
+            NrdQuickAction.SCAN -> {
+                keyboardController?.hide()
+                quickScannerOpen = true
+                onQuickActionConsumed()
+            }
+            else -> Unit
+        }
+    }
+    if (quickScannerOpen) {
+        AcpBarcodeScanner(
+            onResult = { code ->
+                quickScannerOpen = false
+                viewModel.updateSearchQuery(code)
+            },
+            onDismiss = { quickScannerOpen = false }
+        )
+    }
     val vibrator = remember { context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
     var hadSearchResults by remember { mutableStateOf(false) }
     val voiceLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -884,6 +919,7 @@ fun SearchScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(quickSearchFocus)
                     .heightIn(
                         min = when {
                             compactExpressive -> 58.dp

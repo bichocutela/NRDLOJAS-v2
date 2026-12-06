@@ -24,8 +24,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
+import com.example.data.EncartesCache
 import com.example.data.EncartesRepository
-import com.example.data.StoreEncarte
+import com.example.data.EncartesSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -43,12 +44,14 @@ internal fun encartePdfDownloadName(name: String): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EncartesScreen(onNavigateBack: () -> Unit) {
-    var encartes by remember { mutableStateOf<List<StoreEncarte>>(emptyList()) }
+    var snapshot by remember { mutableStateOf(EncartesSnapshot()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val encartes = remember(snapshot, now) { snapshot.activeAt(now) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf(false) }
+    var cacheLoaded by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selected = encartes.firstOrNull { it.id == selectedId && it.isActive() }
+    val selected = encartes.firstOrNull { it.id == selectedId }
     var readyPdf by remember(selected?.pdf) { mutableStateOf<File?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -82,24 +85,47 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, refreshKey) {
+    // Expiry must not depend on how long an in-flight network request takes.
+    LaunchedEffect(lifecycle, snapshot) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
+                now = System.currentTimeMillis()
+                delay(snapshot.millisUntilNextExpiry(now)?.coerceIn(1, 60_000) ?: 60_000)
+            }
+        }
+    }
+    LaunchedEffect(lifecycle, refreshKey) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (!cacheLoaded) {
+                val cached = withContext(Dispatchers.IO) { EncartesCache.read(context.cacheDir) }
+                snapshot = snapshot.fromCache(cached)
+                now = System.currentTimeMillis()
+                cacheLoaded = true
+            }
+            while (true) {
                 loading = true
-                try {
-                    // Replace the entire snapshot: removed source IDs must disappear locally.
-                    encartes = EncartesRepository.load()
-                    error = false
+                val fresh = try {
+                    EncartesRepository.load()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    encartes = emptyList()
-                    error = true
-                } finally { loading = false }
-                if (encartes.none { it.id == selectedId }) selectedId = null
+                    null
+                }
+                // Even a successful empty response replaces both memory and the offline cache.
+                snapshot = if (fresh != null) snapshot.onSuccess(fresh) else snapshot.onFailure()
+                now = System.currentTimeMillis()
+                if (snapshot.activeAt(now).none { it.id == selectedId }) selectedId = null
+                loading = false
+                if (fresh != null) withContext(Dispatchers.IO) {
+                    EncartesCache.write(context.cacheDir, fresh)
+                }
                 delay(60_000)
             }
         }
+    }
+    LaunchedEffect(cacheLoaded, loading, encartes, selectedId) {
+        if (cacheLoaded && !loading && selectedId != null &&
+            encartes.none { it.id == selectedId }) selectedId = null
     }
     val goBack = { if (selectedId != null) selectedId = null else onNavigateBack() }
     BackHandler(onBack = goBack)
@@ -131,6 +157,15 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (snapshot.isStale && encartes.isNotEmpty()) {
+                Text(
+                    if (loading) "Mostrando a lista salva enquanto atualiza."
+                    else "Não foi possível atualizar. Mostrando os encartes vigentes salvos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             if (selected != null) {
                 Text("Natal e região • ${selected.validity}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 EncartePdfReader(url = selected.pdf, modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -138,7 +173,7 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
             } else {
                 Text("Natal e região", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 when {
-                    error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    snapshot.isStale && encartes.isEmpty() && !loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Não foi possível atualizar os encartes. Tente novamente.")
                             Button(onClick = { refreshKey++ }) { Text("Tentar novamente") }
@@ -150,7 +185,7 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
                     else -> LazyVerticalGrid(columns = GridCells.Adaptive(150.dp),
                         contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(encartes.filter { it.isActive() }, key = { it.id }) { encarte ->
+                        items(encartes, key = { it.id }) { encarte ->
                             Card(onClick = { selectedId = encarte.id }) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(encarte.name, style = MaterialTheme.typography.titleSmall)

@@ -58,6 +58,7 @@ import com.example.ui.theme.glassSoftShadow
 import com.example.ui.theme.expressiveShadow
 import com.example.data.RemoteHomeSettings
 import com.example.data.FirebaseService
+import com.example.entrypoints.NrdQuickAction
 
 private const val ADMIN_LOGIN_TIMEOUT_MS = 45_000L
 private const val ADMIN_LOGIN_TAG = "AdminLogin"
@@ -75,6 +76,8 @@ fun AppNavGraph(
     profileSectionFromNotification: String? = null,
     profileNotificationNavigationKey: Long = 0L,
     productCodeFromNotification: String? = null,
+    quickAction: NrdQuickAction? = null,
+    onQuickActionConsumed: () -> Unit = {},
     sharedOrderPdfUri: String? = null,
     sharedOrderPdfRequestKey: Long = 0L,
     onSharedOrderPdfConsumed: () -> Unit = {}
@@ -199,6 +202,20 @@ fun AppNavGraph(
         if (trainingNotificationNavigationKey > consumedTrainingNotification && trainingConfig?.visibility == com.example.data.training.TrainingVisibility.ALL) {
             consumedTrainingNotification = trainingNotificationNavigationKey
             navController.navigate("training") { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(quickAction) {
+        when (quickAction) {
+            NrdQuickAction.SEARCH, NrdQuickAction.SCAN -> {
+                drawerState.close()
+                if (navController.currentDestination?.route != "search") navController.navigateToSearch()
+            }
+            NrdQuickAction.FLYERS -> {
+                drawerState.close()
+                navController.navigate("encartes") { launchSingleTop = true }
+                onQuickActionConsumed()
+            }
+            null -> Unit
         }
     }
     LaunchedEffect(encarteNotificationNavigationKey) {
@@ -381,6 +398,8 @@ fun AppNavGraph(
                     SearchScreen(
                         viewModel = viewModel,
                         notificationProductCode = productCodeFromNotification,
+                        quickAction = quickAction?.takeIf { activeEntry?.destination?.route == "search" },
+                        onQuickActionConsumed = onQuickActionConsumed,
                         onOpenDrawer = { scope.launch { drawerState.open() } },
                         canQuickEditBanner = isLoggedIn && userRole == "mestre",
                         canQuickAddProduct = isLoggedIn && userRole in setOf("admin", "mestre"),

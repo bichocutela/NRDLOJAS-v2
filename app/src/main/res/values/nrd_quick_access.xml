@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nrd_quick_title">NRD Rápido</string>
+    <string name="nrd_quick_search">Buscar código</string>
+    <string name="nrd_quick_search_short">Buscar</string>
+    <string name="nrd_quick_scan">Escanear</string>
+    <string name="nrd_quick_flyers">Encartes</string>
+    <string name="nrd_quick_tile">Escanear com NRD</string>
+    <string name="nrd_quick_widget_description">Busque códigos, escaneie produtos ou abra os encartes de Natal/RN.</string>
+</resources>
