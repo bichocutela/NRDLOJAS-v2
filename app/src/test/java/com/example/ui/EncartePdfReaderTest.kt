@@ -90,6 +90,20 @@ class EncartePdfReaderTest {
         compose.onNodeWithTag("encarte-page-canvas").assertHeightIsAtLeast(250.dp)
     }
 
+    @Test fun pageTurnHingesFollowThePaperEdgesAndReverseDirection() {
+        val viewport = IntSize(400, 400)
+        val image = IntSize(100, 200)
+        val forward = EncartePageTurn(true)
+        val backward = EncartePageTurn(false)
+        assertEquals(0.25f, forward.hingeX(viewport, image), 0.001f)
+        assertEquals(0.75f, backward.hingeX(viewport, image), 0.001f)
+        assertEquals(0f, forward.rotation(0f), 0.001f)
+        assertEquals(-44f, forward.rotation(0.5f), 0.001f)
+        assertEquals(44f, backward.rotation(0.5f), 0.001f)
+        assertEquals(88f, backward.rotation(1.5f), 0.001f)
+        assertEquals(0f, forward.hingeX(IntSize(100, 400), image), 0.001f)
+    }
+
     @Test fun pinchPreservesFocusAndPanIsClampedToFittedPage() {
         val viewport = IntSize(400, 800)
         val image = IntSize(400, 600)
