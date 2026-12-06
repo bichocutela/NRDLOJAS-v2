@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.example.R
 import com.example.data.FirebaseService
 import com.example.data.RemoteLauncherIconSettings
+import com.example.data.LauncherIconCalendar
+import com.example.data.LauncherIconPeriod
 import com.example.util.AppIconManager
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -55,6 +58,7 @@ private data class LauncherIconOption(val key: String, val name: String, val res
 
 private val launcherIconOptions = listOf(
     LauncherIconOption("multicolor", "Multicolor original", R.drawable.icon_multicolor_original),
+    LauncherIconOption("multicolor_glass", "Multicolorido Glass 2.0", R.drawable.icon_multicolor_glass),
     LauncherIconOption("christmas", "Natal", R.drawable.icon_christmas),
     LauncherIconOption("new_year", "Fim de ano", R.drawable.icon_new_year),
     LauncherIconOption("summer", "Verão", R.drawable.icon_summer),
@@ -70,9 +74,17 @@ internal fun MestreLauncherIconSettings() {
     val remoteFlow = remember { FirebaseService.observeLauncherIconSettings() }
     val remote by remoteFlow.collectAsState(initial = RemoteLauncherIconSettings())
     var selectedTheme by remember(remote.theme) { mutableStateOf(remote.theme) }
+    val supportsCalendar = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+    val suggestedPeriods = remember {
+        if (supportsCalendar) LauncherIconCalendar.suggested(LauncherIconCalendar.today()) else emptyList()
+    }
+    var calendarPeriods by remember(remote.calendarPeriods) {
+        mutableStateOf(remote.calendarPeriods ?: suggestedPeriods)
+    }
     var startDate by remember(remote.startDate) { mutableStateOf(remote.startDate.orEmpty()) }
     var endDate by remember(remote.endDate) { mutableStateOf(remote.endDate.orEmpty()) }
     var message by remember { mutableStateOf<String?>(null) }
+    var calendarMessage by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -98,6 +110,75 @@ internal fun MestreLauncherIconSettings() {
         description = "Escolha a arte e programe quando ela será exibida para todos os usuários."
     )
     Spacer(Modifier.height(10.dp))
+    if (supportsCalendar) OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Agenda dos ícones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                when (remote.calendarEnabled) {
+                    true -> "Agenda automática ativa."
+                    false -> "Seleção manual ativa. Publique a agenda para voltar ao automático."
+                    null -> "Datas sugeridas do calendário brasileiro. Um ícone manual ainda válido tem prioridade."
+                },
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "Início e fim inclusivos, no horário de Natal (RN). Datas comemorativas têm prioridade sobre Verão. " +
+                    "Fora dos períodos: Multicolorido Glass 2.0.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            calendarPeriods.forEach { period ->
+                val label = launcherIconOptions.firstOrNull { it.key == period.theme }?.name ?: period.theme
+                Text(label, style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        openDatePicker(period.startDate) { date ->
+                            calendarPeriods = calendarPeriods.map { if (it.theme == period.theme) it.copy(startDate = date) else it }
+                            calendarMessage = null
+                        }
+                    }, modifier = Modifier.weight(1f)) {
+                        Text("Início: ${period.startDate}")
+                    }
+                    TextButton(onClick = {
+                        openDatePicker(period.endDate) { date ->
+                            calendarPeriods = calendarPeriods.map { if (it.theme == period.theme) it.copy(endDate = date) else it }
+                            calendarMessage = null
+                        }
+                    }, modifier = Modifier.weight(1f)) {
+                        Text("Fim: ${period.endDate}")
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    scope.launch {
+                        saving = true
+                        try {
+                            val ok = FirebaseService.saveLauncherIconCalendar(calendarPeriods)
+                            calendarMessage = if (ok) "Agenda dos ícones publicada." else FirebaseService.lastError
+                        } finally { saving = false }
+                    }
+                },
+                enabled = !saving && calendarPeriods.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Publicar as datas do calendário") }
+            TextButton(
+                enabled = !saving,
+                onClick = {
+                    scope.launch {
+                        saving = true
+                        try {
+                            val ok = FirebaseService.saveLauncherIconCalendar(null)
+                            if (ok) calendarPeriods = suggestedPeriods
+                            calendarMessage = if (ok) "Calendário anual publicado com as datas sugeridas." else FirebaseService.lastError
+                        } finally { saving = false }
+                    }
+                }
+            ) { Text("Usar datas sugeridas todos os anos") }
+            calendarMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Escolha um ícone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -195,7 +276,7 @@ internal fun MestreLauncherIconSettings() {
             ) {
                 Icon(Icons.Default.CloudUpload, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
-                Text(if (saving) "Publicando..." else "Publicar agendamento para todos")
+                Text(if (saving) "Publicando..." else "Publicar seleção manual")
             }
             message?.let { Text(it, color = if (it.startsWith("Ícone")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
         }

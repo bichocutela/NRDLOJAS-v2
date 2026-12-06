@@ -3,4 +3,11 @@
     <!-- Android 7 keeps the original launcher artwork. -->
     <item name="icon_christmas_launcher" type="drawable">@drawable/icon_christmas</item>
     <item name="icon_summer_launcher" type="drawable">@drawable/icon_summer</item>
+    <item name="icon_new_year_launcher" type="drawable">@drawable/icon_new_year</item>
+    <item name="icon_carnival_launcher" type="drawable">@drawable/icon_carnival</item>
+    <item name="icon_fathers_day_launcher" type="drawable">@drawable/icon_fathers_day</item>
+    <item name="icon_mothers_day_launcher" type="drawable">@drawable/icon_mothers_day</item>
+    <item name="icon_easter_launcher" type="drawable">@drawable/icon_easter</item>
+    <item name="icon_sao_joao_launcher" type="drawable">@drawable/icon_sao_joao</item>
+    <item name="icon_multicolor_glass_launcher" type="drawable">@drawable/icon_multicolor_glass</item>
 </resources>

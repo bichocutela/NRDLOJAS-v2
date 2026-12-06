@@ -107,6 +107,11 @@ class MainActivity : ComponentActivity() {
     private var sharedOrderPdfUri by mutableStateOf<String?>(null)
     private var sharedOrderPdfRequestKey by mutableStateOf(0L)
 
+    override fun onResume() {
+        super.onResume()
+        com.example.util.AppIconManager.applyLastKnownRemoteIcon(applicationContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
@@ -187,6 +192,7 @@ class MainActivity : ComponentActivity() {
         // Usa o último agendamento válido mesmo offline; a configuração pública
         // do Mestre é reconciliada novamente assim que o Firestore responder.
         com.example.util.AppIconManager.applyLastKnownRemoteIcon(applicationContext)
+        com.example.util.LauncherIconCalendarWorker.schedule(applicationContext)
         setContent {
 
             val fontScale by userPreferences.fontScale.collectAsState(initial = 1.0f)
