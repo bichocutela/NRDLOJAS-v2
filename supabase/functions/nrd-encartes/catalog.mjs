@@ -1,3 +1,24 @@
+// Store coverage is the fallback: region-specific PDFs can have missing or shared store labels.
+const natalStores = new Set(['alecrim', 'cidade jardim', 'igapo', 'lagoa nova', 'nova parnamirim',
+  'petropolis', 'ponta negra', 'rota do sol', 'santa catarina', 'tirol']);
+const normalized = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+function reachesNatal(tabloid, pdf) {
+  const path = new URL(pdf).pathname;
+  let decoded = path;
+  try { decoded = decodeURIComponent(path); } catch { /* Store metadata remains available. */ }
+  // Check the file label, not a display title shared across regional editions.
+  const label = normalized(decoded.replace(/^.*[\/\\]tabloides[\/\\]/i, ''));
+  const natal = /\bnatal\b/.test(label);
+  const mossoro = /\bmossoro\b/.test(label);
+  if (natal || mossoro) return natal;
+  return Array.isArray(tabloid.availableStores) && tabloid.availableStores.some(store => {
+    const name = normalized(store).replace(/^nordestao /, '');
+    return natalStores.has(name) || (/\bnatal\b/.test(name) && !/\bmossoro\b/.test(name));
+  });
+}
+
 export function assetUrl(value, extension) {
   try {
     const u = new URL(value);
@@ -28,7 +49,7 @@ export function natalCatalog(payload, now = Date.now()) {
     const pdf = assetUrl(t.uri, '.pdf'), image = imageAssetUrl(t.image);
     if (!Number.isSafeInteger(id) || id <= 0 || ids.has(id) || !pdf || !image ||
       typeof t.name !== 'string' || !t.name.trim() || start > now || end < now ||
-      !Number.isFinite(start) || !Number.isFinite(end) || start > end) return [];
+      !Number.isFinite(start) || !Number.isFinite(end) || start > end || !reachesNatal(t, pdf)) return [];
     ids.add(id);
     return [{ id, name: t.name.trim().slice(0, 180), startDate: t.startDate, endDate: t.endDate, uri: pdf, image }];
   }).sort((a, b) => b.startDate.localeCompare(a.startDate) || a.id - b.id);

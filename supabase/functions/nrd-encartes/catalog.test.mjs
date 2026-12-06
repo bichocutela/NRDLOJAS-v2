@@ -5,12 +5,21 @@ const now = Date.parse('2026-10-22T12:00:00-03:00');
 const item = (id, overrides = {}) => ({id, name:'Encarte', startDate:'2026-10-21T00:00:00', endDate:'2026-10-22T23:59:59',
   uri:'https://datalakeidever.blob.core.windows.net/pdfs/86/a.pdf', image:'https://datalakeidever.blob.core.windows.net/pdfs/86/a.png',
   availableStores:['Nordestão Alecrim'], ...overrides});
-test('includes every active edition published by the source, regardless of store list', () => {
+test('includes Natal and shared editions but excludes other or unknown store coverage', () => {
   const result = natalCatalog({tabloids:[item(1),item(2,{availableStores:['Nordestão Doze Anos']}),
     item(3,{availableStores:['Nordestão Doze Anos','Nordestão Nova Parnamirim']}),
     item(4,{availableStores:[' NORDESTAO  IGAPO ']}),item(5,{availableStores:['Unknown']})]},now);
-  assert.deepEqual(result.map(x=>x.id),[1,2,3,4,5]);
+  assert.deepEqual(result.map(x=>x.id),[1,3,4]);
   assert.equal('availableStores' in result[0],false);
+});
+test('uses an explicit PDF region ahead of missing or shared store metadata', () => {
+  const uri = label => 'https://datalakeidever.blob.core.windows.net/pdfs/86%2Ftabloides%2F' + encodeURIComponent(label) + '.pdf';
+  const result = natalCatalog({tabloids:[
+    item(69252,{name:'Encarte FDS do Churrasco', uri:uri('1625 NORDESTÃO FESTIVAL DO CHURRASCO MOSSORÓ'), availableStores:['Nordestão Alecrim']}),
+    item(69253,{name:'Encarte FDS do Churrasco', uri:uri('1624 ENCARTE NORDESTÃO NATAL FESTIVAL CHURRASCO'), availableStores:undefined}),
+    item(69116,{name:'Encarte Especial NordCard', uri:uri('1616 ENCARTE NORDESTÃO ESPECIAL NORDCARD')}),
+  ]},now);
+  assert.deepEqual(result.map(x=>x.id),[69116,69253]);
 });
 test('removes source deletions and includes new IDs by replacing snapshots', () => {
   assert.deepEqual(natalCatalog({tabloids:[item(1),item(2)]},now).map(x=>x.id),[1,2]);
