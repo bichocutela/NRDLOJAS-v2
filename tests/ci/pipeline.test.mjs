@@ -53,11 +53,21 @@ test('parallel packaging cannot publish before the validation gate', () => {
   assert.match(jobs.build, /name: app-release/);
   assert.match(jobs.build, /needs.scope.outputs.android == 'true' && github.ref == 'refs\/heads\/main'/);
 });
-test('Gradle cache is maintained per commit with no competing Java cache', () => {
+test('only packaging writes Gradle cache; disabled checks do not restore it', () => {
   for (const job of [jobs.checks, jobs.package]) {
     assert.match(job, /gradle\/actions\/setup-gradle@v4/);
     assert.doesNotMatch(job, /cache: gradle/);
-    assert.match(job, /cache-read-only: \$\{\{ github.ref != 'refs\/heads\/main' \}\}/);
+  }
+  assert.match(jobs.checks, /NRD_RUN_ANDROID_REGRESSION_TESTS: 'false'/);
+  assert.match(jobs.checks, /name: Restore and refresh Gradle build cache\n      if: .*NRD_RUN_ANDROID_REGRESSION_TESTS == 'true'/);
+  assert.match(jobs.checks, /cache-read-only: true/);
+  assert.match(jobs.package, /cache-read-only: \$\{\{ github.ref != 'refs\/heads\/main' \}\}/);
+  assert.match(jobs.package, /cache-cleanup: \$\{\{ steps.gradle-cache.outputs.cleanup \}\}/);
+  const run = jobs.package.match(/id: gradle-cache\n      run: \|\n((?:        .+\n)+)/)[1].replace(/^ {8}/gm, '');
+  for (const [event, number, want] of [['push', '17', 'never'], ['push', '20', 'on-success'], ['workflow_dispatch', '17', 'on-success']]) {
+    const result = spawnSync('bash', ['-c', run], { env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_RUN_NUMBER: number, GITHUB_OUTPUT: '/dev/stdout' }, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'cleanup=' + want);
   }
   const oldBudget = readFileSync('.github/workflows/firestore-budget.yml', 'utf8');
   assert.doesNotMatch(oldBudget, /gradlew/);
