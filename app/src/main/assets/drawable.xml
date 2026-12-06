@@ -18,4 +18,6 @@
     <item drawable="icon_mothers_day" />
     <item drawable="icon_easter" />
     <item drawable="icon_sao_joao" />
+    <category title="Natal • área segura" />
+    <item drawable="icon_christmas_launcher" />
 </resources>

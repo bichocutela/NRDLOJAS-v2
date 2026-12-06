@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On 108 dp adaptive layers, the approved art occupies 52.92 dp.
+     Only the independent blue background extends into the crop area. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/icon_christmas"
+    android:inset="25.5%" />

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The approved artwork already has a full-bleed opaque background and its own margins. -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/icon_christmas"
-    android:gravity="fill"
-    android:filter="true" />
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_christmas_bleed" />
+    <foreground android:drawable="@drawable/icon_christmas_fit" />
+</adaptive-icon>

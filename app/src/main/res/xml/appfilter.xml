@@ -6,7 +6,7 @@
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityBlue}" drawable="icon_blue" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityOrange}" drawable="icon_orange" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityGold}" drawable="icon_gold" />
-    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityChristmas}" drawable="icon_christmas" />
+    <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityChristmas}" drawable="icon_christmas_launcher" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityNewYear}" drawable="icon_new_year" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivitySummer}" drawable="icon_summer" />
     <item component="ComponentInfo{com.aistudio.codigomercado.xzbkql/com.example.MainActivityCarnival}" drawable="icon_carnival" />
