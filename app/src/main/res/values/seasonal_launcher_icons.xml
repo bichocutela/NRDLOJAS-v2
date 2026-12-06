@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 7 keeps the original launcher artwork. -->
+    <item name="icon_christmas_launcher" type="drawable">@drawable/icon_christmas</item>
+    <item name="icon_summer_launcher" type="drawable">@drawable/icon_summer</item>
+</resources>

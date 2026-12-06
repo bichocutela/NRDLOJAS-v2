@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A smaller zoom than Christmas leaves room for the summer artwork's wider outline. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/icon_summer"
+    android:insetLeft="-1.4%"
+    android:insetTop="1.5%"
+    android:insetRight="-1.35%"
+    android:insetBottom="-4.25%" />
