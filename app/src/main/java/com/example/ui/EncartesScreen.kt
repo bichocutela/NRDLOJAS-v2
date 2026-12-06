@@ -1,12 +1,16 @@
 package com.example.ui
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -22,7 +27,18 @@ import coil.compose.AsyncImage
 import com.example.data.EncartesRepository
 import com.example.data.StoreEncarte
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+internal fun encartePdfDownloadName(name: String): String {
+    val clean = name.replace(Regex("[^\\p{L}\\p{M}\\p{N} _-]+"), " ")
+        .replace(Regex("\\s+"), " ").trim().take(100).trimEnd()
+    return "${clean.ifBlank { "Encarte" }}.pdf"
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,6 +48,39 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
     var error by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selected = encartes.firstOrNull { it.id == selectedId && it.isActive() }
+    var readyPdf by remember(selected?.pdf) { mutableStateOf<File?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var pendingPdfPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingPdf by remember { mutableStateOf(false) }
+    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination ->
+        val path = pendingPdfPath
+        pendingPdfPath = null
+        if (destination != null && path != null) {
+            savingPdf = true
+            scope.launch {
+                val message = try {
+                    withContext(Dispatchers.IO) {
+                        val pdf = File(path)
+                        if (!pdf.isFile) throw IOException("Cached PDF unavailable")
+                        val output = context.contentResolver.openOutputStream(destination)
+                            ?: throw IOException("Destination unavailable")
+                        output.use { stream -> pdf.inputStream().use { it.copyTo(stream) } }
+                    }
+                    "PDF do encarte salvo."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    "Não foi possível baixar o PDF. Tente novamente."
+                } finally {
+                    savingPdf = false
+                }
+                snackbar.showSnackbar(message)
+            }
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, refreshKey) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -52,19 +101,40 @@ fun EncartesScreen(onNavigateBack: () -> Unit) {
             }
         }
     }
-    val selected = encartes.firstOrNull { it.id == selectedId && it.isActive() }
     val goBack = { if (selectedId != null) selectedId = null else onNavigateBack() }
     BackHandler(onBack = goBack)
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), topBar = {
+    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), snackbarHost = { SnackbarHost(snackbar) }, topBar = {
         TopAppBar(windowInsets = WindowInsets(0, 0, 0, 0), title = { Text(if (selected != null) selected.name else "Encartes") },
             navigationIcon = { IconButton(onClick = goBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-            actions = { IconButton(onClick = { refreshKey++ }, enabled = !loading) { Icon(Icons.Default.Refresh, "Atualizar encartes") }; if (selected == null) EncarteNotificationBell() })
+            actions = {
+                if (selected != null) {
+                    IconButton(
+                        enabled = readyPdf != null && pendingPdfPath == null && !savingPdf,
+                        onClick = {
+                            val pdf = readyPdf ?: return@IconButton
+                            pendingPdfPath = pdf.absolutePath
+                            try {
+                                savePdf.launch(encartePdfDownloadName(selected.name))
+                            } catch (_: ActivityNotFoundException) {
+                                pendingPdfPath = null
+                                scope.launch { snackbar.showSnackbar("Não foi possível abrir o seletor de arquivos.") }
+                            }
+                        },
+                    ) {
+                        if (savingPdf) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.FileDownload, "Baixar PDF completo do encarte")
+                    }
+                }
+                IconButton(onClick = { refreshKey++ }, enabled = !loading) { Icon(Icons.Default.Refresh, "Atualizar encartes") }
+                if (selected == null) EncarteNotificationBell()
+            })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (selected != null) {
                 Text("Natal e região • ${selected.validity}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                EncartePdfReader(url = selected.pdf, modifier = Modifier.weight(1f).fillMaxWidth())
+                EncartePdfReader(url = selected.pdf, modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onPdfReady = { readyPdf = it })
             } else {
                 Text("Natal e região", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
                 when {

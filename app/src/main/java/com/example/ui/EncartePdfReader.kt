@@ -160,7 +160,8 @@ internal fun EncartePageCanvas(
 }
 
 @Composable
-internal fun EncartePdfReader(url: String, modifier: Modifier = Modifier) {
+internal fun EncartePdfReader(url: String, modifier: Modifier = Modifier, onPdfReady: (File) -> Unit = {}) {
+    val notifyPdfReady by rememberUpdatedState(onPdfReady)
     val context = LocalContext.current
     var file by remember(url) { mutableStateOf<File?>(null) }
     var loading by remember(url) { mutableStateOf(true) }
@@ -169,7 +170,9 @@ internal fun EncartePdfReader(url: String, modifier: Modifier = Modifier) {
     LaunchedEffect(url, retry) {
         loading = true; failed = false
         try {
-            file = withContext(Dispatchers.IO) { loadValidatedPdfIntoCache(context.cacheDir, context, url) }
+            val pdf = withContext(Dispatchers.IO) { loadValidatedPdfIntoCache(context.cacheDir, context, url) }
+            file = pdf
+            notifyPdfReady(pdf)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { failed = true }
         finally { loading = false }
