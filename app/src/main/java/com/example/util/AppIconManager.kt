@@ -6,6 +6,10 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.util.Log
 import com.example.data.RemoteLauncherIconSettings
+import com.example.data.LauncherIconCalendar
+import com.example.data.LauncherIconPeriod
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -19,6 +23,9 @@ object AppIconManager {
     private const val SAVED_THEME = "saved_theme"
     private const val SAVED_START = "saved_start"
     private const val SAVED_END = "saved_end"
+    private const val SAVED_REVISION = "saved_revision"
+    private const val SAVED_CALENDAR_ENABLED = "saved_calendar_enabled"
+    private const val SAVED_CALENDAR = "saved_calendar"
     private const val LAST_RESULT = "last_result"
     private const val LAST_ALIAS = "last_alias"
     private const val LAST_ERROR = "last_error"
@@ -79,34 +86,54 @@ object AppIconManager {
         )
     }
 
-    /** Aplica o último agendamento válido mesmo quando o app estiver sem internet. */
+    /** Reavalia o agendamento salvo e o calendário padrão, inclusive offline. */
+    @Synchronized
     fun applyLastKnownRemoteIcon(context: Context): Boolean {
-        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!preferences.contains(SAVED_THEME)) {
-            Log.d(TAG, "Nenhum estado remoto salvo; aguardando leitura do Firestore")
-            return false
-        }
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val calendar = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) p.getString(SAVED_CALENDAR, null)?.let(::decodePeriods) else null
         return applyRemoteIcon(
             context,
             RemoteLauncherIconSettings(
-                theme = preferences.getString(SAVED_THEME, DEFAULT_ICON) ?: DEFAULT_ICON,
-                startDate = preferences.getString(SAVED_START, null),
-                endDate = preferences.getString(SAVED_END, null)
+                theme = p.getString(SAVED_THEME, DEFAULT_ICON) ?: DEFAULT_ICON,
+                startDate = p.getString(SAVED_START, null),
+                endDate = p.getString(SAVED_END, null),
+                revision = p.getLong(SAVED_REVISION, 0L),
+                calendarEnabled = p.getString(SAVED_CALENDAR_ENABLED, null)?.toBooleanStrictOrNull(),
+                calendarPeriods = calendar
             ),
             persist = false
         )
     }
 
-    /** Aplica a configuração pública do Mestre; qualquer configuração inválida usa o original. */
-    fun applyRemoteIcon(context: Context, settings: RemoteLauncherIconSettings): Boolean =
-        applyRemoteIcon(context, settings, persist = true)
+    @Synchronized
+    fun applyRemoteIcon(context: Context, settings: RemoteLauncherIconSettings): Boolean {
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(SAVED_REVISION, 0L)
+        if (settings.revision < saved) return false
+        return applyRemoteIcon(context, settings, persist = true)
+    }
+
+    private fun decodePeriods(json: String): List<LauncherIconPeriod>? = runCatching {
+        val array = JSONArray(json)
+        if (array.length() > LauncherIconCalendar.themes.size) return@runCatching null
+        val rows = (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            mapOf("theme" to item.getString("theme"), "startDate" to item.getString("startDate"), "endDate" to item.getString("endDate"))
+        }
+        LauncherIconCalendar.read(rows)
+    }.getOrNull()
+
+    private fun encodePeriods(periods: List<LauncherIconPeriod>): String = JSONArray().apply {
+        periods.forEach { p ->
+            put(JSONObject().put("theme", p.theme).put("startDate", p.startDate).put("endDate", p.endDate))
+        }
+    }.toString()
 
     private fun applyRemoteIcon(context: Context, settings: RemoteLauncherIconSettings, persist: Boolean): Boolean {
         val selectedIcon = activeTheme(settings)
         val selectedAlias = aliases[selectedIcon] ?: aliases.getValue(DEFAULT_ICON)
         val recoveryAlias = currentSingleEnabledAlias(context) ?: aliases.getValue(DEFAULT_ICON)
         return try {
-            setOnlyAliasEnabled(context, selectedAlias)
+            if (currentSingleEnabledAlias(context) != selectedAlias) setOnlyAliasEnabled(context, selectedAlias)
             if (!verifyIconState(context, selectedAlias)) {
                 Log.e(TAG, "Estado de launcher inválido após aplicar $selectedIcon")
                 saveLastResult(context, "FALHA: aliases não ficaram consistentes", selectedAlias, "aliases habilitados=${enabledAliases(context)}")
@@ -118,6 +145,9 @@ object AppIconManager {
                     .putString(SAVED_THEME, normalizeRemoteTheme(settings.theme))
                     .putString(SAVED_START, settings.startDate)
                     .putString(SAVED_END, settings.endDate)
+                    .putLong(SAVED_REVISION, settings.revision)
+                    .putString(SAVED_CALENDAR_ENABLED, settings.calendarEnabled?.toString())
+                    .putString(SAVED_CALENDAR, settings.calendarPeriods?.let(::encodePeriods))
                     .apply()
                 true
             }
@@ -138,15 +168,27 @@ object AppIconManager {
     }
 
     private fun activeTheme(settings: RemoteLauncherIconSettings): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return if (settings.calendarEnabled != true && settings.startDate == null && settings.endDate == null)
+                normalizeRemoteTheme(settings.theme) else DEFAULT_ICON
+        }
+        val calendar = { LauncherIconCalendar.active(LauncherIconCalendar.today(), settings.calendarPeriods) }
+        if (settings.calendarEnabled == true) return calendar()
+        val manual = manualTheme(settings)
+        if (settings.calendarEnabled == false) return manual ?: LauncherIconCalendar.FALLBACK
+        // Existing seasonal/manual selections retain priority until their end date.
+        return manual?.takeUnless { it == DEFAULT_ICON } ?: calendar()
+    }
+
+    private fun manualTheme(settings: RemoteLauncherIconSettings): String? {
         val theme = normalizeRemoteTheme(settings.theme)
-        if (theme == DEFAULT_ICON) return DEFAULT_ICON
         val start = parseDate(settings.startDate)
         val end = parseDate(settings.endDate)
-        if (settings.startDate != null && start == null || settings.endDate != null && end == null) return DEFAULT_ICON
+        if (settings.startDate != null && start == null || settings.endDate != null && end == null) return null
         val today = LocalDate.now()
-        if (start != null && today.isBefore(start)) return DEFAULT_ICON
-        if (end != null && today.isAfter(end)) return DEFAULT_ICON
-        if (start != null && end != null && end.isBefore(start)) return DEFAULT_ICON
+        if (start != null && today.isBefore(start)) return null
+        if (end != null && today.isAfter(end)) return null
+        if (start != null && end != null && end.isBefore(start)) return null
         return theme
     }
 
@@ -155,8 +197,11 @@ object AppIconManager {
     } ?: DEFAULT_ICON
 
     private fun isValidContract(settings: RemoteLauncherIconSettings): Boolean {
+        if (settings.calendarPeriods?.let { !LauncherIconCalendar.isValid(it) } == true) return false
+        if (settings.calendarEnabled == true) return true
         val normalizedTheme = settings.theme.trim().lowercase()
         if (normalizedTheme !in setOf("multicolor", "multicolor_glass", "christmas", "new_year", "summer", "carnival", "fathers_day", "mothers_day", "easter", "sao_joao")) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
         val start = parseDate(settings.startDate)
         val end = parseDate(settings.endDate)
         if (settings.startDate != null && start == null || settings.endDate != null && end == null) return false

@@ -1060,7 +1060,24 @@ object FirebaseService {
         awaitClose { registration.remove() }
     }
 
-    /** Observa somente a configuração pública do ícone sazonal do Mestre. */
+    private fun decodeLauncherIconSettings(snapshot: com.google.firebase.firestore.DocumentSnapshot?): RemoteLauncherIconSettings? {
+        val manualRevision = snapshot?.getLong("launcherIconRevision") ?: 0L
+        val calendarRevision = snapshot?.getLong("launcherIconCalendarRevision") ?: 0L
+        val calendarFlag = snapshot?.get("launcherIconCalendarEnabled") as? Boolean
+        val raw = snapshot?.get("launcherIconCalendar")
+        val supportsCalendar = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+        val periods = if (supportsCalendar) LauncherIconCalendar.read(raw) else null
+        if (supportsCalendar && raw != null && periods == null) return null
+        return RemoteLauncherIconSettings(
+            theme = snapshot?.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
+            startDate = snapshot?.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
+            endDate = snapshot?.getString("launcherIconEndDate")?.trim()?.takeIf { it.isNotBlank() },
+            revision = maxOf(manualRevision, calendarRevision),
+            calendarEnabled = calendarFlag?.let { it && calendarRevision >= manualRevision },
+            calendarPeriods = periods
+        )
+    }
+
     fun observeLauncherIconSettings(): Flow<RemoteLauncherIconSettings> = callbackFlow {
         if (!isFirebaseConfigured()) {
             trySend(RemoteLauncherIconSettings())
@@ -1068,26 +1085,17 @@ object FirebaseService {
             return@callbackFlow
         }
         val registration = FirebaseFirestore.getInstance()
-            .collection("config")
-            .document("appSettings")
+            .collection("config").document("appSettings")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     Log.w("FirebaseService", "Ícone remoto indisponível; mantendo último estado local", error)
                     return@addSnapshotListener
                 }
-                trySend(
-                    RemoteLauncherIconSettings(
-                        theme = snapshot?.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
-                        startDate = snapshot?.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
-                        endDate = snapshot?.getString("launcherIconEndDate")?.trim()?.takeIf { it.isNotBlank() },
-                        revision = snapshot?.getLong("launcherIconRevision") ?: 0L
-                    )
-                )
+                decodeLauncherIconSettings(snapshot)?.let { trySend(it) }
             }
         awaitClose { registration.remove() }
     }
 
-    /** Leitura única pública usada no startup para reconciliar o launcher antes da UI. */
     suspend fun fetchLauncherIconSettings(): RemoteLauncherIconSettings? = withContext(Dispatchers.IO) {
         if (!isFirebaseConfigured()) return@withContext null
         runCatching {
@@ -1095,16 +1103,43 @@ object FirebaseService {
             val snapshot = try {
                 reference.get(com.google.firebase.firestore.Source.SERVER).await()
             } catch (serverError: Exception) {
+                if (serverError is kotlinx.coroutines.CancellationException) throw serverError
                 Log.w("FirebaseService", "Leitura do ícone no servidor falhou; usando cache local", serverError)
                 reference.get(com.google.firebase.firestore.Source.CACHE).await()
             }
-            RemoteLauncherIconSettings(
-                theme = snapshot.getString("launcherIconTheme")?.trim()?.lowercase() ?: "multicolor",
-                startDate = snapshot.getString("launcherIconStartDate")?.trim()?.takeIf { it.isNotBlank() },
-                endDate = snapshot.getString("launcherIconEndDate")?.trim()?.takeIf { it.isNotBlank() },
-                revision = snapshot.getLong("launcherIconRevision") ?: 0L
-            )
-        }.onFailure { Log.w("FirebaseService", "Não foi possível ler o ícone remoto no startup", it) }.getOrNull()
+            decodeLauncherIconSettings(snapshot)
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            Log.w("FirebaseService", "Não foi possível ler o ícone remoto no startup", it)
+        }.getOrNull()
+    }
+
+    /** Agenda automática sem apagar a seleção manual usada também pelas versões anteriores. */
+    suspend fun saveLauncherIconCalendar(periods: List<LauncherIconPeriod>?): Boolean {
+        lastError = null
+        if (periods != null && !LauncherIconCalendar.isValid(periods)) {
+            lastError = "Preencha início e fim válidos para cada tema, no formato AAAA-MM-DD."
+            return false
+        }
+        if (!isFirebaseConfigured() || !hasManagementAccess()) {
+            lastError = "Usuário sem permissão para publicar a agenda dos ícones."
+            return false
+        }
+        return runCatching {
+            FirebaseFirestore.getInstance().collection("config").document("appSettings")
+                .set(mapOf(
+                    "launcherIconCalendarEnabled" to true,
+                    "launcherIconCalendarRevision" to System.currentTimeMillis(),
+                    "launcherIconCalendar" to periods?.map {
+                        mapOf("theme" to it.theme, "startDate" to it.startDate, "endDate" to it.endDate)
+                    }
+                ), com.google.firebase.firestore.SetOptions.merge()).await()
+            true
+        }.getOrElse { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            lastError = error.message ?: "Não foi possível publicar a agenda dos ícones."
+            false
+        }
     }
 
     /** Publica o ícone sazonal selecionado e seu período para todos os aparelhos. */
@@ -1134,6 +1169,7 @@ object FirebaseService {
                     "launcherIconTheme" to theme,
                     "launcherIconStartDate" to start,
                     "launcherIconEndDate" to end,
+                    "launcherIconCalendarEnabled" to false,
                     "launcherIconRevision" to System.currentTimeMillis()
                 ), com.google.firebase.firestore.SetOptions.merge()).await()
             true
