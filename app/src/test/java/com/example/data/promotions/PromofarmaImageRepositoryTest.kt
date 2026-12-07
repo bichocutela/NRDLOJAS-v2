@@ -72,7 +72,7 @@ class PromofarmaImageRepositoryTest {
         var calls = 0
         val repository = PromofarmaImageRepository(context, client {
             calls++
-            when (calls) { 1 -> 503 to "{}"; 2 -> 200 to "[]"; else -> 200 to catalog(sku()) }
+            when (calls) { 1 -> 503 to "{}"; 2, 3 -> 200 to "[]"; else -> 200 to catalog(sku()) }
         }, { clock })
         assertEquals(300_000L, repository.lookup(ean).retryAt)
         assertNull(repository.lookup(ean).url)
@@ -80,9 +80,20 @@ class PromofarmaImageRepositoryTest {
         clock += 300_001
         assertNull(repository.lookup(ean).retryAt)
         assertNull(repository.lookup(ean).url)
-        assertEquals(2, calls)
+        assertEquals(3, calls)
         clock += 7 * 86_400_000L + 1
         assertEquals(image, repository.lookup(ean).url)
-        assertEquals(3, calls)
+        assertEquals(4, calls)
+    }
+
+    @Test fun paddedGtinFallsBackToProviderNativeEan() = runBlocking {
+        val terms = mutableListOf<String?>()
+        val repository = PromofarmaImageRepository(context, client {
+            val term = it.url.queryParameter("fq")
+            terms += term
+            200 to if (term == "alternateIds_Ean:$ean") catalog(sku()) else "[]"
+        })
+        assertEquals(image, repository.lookup("0$ean").url)
+        assertEquals(listOf("alternateIds_Ean:0$ean", "alternateIds_Ean:$ean"), terms)
     }
 }

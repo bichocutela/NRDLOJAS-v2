@@ -34,14 +34,11 @@ internal class StructuredEanImageRepository(
 
     suspend fun lookup(source: String, ean: String?): PromofarmaImageRepository.Lookup = withContext(Dispatchers.IO) {
         val code = ean?.trim().orEmpty()
-        val codes = Gtin.photoCodes(code)
+        val codes = if (source == "mercadolivre") listOf(code).filter(Gtin::valid)
+            else Gtin.photoCodes(code, includeLegacyUpc = source == "cosmos")
         if (source !in listOf("raia", "mercadolivre", "cosmos", "carone", "mateus") || codes.isEmpty()) return@withContext PromofarmaImageRepository.Lookup(null)
-        // Invalidate earlier misses for Cosmos and Mateus; leave unchanged providers' caches intact.
-        val key = when (source) {
-            "cosmos" -> "cosmos_v4:$code"
-            "mateus" -> "mateus_v2:$code"
-            else -> "$source:$code"
-        }
+        // Recheck misses from before the GTIN lookup change. Mercado Livre is unchanged.
+        val key = if (source == "mercadolivre") "$source:$code" else "gtin:$source:$code"
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             val entry = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             if (entry != null && entry.optLong("expires") > now()) {
@@ -236,7 +233,11 @@ internal class StructuredEanImageRepository(
                     is JSONObject -> {
                         val type = node.opt("@type")
                         val product = type == "Product" || (type is JSONArray && (0 until type.length()).any { type.optString(it) == "Product" })
-                        if (product && listOf("gtin", "gtin8", "gtin12", "gtin13", "gtin14", "ean").any { Gtin.samePhotoCode(ean, node.optString(it)) }) {
+                        if (product && listOf("gtin", "gtin8", "gtin12", "gtin13", "gtin14", "ean").any {
+                                val actual = node.optString(it).trim()
+                                if (source == "mercadolivre") actual == ean
+                                else Gtin.samePhotoCode(ean, actual)
+                            }) {
                             fun image(value: Any?) {
                                 when (value) {
                                     is String -> safeImage(value, source)?.let(results::add)

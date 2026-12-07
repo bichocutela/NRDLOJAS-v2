@@ -109,10 +109,21 @@ internal class StoreProductImageRepository(
         for (identifier in identifiers) {
             val found = search(identifier)
             records += found
-            val exact = exactMatches(identifier, found)
+            val exact = if (identifier == identity.barcode && identifier != identity.code && Gtin.validPhotoCode(identifier)) {
+                found.filter { Gtin.samePhotoCode(identifier, it.optString("codigo_barras")) }
+            } else exactMatches(identifier, found)
             if (exact.isNotEmpty()) {
                 verifiedEan = verifiedBarcode(exact) ?: verifiedEan
                 photo(exact)?.let { return Lookup(it, ean = verifiedEan) }
+            }
+        }
+        // A normalized barcode is still the same product; never fall back to
+        // ERP-code equality for a lookup that was explicitly made by barcode.
+        val knownBarcode = identity.barcode.takeIf(Gtin::validPhotoCode) ?: verifiedEan
+        if (knownBarcode != null) {
+            for (alias in Gtin.photoCodes(knownBarcode).filterNot { it in identifiers }) {
+                val exact = search(alias).filter { Gtin.samePhotoCode(knownBarcode, it.optString("codigo_barras")) }
+                photo(exact)?.let { return Lookup(it, ean = knownBarcode) }
             }
         }
         if (identity.description.isBlank()) return Lookup(null, ean = verifiedEan)
@@ -155,9 +166,7 @@ internal class StoreProductImageRepository(
     }
 
     private fun sameBarcode(left: String, right: String): Boolean =
-        left.isNotBlank() && (left == right ||
-            (left.matches(Regex("[0-9]{8,14}")) && right.matches(Regex("[0-9]{8,14}")) &&
-                left.trimStart('0') == right.trimStart('0')))
+        left.isNotBlank() && (left == right || Gtin.samePhotoCode(left, right))
 
     private fun nameTokens(name: String): Set<String> {
         val text = ProductStandards.searchNameFrom(ProductStandards.normalizeProductName(name))

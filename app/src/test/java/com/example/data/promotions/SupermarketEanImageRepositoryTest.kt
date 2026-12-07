@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import okhttp3.*
+import okio.Buffer
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
@@ -92,7 +93,7 @@ class SupermarketEanImageRepositoryTest {
             assertNull(repository.lookup(source, ean).url)
             assertNull(repository.lookup(source, ean).retryAt)
         }
-        assertEquals(2, calls.size)
+        assertEquals(4, calls.size)
     }
 
     @Test fun namesInternalCodesAndInvalidEansNeverContactNewSources() = runBlocking {
@@ -128,5 +129,22 @@ class SupermarketEanImageRepositoryTest {
             200 to """{"hits":[${hit(image = old)},${hit(image = current)},${hit(image = old)}]}"""
         })
         assertEquals(current, repository.lookup("mateus", ean).url)
+    }
+
+    @Test fun paddedGtinFallsBackToNativeEanForCaroneAndMateus() = runBlocking {
+        val catalog = StructuredEanImageRepository(context, client { request ->
+            when (request.url.host) {
+                "www.carone.com.br" -> 200 to if (request.url.queryParameter("fq") == "alternateIds_Ean:$ean")
+                    """[{"items":[${sku()}]}]""" else "[]"
+                else -> {
+                    val buffer = Buffer()
+                    request.body!!.writeTo(buffer)
+                    200 to if (JSONObject(buffer.readUtf8()).getString("params").startsWith("query=$ean&"))
+                        """{"hits":[${hit()}]}""" else """{"hits":[]}"""
+                }
+            }
+        })
+        assertEquals(carone, catalog.lookup("carone", "0$ean").url)
+        assertEquals(mateus, catalog.lookup("mateus", "0$ean").url)
     }
 }

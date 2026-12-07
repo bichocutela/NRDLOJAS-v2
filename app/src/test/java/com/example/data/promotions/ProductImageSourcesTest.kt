@@ -108,4 +108,20 @@ class ProductImageSourcesTest {
         assertTrue(Gtin.samePhotoCode("85156875009", "085156875009"))
         assertFalse(Gtin.samePhotoCode("85156875009", "085156875008"))
     }
+
+    @Test fun lookupFormatsKeepTheSameGtinAcrossPaddingWithoutInventingAnotherPackage() {
+        for (native in listOf("96385074", "085156875009", "7891910000197", "17891910000194")) {
+            val padded = native.padStart(14, '0')
+            assertTrue(Gtin.valid(native))
+            assertTrue(Gtin.samePhotoCode(native, padded))
+            assertTrue(native in Gtin.photoCodes(padded))
+            assertTrue(Gtin.photoCodes(native).all { Gtin.samePhotoCode(native, it) })
+        }
+        assertTrue(Gtin.samePhotoCode("85156875009", "00085156875009"))
+        assertFalse(Gtin.samePhotoCode("17891910000194", "7891910000197"))
+        assertEquals(listOf("17891910000194"), Gtin.photoCodes("17891910000194"))
+        for (bad in listOf("96385075", "00000000000000", "250090", "123456789", "7891910000198")) {
+            assertTrue(Gtin.photoCodes(bad).isEmpty())
+        }
+    }
 }
