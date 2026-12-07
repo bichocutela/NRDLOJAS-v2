@@ -313,7 +313,11 @@ internal fun AcpProductsPanel(
                     // consultam somente a primeira página; a busca completa fica para o botão.
                     api.searchProductsUnifiedFresh(searchText, index, freshStore, forceDescriptionRefresh = index == 0)
                 } else {
-                    api.searchProductsSuggestion(searchText, index)
+                    val clean = com.example.data.storeProductLookupCode(searchText)
+                    val suggestion = if (clean.length < 3 && clean.all { it in '0'..'9' })
+                        AcpProductPage(emptyList(), index, 0, 0) // Short typing: local only, no broad ACP request.
+                    else api.searchProductsSuggestion(clean, index)
+                    suggestion.withMatchingCodeHints(api, clean)
                 }
                 if (ticket != generation) return@launch
 
@@ -432,7 +436,7 @@ internal fun AcpProductsPanel(
             api.warmFeaturedCatalog()
             return@LaunchedEffect
         }
-        if (clean.length < 2 || clean == lastExplicitQuery) return@LaunchedEffect
+        if ((clean.length < 2 && clean.any { it !in '0'..'9' }) || clean == lastExplicitQuery) return@LaunchedEffect
         delay(300)
         if (query.trim() == clean && clean != lastExplicitQuery) {
             search(index = 0, interactive = false)
@@ -449,7 +453,7 @@ internal fun AcpProductsPanel(
             val clean = query.trim()
             val currentPage = page ?: continue
             val ticket = generation
-            if (clean.length < 2 || busy || refreshing) continue
+            if (clean.length < 2 || busy || refreshing || lastExplicitQuery != clean) continue
 
             try {
                 val fresh = api.searchProductsUnifiedFresh(clean, currentPage.pageIndex, freshStore)
@@ -571,7 +575,7 @@ internal fun AcpProductsPanel(
                     error = null
                 },
                 placeholder = { Text(searchPlaceholder) },
-                supportingText = { Text("Código, código de barras ou descrição do produto") },
+                supportingText = { Text("Trecho do código, código de barras ou produto#marca") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { scanning = true }, enabled = !busy) {
@@ -717,10 +721,14 @@ internal fun AcpProductsPanel(
         }
 
         if (result == null && !busy && error == null) {
-            item { Text("Digite ao menos 2 caracteres para ver sugestões, ou pesquise por código/código de barras.") }
+            item { Text("Digite parte de um código ou busque por produto#marca, como chocolate#kitkat.") }
         }
-        if (result != null && result.items.isEmpty() && !busy) {
-            item { Text("Nenhum produto encontrado. Confira o termo e tente novamente.") }
+        if (result != null && result.items.isEmpty() && result.codeHints.isEmpty() && !busy && error == null) {
+            item {
+                Text(if ('#' in query && lastExplicitQuery != query.trim())
+                    "Nenhuma sugestão nesta página. Toque em Pesquisar produto para consultar todos os resultados."
+                else "Nenhum produto compatível. Confira se digitou o código, o produto ou a marca corretamente.")
+            }
         }
 
         itemsIndexed(result?.items.orEmpty(), key = { index, product -> "${product.id}:$index" }) { _, product ->
@@ -877,6 +885,25 @@ internal fun AcpProductsPanel(
                         color = if (isExpressive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                         fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Normal
                     )
+                }
+            }
+        }
+
+        if (result != null && result.codeHints.isNotEmpty()) {
+            item { Text("Códigos compatíveis · toque para consultar o preço", style = MaterialTheme.typography.labelLarge) }
+            itemsIndexed(result.codeHints, key = { index, hint -> "code-hint:${hint.code}:${hint.barcode}:$index" }) { _, hint ->
+                OutlinedCard(
+                    onClick = { openProduct(hint.asProduct()) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(hint.description, style = MaterialTheme.typography.titleMedium)
+                        Text(listOfNotNull(
+                            hint.code.takeIf { it.isNotBlank() }?.let { "Código: $it" },
+                            hint.barcode.takeIf { it.isNotBlank() }?.let { "EAN: $it" }
+                        ).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
@@ -1242,7 +1269,7 @@ private suspend fun AcpApi.searchProductsUnified(query: String, pageIndex: Int):
         clean.length in setOf(8, 12, 13, 14) -> AcpSearchField.BARCODE
         else -> AcpSearchField.CODE
     }
-    return searchProducts(field, clean, null, pageIndex)
+    return searchProducts(field, clean, null, pageIndex).withMatchingCodeHints(this, clean)
 }
 
 private suspend fun AcpApi.searchProductsUnifiedFresh(

@@ -33,6 +33,17 @@ interface ProductDao {
     @Query("SELECT * FROM products WHERE searchName LIKE '%' || :query || '%' OR code LIKE '%' || :query || '%' ORDER BY searchCount DESC, name ASC")
     suspend fun searchProductsSync(query: String): List<Product>
 
+    @Query("""
+        SELECT * FROM products
+        WHERE code != '' AND code NOT GLOB '*[^0-9]*'
+          AND instr(code, :digits) > 0
+        ORDER BY CASE WHEN code = :digits THEN 0 WHEN code LIKE :digits || '%' THEN 1
+          WHEN code LIKE '%' || :digits THEN 2 ELSE 3 END,
+          name COLLATE NOCASE, code
+        LIMIT :limit
+    """)
+    suspend fun findByCodeFragment(digits: String, limit: Int): List<Product>
+
     @Query("SELECT * FROM products WHERE isFavorite = 1 ORDER BY name ASC")
     fun getFavorites(): Flow<List<Product>>
 
