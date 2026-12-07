@@ -34,15 +34,26 @@ internal class StructuredEanImageRepository(
 
     suspend fun lookup(source: String, ean: String?): PromofarmaImageRepository.Lookup = withContext(Dispatchers.IO) {
         val code = ean?.trim().orEmpty()
-        if (source !in listOf("raia", "mercadolivre", "cosmos", "carone", "mateus") || !Gtin.valid(code)) return@withContext PromofarmaImageRepository.Lookup(null)
-        val key = if (source == "cosmos") "cosmos_v3:$code" else "$source:$code"
+        val codes = Gtin.photoCodes(code)
+        if (source !in listOf("raia", "mercadolivre", "cosmos", "carone", "mateus") || codes.isEmpty()) return@withContext PromofarmaImageRepository.Lookup(null)
+        // Invalidate earlier misses for Cosmos and Mateus; leave unchanged providers' caches intact.
+        val key = when (source) {
+            "cosmos" -> "cosmos_v4:$code"
+            "mateus" -> "mateus_v2:$code"
+            else -> "$source:$code"
+        }
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             val entry = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-            if (entry != null && entry.optLong("expires") > now()) return@withLock PromofarmaImageRepository.Lookup(
-                entry.optString("url").takeIf { it.isNotBlank() }, entry.optLong("retryAt").takeIf { it > 0 })
+            if (entry != null && entry.optLong("expires") > now()) {
+                val cachedUrl = entry.optString("url").takeIf { it.isNotBlank() }
+                if (source != "cosmos" || cachedUrl == null ||
+                    android.net.Uri.parse(cachedUrl).path?.let { java.io.File(it).isFile } == true) {
+                    return@withLock PromofarmaImageRepository.Lookup(cachedUrl, entry.optLong("retryAt").takeIf { it > 0 })
+                }
+            }
             unavailableUntil[source]?.takeIf { it > now() }?.let { return@withLock PromofarmaImageRepository.Lookup(null, it) }
             var transient = false
-            val image = try { slots.withPermit { fetch(source, code) } }
+            val image = try { slots.withPermit { codes.firstNotNullOfOrNull { fetch(source, it) } } }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { transient = true; unavailableUntil[source] = now() + 300_000; null }
             val until = now() + when { transient -> 300_000L; image == null -> if (source == "cosmos") 86_400_000L else 7 * 86_400_000L; else -> 30 * 86_400_000L }
@@ -95,7 +106,7 @@ internal class StructuredEanImageRepository(
         for (p in 0 until products.length()) {
             val items = products.optJSONObject(p)?.optJSONArray("items") ?: continue
             for (i in 0 until items.length()) {
-                items.optJSONObject(i)?.takeIf { it.optString("ean").trim() == ean }?.let(matching::add)
+                items.optJSONObject(i)?.takeIf { Gtin.samePhotoCode(ean, it.optString("ean")) }?.let(matching::add)
             }
         }
         val images = matching.singleOrNull()?.optJSONArray("images") ?: return null
@@ -112,14 +123,18 @@ internal class StructuredEanImageRepository(
             .header("Accept", "application/json").post(body).build()
         val raw = catalogResponse(request) ?: return null
         val hits = JSONObject(raw).optJSONArray("hits") ?: throw IOException("Invalid product catalog")
-        val images = mutableSetOf<String>()
+        val images = mutableListOf<okhttp3.HttpUrl>()
         for (i in 0 until hits.length()) {
             val product = hits.optJSONObject(i) ?: continue
             // Search is fuzzy: even a numeric query can return different barcodes.
-            if (product.optString("barcode").trim() != ean) continue
-            catalogImage(product.optString("image"), "mateus")?.let(images::add)
+            if (!Gtin.samePhotoCode(ean, product.optString("barcode"))) continue
+            catalogImage(product.optString("image"), "mateus")?.toHttpUrlOrNull()?.let(images::add)
         }
-        return images.singleOrNull()
+        // Stores can return the same exact image with different cache-busting versions.
+        // Only collapse those versions; different paths or other parameters remain ambiguous.
+        val matches = images.groupBy { it.newBuilder().removeAllQueryParameters("v").build() }
+            .values.singleOrNull() ?: return null
+        return matches.maxByOrNull { it.queryParameter("v")?.toLongOrNull() ?: Long.MIN_VALUE }?.toString()
     }
 
     private fun cosmosImage(ean: String): String? {
@@ -134,7 +149,9 @@ internal class StructuredEanImageRepository(
             android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             if (bounds.outWidth !in 1..10000 || bounds.outHeight !in 1..10000) throw IOException("Invalid image")
             // Display the validated bytes, avoiding a second download with missing MIME metadata.
-            if (!imageDirectory.exists() && !imageDirectory.mkdirs()) throw IOException("Image cache unavailable")
+            if (!imageDirectory.isDirectory && !imageDirectory.mkdirs() && !imageDirectory.isDirectory) {
+                throw IOException("Image cache unavailable")
+            }
             val extension = when {
                 bytes[0] == 0x89.toByte() -> "png"
                 bytes[0] == 0xff.toByte() -> "jpg"
@@ -142,11 +159,12 @@ internal class StructuredEanImageRepository(
                 else -> "webp"
             }
             val target = java.io.File(imageDirectory, "$ean.$extension")
-            val temporary = java.io.File(imageDirectory, "$ean.tmp")
-            temporary.writeBytes(bytes)
-            if (!temporary.renameTo(target)) {
+            val temporary = java.io.File.createTempFile("ean-$ean-", ".tmp", imageDirectory)
+            try {
+                temporary.writeBytes(bytes)
+                if (!temporary.renameTo(target)) throw IOException("Could not save verified image")
+            } finally {
                 temporary.delete()
-                throw IOException("Could not save verified image")
             }
             return android.net.Uri.fromFile(target).toString()
         }
@@ -210,7 +228,7 @@ internal class StructuredEanImageRepository(
             return url.takeIf { it.scheme == "https" && it.host in hosts && it.username.isEmpty() && it.password.isEmpty() }?.toString()
         }
         internal fun exactImage(html: String, ean: String, source: String): String? {
-            if (!Gtin.valid(ean)) return null
+            if (!Gtin.validPhotoCode(ean)) return null
             val results = mutableSetOf<String>()
             fun visit(node: Any?) {
                 when (node) {
@@ -218,7 +236,7 @@ internal class StructuredEanImageRepository(
                     is JSONObject -> {
                         val type = node.opt("@type")
                         val product = type == "Product" || (type is JSONArray && (0 until type.length()).any { type.optString(it) == "Product" })
-                        if (product && listOf("gtin", "gtin8", "gtin12", "gtin13", "gtin14", "ean").any { node.optString(it).trim() == ean }) {
+                        if (product && listOf("gtin", "gtin8", "gtin12", "gtin13", "gtin14", "ean").any { Gtin.samePhotoCode(ean, node.optString(it)) }) {
                             fun image(value: Any?) {
                                 when (value) {
                                     is String -> safeImage(value, source)?.let(results::add)

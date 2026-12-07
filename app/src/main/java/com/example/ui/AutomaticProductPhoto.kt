@@ -76,8 +76,7 @@ internal fun rememberOfficialProductImage(
                     return true
                 }
                 if (display(result.url)) break
-                val ean = listOf(barcode, result.ean.orEmpty(), code)
-                    .firstOrNull(com.example.data.promotions.Gtin::valid)
+                val ean = com.example.data.promotions.Gtin.productPhotoCode(barcode, result.ean, code)
                 val retries = mutableListOf<Long>()
                 result.retryAt?.let(retries::add)
                 if (result.url != null) retries += System.currentTimeMillis() + 60_000

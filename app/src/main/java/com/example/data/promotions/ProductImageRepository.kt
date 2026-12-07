@@ -31,6 +31,27 @@ internal enum class FactsFamily(val domain: String, val credit: String) {
 }
 
 internal object Gtin {
+    // Explicit barcode fields can lose the initial zero of a UPC-A on import.
+    // Do not apply this relaxation to a store's internal product ID.
+    fun productPhotoCode(barcode: String, verifiedBarcode: String?, internalCode: String): String? =
+        listOf(barcode.trim(), verifiedBarcode.orEmpty().trim()).firstOrNull(::validPhotoCode)
+            ?: internalCode.takeIf(::valid)
+
+    fun validPhotoCode(value: String): Boolean =
+        value.any { it in '1'..'9' } && (valid(value) || (value.length == 11 && valid("0$value")))
+
+    fun photoCodes(value: String): List<String> {
+        if (!validPhotoCode(value)) return emptyList()
+        return when {
+            value.length == 11 -> listOf(value, "0$value")
+            value.length == 12 && value.startsWith('0') -> listOf(value, value.drop(1))
+            else -> listOf(value)
+        }
+    }
+
+    fun samePhotoCode(expected: String, actual: String): Boolean =
+        actual.trim() in photoCodes(expected)
+
     fun valid(value: String): Boolean {
         if (value.length !in listOf(8, 12, 13, 14) || value.any { it !in '0'..'9' }) return false
         val sum = value.dropLast(1).reversed().mapIndexed { index, char ->

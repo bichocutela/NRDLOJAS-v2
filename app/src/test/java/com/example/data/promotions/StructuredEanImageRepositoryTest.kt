@@ -143,4 +143,27 @@ class StructuredEanImageRepositoryTest {
         assertEquals(4, requests.size)
     }
 
+
+    @Test fun cosmosRetriesWithTheEquivalentOriginalUpcWhenThePaddedAddressIsMissing() = runBlocking {
+        val urls = mutableListOf<String>()
+        val png = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMMqFjAwMDAxMDAwMDAAAAQugFsZnyF3gAAAABJRU5ErkJggg==")
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            urls += request.url.encodedPath
+            val found = request.url.encodedPath == "/products/85156875009"
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if (found) 200 else 404).message("fixture")
+                .body((if (found) png else byteArrayOf()).toResponseBody(null)).build()
+        }.build()
+        val repository = StructuredEanImageRepository(context, http)
+        val photo = repository.lookup("cosmos", "085156875009").url
+        assertNotNull(photo)
+        assertEquals(listOf("/products/085156875009", "/products/85156875009"), urls)
+        urls.clear()
+        assertEquals(photo, repository.lookup("cosmos", "85156875009").url)
+        assertEquals(listOf("/products/85156875009"), urls)
+        urls.clear()
+        assertNull(repository.lookup("cosmos", "85156875008").url)
+        assertTrue(urls.isEmpty())
+    }
 }

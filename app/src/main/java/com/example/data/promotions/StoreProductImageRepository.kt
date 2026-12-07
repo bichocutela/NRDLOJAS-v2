@@ -101,7 +101,7 @@ internal class StoreProductImageRepository(
         var verifiedEan: String? = null
         fun verifiedBarcode(matches: List<JSONObject>): String? = matches.singleOrNull()
             ?.takeIf { identity.code.isNotBlank() && it.optString("codigo_erp").trim() == identity.code }
-            ?.optString("codigo_barras")?.trim()?.takeIf(Gtin::valid)
+            ?.optString("codigo_barras")?.trim()?.takeIf(Gtin::validPhotoCode)
         // Use both identifiers independently: the ACP internal code and the packaging EAN
         // need not be equal. Never assume a substring search is an exact identifier match.
         val identifiers = listOf(identity.code, identity.barcode)
@@ -124,11 +124,11 @@ internal class StoreProductImageRepository(
         val query = nameTokens(identity.description)
         if (query.isEmpty()) return Lookup(null, ean = verifiedEan)
         val numbers = query.filter { it.any(Char::isDigit) }.toSet()
-        val expectedGtin = listOf(identity.barcode, identity.code).firstOrNull(Gtin::valid)
+        val expectedGtin = identity.barcode.trim().takeIf(Gtin::validPhotoCode) ?: identity.code.takeIf(Gtin::valid)
         val ranked = unique.filter { candidate ->
             val barcode = candidate.optString("codigo_barras")
             // A description must never overrule a conflicting, valid GTIN.
-            !(expectedGtin != null && Gtin.valid(barcode) && !sameBarcode(expectedGtin, barcode))
+            !(expectedGtin != null && Gtin.validPhotoCode(barcode.trim()) && !sameBarcode(expectedGtin, barcode))
         }.mapNotNull { candidate ->
             val tokens = nameTokens(candidate.optString("descricao"))
             if (tokens.isEmpty() || tokens.filter { it.any(Char::isDigit) }.toSet() != numbers) return@mapNotNull null
@@ -143,7 +143,7 @@ internal class StoreProductImageRepository(
         // Keep the same strict match threshold used for photos so ambiguous names
         // never attach another product's barcode to an offer.
         val confidentMatch = best.second >= 0.78 && margin >= 0.10
-        val matchedEan = best.first.optString("codigo_barras").trim().takeIf(Gtin::valid)
+        val matchedEan = best.first.optString("codigo_barras").trim().takeIf(Gtin::validPhotoCode)
         return Lookup(if (confidentMatch) photo(listOf(best.first)) else null,
             ean = verifiedEan ?: matchedEan.takeIf { confidentMatch })
     }

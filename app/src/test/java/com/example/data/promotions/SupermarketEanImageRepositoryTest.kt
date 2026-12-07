@@ -120,4 +120,13 @@ class SupermarketEanImageRepositoryTest {
         repository.lookup("carone", ean)
         assertEquals(3, calls)
     }
+
+    @Test fun mateusCoalescesStoreVersionsOfTheSamePictureButNotDifferentPictures() = runBlocking {
+        val old = mateus
+        val current = mateus.substringBefore("&v=") + "&v=20261028144313"
+        val repository = StructuredEanImageRepository(context, client {
+            200 to """{"hits":[${hit(image = old)},${hit(image = current)},${hit(image = old)}]}"""
+        })
+        assertEquals(current, repository.lookup("mateus", ean).url)
+    }
 }
