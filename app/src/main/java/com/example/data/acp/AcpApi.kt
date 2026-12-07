@@ -41,9 +41,14 @@ internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient
     }, gateway = AcpGatewayClient(), lookupLocalCodes = { query ->
         withContext(Dispatchers.IO) {
             if (!context.getDatabasePath("products.db").isFile) emptyList()
-            else com.example.data.AppDatabase.open(context.applicationContext).use { database ->
-                database.productDao().findByCodeFragment(query, 20).map {
-                    AcpCodeHint(it.code, "", it.name, it.imageUrl)
+            else {
+                val database = com.example.data.AppDatabase.open(context.applicationContext)
+                try {
+                    database.productDao().findByCodeFragment(query, 20).map {
+                        AcpCodeHint(it.code, "", it.name, it.imageUrl)
+                    }
+                } finally {
+                    database.close()
                 }
             }
         }

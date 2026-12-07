@@ -453,7 +453,8 @@ internal fun AcpProductsPanel(
             val clean = query.trim()
             val currentPage = page ?: continue
             val ticket = generation
-            if (clean.length < 2 || busy || refreshing || lastExplicitQuery != clean) continue
+            val limitedPreview = lastExplicitQuery != clean && ('#' in clean || clean.all { it in '0'..'9' })
+            if (clean.length < 2 || busy || refreshing || limitedPreview) continue
 
             try {
                 val fresh = api.searchProductsUnifiedFresh(clean, currentPage.pageIndex, freshStore)

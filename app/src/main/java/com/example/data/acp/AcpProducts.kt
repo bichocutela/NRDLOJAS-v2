@@ -434,8 +434,16 @@ internal suspend fun AcpApi.searchProductsSuggestion(query: String, page: Int = 
         return searchProductsOnce(field, clean, null, page)
     }
     val seed = request.query
-    val preview = searchProductsOnce(field, seed, null, page)
-    val matches = preview.items.filter { it.matchesAcpSearch(request) }
+    var preview = searchProductsOnce(field, seed, null, page)
+    var matches = preview.items.filter { it.matchesAcpSearch(request) }
+    if (matches.isEmpty() && request.qualifiers.isNotEmpty() && seed.length > 4) {
+        // One bounded fallback for varied accents or when the source sorts similar products first.
+        val alternative = if (preview.items.isEmpty()) seed.take(4) else request.qualifiers.first()
+        if (alternative != seed) {
+            preview = searchProductsOnce(field, alternative, null, page)
+            matches = preview.items.filter { it.matchesAcpSearch(request) }
+        }
+    }
     // Preview only: don't expose unrelated items or claim these are all matches.
     return preview.copy(items = matches, totalPages = 1, totalCount = matches.size)
 }

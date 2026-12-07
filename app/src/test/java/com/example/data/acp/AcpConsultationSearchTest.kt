@@ -106,9 +106,11 @@ class AcpConsultationSearchTest {
         ), filter = { req, row -> row.getString("description").contains(
             req.url.queryParameter("description").orEmpty(), ignoreCase = true)
         })
-        val result = server.api().searchProducts(AcpSearchField.DESCRIPTION, "Feijao#tiojoao", null, 0)
+        val api = server.api()
+        assertEquals(listOf("1"), api.searchProductsSuggestion("Feijao#tiojoao").items.map { it.id })
+        val result = api.searchProducts(AcpSearchField.DESCRIPTION, "Feijao#tiojoao", null, 0)
         assertEquals(listOf("1"), result.items.map { it.id })
-        assertEquals(listOf("feijao", "feij"), server.queries.map { it.url.queryParameter("description") })
+        assertEquals(listOf("feijao", "feij", "feijao", "feij"), server.queries.map { it.url.queryParameter("description") })
     }
 
     @Test fun incompleteCodeOffersKnownMatchesOnAnEmptyAcpResponseWithoutInventingPrice() = runBlocking {
@@ -130,10 +132,12 @@ class AcpConsultationSearchTest {
 
     @Test fun exactResultWinsAndRecentBarcodesCanBeSuggestedByTheirMiddle() = runBlocking {
         val server = Server(listOf(row(23, "Farinha").put("code", "00412").put("barCode", "7897513209123")))
-        val api = server.api { error("Exact matches should never use the local fallback") }
+        var localReads = 0
+        val api = server.api { localReads++; emptyList() }
         val exact = api.searchProducts(AcpSearchField.CODE, "00412", null, 0).withMatchingCodeHints(api, "00412")
         assertEquals("00412", exact.items.single().code)
         assertTrue(exact.codeHints.isEmpty())
+        assertEquals(0, localReads)
         val barHint = AcpProductPage(emptyList(), 0, 0, 0).withMatchingCodeHints(api, "7513209")
         assertEquals("7897513209123", barHint.codeHints.single().barcode)
         assertEquals("00412", barHint.codeHints.single().asProduct().code)
