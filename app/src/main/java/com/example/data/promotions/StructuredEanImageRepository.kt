@@ -35,8 +35,8 @@ internal class StructuredEanImageRepository(
     suspend fun lookup(source: String, ean: String?): PromofarmaImageRepository.Lookup = withContext(Dispatchers.IO) {
         val code = ean?.trim().orEmpty()
         val codes = if (source == "mercadolivre") listOf(code).filter(Gtin::valid)
-            else Gtin.photoCodes(code, includeLegacyUpc = source == "cosmos")
-        if (source !in listOf("raia", "mercadolivre", "cosmos", "carone", "mateus") || codes.isEmpty()) return@withContext PromofarmaImageRepository.Lookup(null)
+            else Gtin.photoCodes(code, includeLegacyUpc = source in setOf("cosmos", "ciawhisky"))
+        if (source !in listOf("raia", "mercadolivre", "cosmos", "carone", "mateus", "varanda", "ciawhisky") || codes.isEmpty()) return@withContext PromofarmaImageRepository.Lookup(null)
         // Recheck misses from before the GTIN lookup change. Mercado Livre is unchanged.
         val key = if (source == "mercadolivre") "$source:$code" else "gtin:$source:$code"
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
@@ -65,11 +65,13 @@ internal class StructuredEanImageRepository(
             .header("User-Agent", "Mozilla/5.0 (compatible; NRDProductImages/1.0)").build()).execute().use { response ->
             if (response.code == 404) return null
             if (!response.isSuccessful) throw IOException("Product source unavailable")
-            if (!allowedPage(source, response.request.url.host)) throw IOException("Unexpected redirect")
+            val target = response.request.url
+            if (target.scheme != "https" || !allowedPage(source, target.host)) throw IOException("Unexpected redirect")
+            if (source == "ciawhisky" && target.encodedPath == "/sem-resultados-na-busca") return null
             val body = response.body ?: throw IOException("Empty page")
             // Bound page memory; blocked or truncated pages are retried, not cached as misses.
             val bytes = boundedBytes(body)
-            return bytes.toString(Charsets.UTF_8)
+            return bytes.toString(body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8)
         }
     }
 
@@ -88,14 +90,16 @@ internal class StructuredEanImageRepository(
         if (url.scheme != "https" || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
         val valid = when (source) {
             "carone" -> url.host in setOf("tezegw.vteximg.com.br", "tezegw.vtexassets.com") && url.encodedPath.startsWith("/arquivos/ids/")
+            "varanda" -> url.host in setOf("varanda.vteximg.com.br", "varanda.vtexassets.com") && url.encodedPath.startsWith("/arquivos/ids/")
             "mateus" -> url.host == "ik.imagekit.io" && url.encodedPath.startsWith("/glm5kjz1tud/products/")
             else -> false
         }
         return url.toString().takeIf { valid }
     }
 
-    private fun caroneImage(ean: String): String? {
-        val url = "https://www.carone.com.br/api/catalog_system/pub/products/search".toHttpUrl().newBuilder()
+    private fun vtexImage(ean: String, source: String): String? {
+        val host = if (source == "varanda") "www.varanda.com.br" else "www.carone.com.br"
+        val url = "https://$host/api/catalog_system/pub/products/search".toHttpUrl().newBuilder()
             .addQueryParameter("fq", "alternateIds_Ean:$ean").build()
         val raw = catalogResponse(Request.Builder().url(url).header("Accept", "application/json").build()) ?: return null
         val products = JSONArray(raw)
@@ -108,7 +112,7 @@ internal class StructuredEanImageRepository(
         }
         val images = matching.singleOrNull()?.optJSONArray("images") ?: return null
         return (0 until images.length()).firstNotNullOfOrNull { index ->
-            catalogImage(images.optJSONObject(index)?.optString("imageUrl").orEmpty(), "carone")
+            catalogImage(images.optJSONObject(index)?.optString("imageUrl").orEmpty(), source)
         }
     }
 
@@ -189,9 +193,31 @@ internal class StructuredEanImageRepository(
         return output.toByteArray()
     }
 
+    private fun ciaWhiskyImage(ean: String): String? {
+        val source = "ciawhisky"
+        val search = "https://www.ciadowhisky.com.br/loja/busca.php".toHttpUrl().newBuilder()
+            .addQueryParameter("loja", "1306234").addQueryParameter("palavra_busca", ean).build()
+        val html = page(search.toString(), source) ?: return null
+        val catalog = ciaCatalog.find(html)?.groupValues?.get(1) ?: throw IOException("Unrecognized product search")
+        val links = catalogAnchor.findAll(catalog).mapNotNull { match ->
+            val attrs = match.groupValues[1]
+            val classes = classAttribute.find(attrs)?.groupValues?.get(1)?.split(Regex("\\s+")).orEmpty()
+            if ("product-info" !in classes) return@mapNotNull null
+            val link = hrefAttribute.find(attrs)?.groupValues?.get(1)?.let(search::resolve) ?: return@mapNotNull null
+            link.takeIf {
+                it.scheme == "https" && allowedPage(source, it.host) && it.username.isEmpty() && it.password.isEmpty() &&
+                    Regex("/[a-z0-9][a-z0-9-]*/?").matches(it.encodedPath)
+            }?.toString()
+        }.distinct().take(5).toList()
+        if (links.size > 4) return null // Unexpectedly broad results: do not assume a winner.
+        return links.mapNotNull { link -> page(link, source)?.let { exactImage(it, ean, source) } }
+            .distinct().singleOrNull()
+    }
+
     private fun fetch(source: String, ean: String): String? {
         if (source == "cosmos") return cosmosImage(ean)
-        if (source == "carone") return caroneImage(ean)
+        if (source == "carone" || source == "varanda") return vtexImage(ean, source)
+        if (source == "ciawhisky") return ciaWhiskyImage(ean)
         if (source == "mateus") return mateusImage(ean)
         val search = if (source == "raia") "https://www.drogaraia.com.br/search?w=$ean"
             else "https://lista.mercadolivre.com.br/$ean"
@@ -209,17 +235,32 @@ internal class StructuredEanImageRepository(
     }
 
     companion object {
+        private val ciaCatalog = Regex(
+            """<ul\b[^>]*class=["'][^"']*\blist-product\b[^"']*["'][^>]*>(.*?)</ul\s*>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        private val catalogAnchor = Regex("""<a\b([^>]+)>""", RegexOption.IGNORE_CASE)
+        private val classAttribute = Regex("""\bclass\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+        private val hrefAttribute = Regex("""\bhref\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         @Volatile private var instance: StructuredEanImageRepository? = null
         fun get(context: Context): StructuredEanImageRepository = instance ?: synchronized(this) {
             instance ?: StructuredEanImageRepository(context).also { instance = it }
         }
         private fun allowedPage(source: String, host: String) = when (source) {
             "raia" -> host == "www.drogaraia.com.br"
+            "ciawhisky" -> host in setOf("www.ciadowhisky.com.br", "www.ciawhisky.com.br")
             "mercadolivre" -> host in setOf("www.mercadolivre.com.br", "produto.mercadolivre.com.br", "lista.mercadolivre.com.br")
             else -> false
         }
         private fun safeImage(value: String, source: String): String? {
             val url = value.toHttpUrlOrNull() ?: return null
+            if (source == "ciawhisky") {
+                return url.takeIf {
+                    it.scheme == "https" && it.host == "images.tcdn.com.br" &&
+                        it.encodedPath.startsWith("/img/img_prod/1306234/") &&
+                        it.username.isEmpty() && it.password.isEmpty()
+                }?.toString()
+            }
             val hosts = if (source == "raia") setOf("product-data.raiadrogasil.io", "img.drogaraia.com.br", "img.drogasil.com.br")
                 else setOf("http2.mlstatic.com")
             return url.takeIf { it.scheme == "https" && it.host in hosts && it.username.isEmpty() && it.password.isEmpty() }?.toString()
