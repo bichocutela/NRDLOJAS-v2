@@ -24,7 +24,10 @@ class AcpConsultationSearchTest {
         override fun read(name: String) = values[name]
         override fun write(name: String, value: String) { values[name] = value }
     }
-    private class Server(val rows: List<JSONObject>, val providerChanges: Boolean = false) : Interceptor {
+    private class Server(
+        val rows: List<JSONObject>, val providerChanges: Boolean = false,
+        val filter: (Request, JSONObject) -> Boolean = { _, _ -> true }
+    ) : Interceptor {
         val queries = mutableListOf<Request>()
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
@@ -35,14 +38,16 @@ class AcpConsultationSearchTest {
                 queries += request
                 val page = request.url.queryParameter("pageIndex")!!.toInt()
                 val size = request.url.queryParameter("pageSize")!!.toInt()
-                JSONObject().put("items", JSONArray(rows.drop(page * size).take(size)))
-                    .put("totalCount", rows.size).put("pageIndex", page).put("totalPages", (rows.size + size - 1) / size)
+                val filtered = rows.filter { filter(request, it) }
+                JSONObject().put("items", JSONArray(filtered.drop(page * size).take(size)))
+                    .put("totalCount", filtered.size).put("pageIndex", page).put("totalPages", (filtered.size + size - 1) / size)
                     .put("nrdProvider", if (providerChanges && page > 0) "acptech" else "legacy")
             }
             return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("synthetic")
                 .body(body.toString().toResponseBody("application/json".toMediaType())).build()
         }
-        fun api() = AcpApi(Memory(), OkHttpClient.Builder().addInterceptor(this))
+        fun api(local: suspend (String) -> List<AcpCodeHint> = { emptyList() }) =
+            AcpApi(Memory(), OkHttpClient.Builder().addInterceptor(this), lookupLocalCodes = local)
     }
     private fun row(id: Int, description: String) = JSONObject().put("id", id.toString()).put("code", id.toString())
         .put("description", description).put("value", 10)
@@ -79,6 +84,63 @@ class AcpConsultationSearchTest {
         assertEquals(2, result.totalCount)
         assertEquals(1, result.totalPages)
         assertEquals(setOf("250", "251"), result.items.map { it.id }.toSet())
+    }
+
+    @Test fun chocolateHashKitkatFiltersSuggestionsAndFullResults() = runBlocking {
+        val server = Server(listOf(
+            row(1, "Chocolate Kit Kat 41 g"), row(2, "Chocolate Garoto 90 g"),
+            row(3, "Biscoito KitKat"), row(4, "Chocolate ao leite").put("brand", JSONObject().put("name", "KitKat")),
+            row(5, "Chocolate KitKater"), row(6, "Chocolate Kit 100 g Kat")
+        ))
+        val api = server.api()
+        val query = "chocolate#kitkat"
+        assertEquals(listOf("1", "4"), api.searchProductsSuggestion(query).items.map { it.id })
+        assertEquals(setOf("1", "4"), api.searchProducts(AcpSearchField.DESCRIPTION, query, null, 0).items.map { it.id }.toSet())
+        assertTrue(server.queries.all { it.url.queryParameter("description") == "chocolate" })
+    }
+
+    @Test fun accentSensitiveProviderFindsFeijaoHashTioJoaoByShortSeed() = runBlocking {
+        val server = Server(listOf(
+            row(1, "Feijão Tio João"), row(2, "Feijão Camil"), row(3, "Arroz Tio João"),
+            row(4, "Feijão Tio Joãozinho")
+        ), filter = { req, row -> row.getString("description").contains(
+            req.url.queryParameter("description").orEmpty(), ignoreCase = true)
+        })
+        val api = server.api()
+        assertEquals(listOf("1"), api.searchProductsSuggestion("Feijao#tiojoao").items.map { it.id })
+        val result = api.searchProducts(AcpSearchField.DESCRIPTION, "Feijao#tiojoao", null, 0)
+        assertEquals(listOf("1"), result.items.map { it.id })
+        assertEquals(listOf("feijao", "feij", "feijao", "feij"), server.queries.map { it.url.queryParameter("description") })
+    }
+
+    @Test fun incompleteCodeOffersKnownMatchesOnAnEmptyAcpResponseWithoutInventingPrice() = runBlocking {
+        val server = Server(emptyList())
+        val query = "7513209"
+        val api = server.api { requested ->
+            assertEquals(query, requested)
+            listOf(AcpCodeHint("00875132091", "", "Trecho no meio"), AcpCodeHint("75132091", "", "Prefixo"),
+                AcpCodeHint("9917513209", "", "Sufixo"), AcpCodeHint("7513290", "", "Não bate"))
+        }
+        val complete = api.searchProducts(AcpSearchField.CODE, query, null, 0).withMatchingCodeHints(api, query)
+        assertTrue(complete.items.isEmpty())
+        assertEquals(listOf("75132091", "9917513209", "00875132091"), complete.codeHints.map { it.code })
+        assertTrue(complete.codeHints.all { it.asProduct().value == null })
+        assertEquals(2, server.queries.size)
+        val suggestions = api.searchProductsSuggestion(query).withMatchingCodeHints(api, query)
+        assertEquals(complete.codeHints, suggestions.codeHints)
+    }
+
+    @Test fun exactResultWinsAndRecentBarcodesCanBeSuggestedByTheirMiddle() = runBlocking {
+        val server = Server(listOf(row(23, "Farinha").put("code", "00412").put("barCode", "7897513209123")))
+        var localReads = 0
+        val api = server.api { localReads++; emptyList() }
+        val exact = api.searchProducts(AcpSearchField.CODE, "00412", null, 0).withMatchingCodeHints(api, "00412")
+        assertEquals("00412", exact.items.single().code)
+        assertTrue(exact.codeHints.isEmpty())
+        assertEquals(0, localReads)
+        val barHint = AcpProductPage(emptyList(), 0, 0, 0).withMatchingCodeHints(api, "7513209")
+        assertEquals("7897513209123", barHint.codeHints.single().barcode)
+        assertEquals("00412", barHint.codeHints.single().asProduct().code)
     }
 
     @Test fun rejectsProviderChangesInsteadOfMixingTheTwoCatalogues() = runBlocking {

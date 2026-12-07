@@ -15,7 +15,7 @@ import com.example.data.OFFER_BANNER_WHOLESALE
 
 internal enum class AcpSearchField(val parameter: String, val label: String) { BARCODE("barCode", "Cód. barras"), CODE("code", "Código"), DESCRIPTION("description", "Descrição") }
 internal data class AcpCategory(val id: String, val description: String)
-internal data class AcpProductPage(val items: List<AcpProduct>, val pageIndex: Int, val totalPages: Int, val totalCount: Int, val queriedAtMillis: Long = System.currentTimeMillis())
+internal data class AcpProductPage(val items: List<AcpProduct>, val pageIndex: Int, val totalPages: Int, val totalCount: Int, val queriedAtMillis: Long = System.currentTimeMillis(), val codeHints: List<AcpCodeHint> = emptyList())
 internal data class AcpOffer(val title: String, val detail: String, val price: BigDecimal? = null, val referencePrice: BigDecimal? = null, val headline: String? = null,
     val validFrom: String? = null, val validTo: String? = null, val enabled: Boolean = true)
 internal data class AcpFeaturedOffer(val product: AcpProduct, val offer: AcpOffer)
@@ -74,7 +74,7 @@ internal data class AcpProduct(
     val packageType: String? = null, val characteristic: String? = null, val contentQuantity: BigDecimal? = null,
     val contentUnit: String? = null, val productFamily: String? = null, val auxDescriptions: List<String> = emptyList(),
     val validFrom: String? = null, val validTo: String? = null, val imageUrl: String? = null, val detailsJson: String? = null,
-    val provider: String? = null
+    val provider: String? = null, val brand: String? = null
 ) {
     private fun hasCategory(expected: String): Boolean {
         val normalizedExpected = expected.lowercase().replace(Regex("[^a-z0-9]"), "")
@@ -248,7 +248,10 @@ internal object AcpProductParser {
             validFrom = firstText(item, "startDate", "initialDate", "validFrom", "startAt", "offerStartDate"),
             validTo = firstText(item, "endDate", "finalDate", "validTo", "endAt", "offerEndDate"),
             imageUrl = firstText(item, "imageUrl", "imagePath")?.takeIf { it.startsWith("https://") },
-            detailsJson = item.toString()
+            detailsJson = item.toString(),
+            brand = item.optJSONObject("brand")?.let { firstText(it, "description", "name") }
+                ?: firstText(item, "brandName", "marca")
+                ?: if (item.opt("brand") is String) item.text("brand") else null
         )
     }
     private fun firstText(item: JSONObject, vararg keys: String): String? = keys.asSequence().mapNotNull { item.text(it) }.firstOrNull()
@@ -261,7 +264,8 @@ internal data class AcpSearchRequest(
     val query: String,
     val textTerms: List<String>,
     val sizeValue: BigDecimal? = null,
-    val sizeUnit: String? = null
+    val sizeUnit: String? = null,
+    val qualifiers: List<String> = emptyList()
 )
 
 private val acpMeasurePattern = Regex("(?<![\\p{L}])(\\d+(?:[.,]\\d+)?)\\s*(mililitros?|ml|litros?|l|quilogramas?|kg|gramas?|g)\\b", RegexOption.IGNORE_CASE)
@@ -294,34 +298,50 @@ internal fun acpSearchRequest(rawQuery: String): AcpSearchRequest {
     }
     if (field != AcpSearchField.DESCRIPTION) return AcpSearchRequest(field, clean, emptyList())
 
-    // "#" is an explicit token separator: "downy#1l#" and "downy#lilas"
-    // are interpreted like their space-separated forms.
-    val tokenizedQuery = clean.replace('#', ' ')
-    val measure = acpMeasurePattern.find(tokenizedQuery)
+    // Hash groups after the product are required qualifiers. Match a compound
+    // brand such as TioJoão to Tio João without matching parts of unrelated words.
+    val measure = acpMeasurePattern.find(clean)
     val canonicalMeasure = measure?.let { canonicalAcpMeasure(it.groupValues[1], it.groupValues[2]) }
-    val queryWithoutMeasure = if (measure != null) tokenizedQuery.removeRange(measure.range) else tokenizedQuery
-    val terms = normalizeAcpSearchText(queryWithoutMeasure).split(' ').filter { it.length >= 2 }
-    // ACP description filtering is substring based. A stable brand/name token finds candidates;
-    // matching every remaining word and the requested package size happens locally below.
-    val seed = terms.firstOrNull() ?: clean
+    val queryWithoutMeasure = if (measure != null) clean.replaceRange(measure.range, " ") else clean
+    val groups = queryWithoutMeasure.split('#').map(::normalizeAcpSearchText).filter { it.isNotBlank() }
+    val terms = groups.firstOrNull().orEmpty().split(' ').filter { it.length >= 2 }
+    val seed = terms.firstOrNull() ?: normalizeAcpSearchText(clean).substringBefore(' ').ifBlank { clean }
     return AcpSearchRequest(
         field = field,
         query = seed,
         textTerms = terms,
         sizeValue = canonicalMeasure?.first,
-        sizeUnit = canonicalMeasure?.second
+        sizeUnit = canonicalMeasure?.second,
+        qualifiers = groups.drop(1)
     )
 }
 
-internal fun AcpProduct.matchesAcpSearch(rawQuery: String): Boolean {
-    val request = acpSearchRequest(rawQuery)
+private fun String.hasAcpQualifier(qualifier: String): Boolean {
+    val words = normalizeAcpSearchText(this).split(' ')
+    val target = qualifier.replace(" ", "")
+    for (start in words.indices) {
+        val candidate = StringBuilder()
+        for (index in start until words.size) {
+            candidate.append(words[index])
+            if (candidate.length >= target.length) {
+                if (candidate.toString() == target) return true
+                break
+            }
+        }
+    }
+    return false
+}
+
+internal fun AcpProduct.matchesAcpSearch(rawQuery: String): Boolean =
+    matchesAcpSearch(acpSearchRequest(rawQuery))
+
+internal fun AcpProduct.matchesAcpSearch(request: AcpSearchRequest): Boolean {
     if (request.field != AcpSearchField.DESCRIPTION) return false
-    val searchable = normalizeAcpSearchText(
-        listOfNotNull(description, characteristic, productFamily, contentUnit, unit)
-            .plus(auxDescriptions)
-            .joinToString(" ")
-    )
-    if (request.textTerms.any { term -> !searchable.split(' ').any { it.contains(term) } }) return false
+    val productFields = listOfNotNull(description, characteristic, productFamily, contentUnit, unit) + auxDescriptions
+    val searchable = normalizeAcpSearchText(productFields.joinToString(" ")).split(' ')
+    if (request.textTerms.any { term -> searchable.none { it.contains(term) } }) return false
+    val brandFields = productFields + listOfNotNull(brand)
+    if (request.qualifiers.any { qualifier -> brandFields.none { it.hasAcpQualifier(qualifier) } }) return false
 
     val wantedValue = request.sizeValue ?: return true
     val wantedUnit = request.sizeUnit ?: return true
@@ -409,7 +429,23 @@ internal suspend fun AcpApi.searchProductsSuggestion(query: String, page: Int = 
         clean.length in setOf(8, 12, 13, 14) -> AcpSearchField.BARCODE
         else -> AcpSearchField.CODE
     }
-    return searchProductsOnce(field, clean, null, page)
+    val request = acpSearchRequest(clean)
+    if (request.qualifiers.isEmpty() && request.sizeValue == null && '#' !in clean) {
+        return searchProductsOnce(field, clean, null, page)
+    }
+    val seed = request.query
+    var preview = searchProductsOnce(field, seed, null, page)
+    var matches = preview.items.filter { it.matchesAcpSearch(request) }
+    if (matches.isEmpty() && request.qualifiers.isNotEmpty() && seed.length > 4) {
+        // One bounded fallback for varied accents or when the source sorts similar products first.
+        val alternative = if (preview.items.isEmpty()) seed.take(4) else request.qualifiers.first()
+        if (alternative != seed) {
+            preview = searchProductsOnce(field, alternative, null, page)
+            matches = preview.items.filter { it.matchesAcpSearch(request) }
+        }
+    }
+    // Preview only: don't expose unrelated items or claim these are all matches.
+    return preview.copy(items = matches, totalPages = 1, totalCount = matches.size)
 }
 
 /** Re-query the selected identity, never pick the first partial barcode match. */

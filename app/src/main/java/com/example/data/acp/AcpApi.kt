@@ -32,12 +32,28 @@ internal class AcpFailure(message: String) : IOException(message)
 /** Isolated NextAuth session; never changes NRD/Firebase/Área Restrita authentication. */
 internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient.Builder = OkHttpClient.Builder(),
     private val bundledLogin: String = "", private val bundledPassword: String = "",
-    private val gateway: AcpGatewayClient? = null) {
+    private val gateway: AcpGatewayClient? = null,
+    internal val lookupLocalCodes: suspend (String) -> List<AcpCodeHint> = { emptyList() }) {
     constructor(context: Context) : this(AcpSecureStore(context).also {
         // Clear old device credentials and ACP sessions on migration; preserve product cache.
         it.clear("access")
         it.clear("session")
-    }, gateway = AcpGatewayClient())
+    }, gateway = AcpGatewayClient(), lookupLocalCodes = { query ->
+        withContext(Dispatchers.IO) {
+            if (!context.getDatabasePath("products.db").isFile) emptyList()
+            else {
+                val database = com.example.data.AppDatabase.open(context.applicationContext)
+                try {
+                    database.productDao().findByCodeFragment(query, 20).map {
+                        AcpCodeHint(it.code, "", it.name, it.imageUrl)
+                    }
+                } finally {
+                    database.close()
+                }
+            }
+        }
+    })
+    internal val knownCodes = AcpKnownCodes()
     private val sessionLock = Mutex()
     private var accessConfirmed = false
     internal var descriptionSearchSnapshot: AcpDescriptionSearchSnapshot? = null
@@ -157,6 +173,7 @@ internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient
         backgroundScope.cancel()
         featuredWarmupJob = null
         descriptionSearchSnapshot = null
+        knownCodes.clear()
         campaignSnapshot = null
         catalogCategories = null
         diagnostics.clear()
@@ -236,6 +253,7 @@ internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient
         // o cache. As pesquisas comuns continuam com o comportamento de cache existente.
         if (clubCatalogRequest) {
             val result = authenticatedRead(path, effectiveParameters, record = true)
+            if (path == "Product/all") knownCodes.remember(result)
             withContext(Dispatchers.IO) { writeCachedResponse(path, effectiveParameters, result) }
             return result
         }
@@ -245,6 +263,7 @@ internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient
             if (cached != null) {
                 // A cached price is available only while the server still grants access.
                 gateway?.checkAccess()
+                if (path == "Product/all") knownCodes.remember(cached.payload)
                 recordDiagnostic(path, effectiveParameters, cached.payload)
                 if (!isFresh(cached.savedAtMillis)) {
                     if (path in SILENT_PAGED_ENDPOINTS && pageIndex(effectiveParameters) == 0) {
@@ -264,6 +283,7 @@ internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient
         }
 
         val result = authenticatedRead(path, effectiveParameters, record = true)
+        if (path == "Product/all") knownCodes.remember(result)
         if (path in DAILY_CACHE_ENDPOINTS) {
             withContext(Dispatchers.IO) { writeCachedResponse(path, effectiveParameters, result) }
         }
@@ -274,6 +294,7 @@ internal class AcpApi(private val store: AcpStorage, clientBuilder: OkHttpClient
     internal suspend fun getFresh(path: String, parameters: List<Pair<String, String>>): JSONObject {
         require(path in READ_ONLY_ENDPOINTS) { "ACP endpoint not allowed: $path" }
         val result = authenticatedRead(path, parameters, record = true)
+        if (path == "Product/all") knownCodes.remember(result)
         if (path in DAILY_CACHE_ENDPOINTS) {
             withContext(Dispatchers.IO) { writeCachedResponse(path, parameters, result) }
         }
