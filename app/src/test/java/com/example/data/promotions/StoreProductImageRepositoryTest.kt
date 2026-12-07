@@ -277,4 +277,19 @@ class StoreProductImageRepositoryTest {
         assertNull(result.retryAt)
     }
 
+
+    @Test fun paddedGtinUsesExactStoreBarcodeNotAnotherProductsErpCode() = runBlocking {
+        val ean = "7891910000197"
+        val repository = StoreProductImageRepository(client { request ->
+            200 to when {
+                request.method == "POST" -> """{"data":"$session"}"""
+                request.url.encodedPath.contains("/0$ean/") -> catalog(row("0$ean", "wrong.jpg"))
+                request.url.encodedPath.contains("/$ean/") -> catalog(
+                    """{"produto_id":1,"codigo_erp":"2021000","codigo_barras":"$ean","imagem":"$photo"}""")
+                else -> catalog("")
+            }
+        })
+        val result = repository.lookup("2021000", barcode = "0$ean")
+        assertTrue(result.url.orEmpty().endsWith("/$photo"))
+    }
 }

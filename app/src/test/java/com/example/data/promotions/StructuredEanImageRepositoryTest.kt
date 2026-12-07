@@ -107,7 +107,7 @@ class StructuredEanImageRepositoryTest {
         val missing = StructuredEanImageRepository(context, client { requests++; 404 to "not found" })
         assertNull(missing.lookup("cosmos", ean).url)
         assertNull(missing.lookup("cosmos", ean).retryAt)
-        assertEquals(1, requests)
+        assertEquals(2, requests)
         clear()
         val blocked = StructuredEanImageRepository(context, client { 200 to "<html>Blocked</html>" })
         val result = blocked.lookup("cosmos", ean)
@@ -140,7 +140,43 @@ class StructuredEanImageRepositoryTest {
         val missing = repository.lookup("raia", "7891910000197")
         assertNull(missing.url)
         assertNull(missing.retryAt)
-        assertEquals(4, requests.size)
+        assertEquals(5, requests.size)
     }
 
+
+    @Test fun cosmosRetriesWithTheEquivalentOriginalUpcWhenThePaddedAddressIsMissing() = runBlocking {
+        val urls = mutableListOf<String>()
+        val png = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMMqFjAwMDAxMDAwMDAAAAQugFsZnyF3gAAAABJRU5ErkJggg==")
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            urls += request.url.encodedPath
+            val found = request.url.encodedPath == "/products/85156875009"
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if (found) 200 else 404).message("fixture")
+                .body((if (found) png else byteArrayOf()).toResponseBody(null)).build()
+        }.build()
+        val repository = StructuredEanImageRepository(context, http)
+        val photo = repository.lookup("cosmos", "085156875009").url
+        assertNotNull(photo)
+        assertEquals(listOf("/products/085156875009", "/products/85156875009"), urls)
+        urls.clear()
+        assertEquals(photo, repository.lookup("cosmos", "85156875009").url)
+        assertEquals(listOf("/products/85156875009"), urls)
+        urls.clear()
+        assertNull(repository.lookup("cosmos", "85156875008").url)
+        assertTrue(urls.isEmpty())
+    }
+
+    @Test fun raiaCanVerifyGtin14AgainstAnEan13AndMercadoLivreIsUnchanged() = runBlocking {
+        val queries = mutableListOf<String?>()
+        val repository = StructuredEanImageRepository(context, client { request ->
+            val query = request.url.queryParameter("w")
+            queries += query
+            200 to if (query == ean) product()
+            else """<script id="__NEXT_DATA__">{"props":{"pageProps":{"pageProps":{"results":{"products":[]}}}}}</script>"""
+        })
+        assertEquals(raia, repository.lookup("raia", "0$ean").url)
+        assertEquals(listOf("0$ean", ean), queries)
+        assertNull(StructuredEanImageRepository.exactImage(product(image = market), "0$ean", "mercadolivre"))
+    }
 }

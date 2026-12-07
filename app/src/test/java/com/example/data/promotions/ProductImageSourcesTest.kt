@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ProductImageSourcesTest {
     @Test fun defaultsPreserveRequestedOrder() {
-        assertEquals(listOf("promofarma", "raia", "mercadolivre", "cosmos", "carone", "mateus"), ProductImageSources.Policy().order)
+        assertEquals(listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre"), ProductImageSources.Policy().order)
         assertEquals(ProductImageSources.defaults.toSet(), ProductImageSources.Policy().enabled)
     }
     @Test fun remoteOrderAndDisabledSourcesAreRespected() {
@@ -22,7 +22,8 @@ class ProductImageSourcesTest {
     @Test fun absentProductsAndBlockedMarketContinueToCosmosInOrder() = kotlinx.coroutines.runBlocking {
         val requests = mutableListOf<String>()
         val shown = mutableListOf<String>()
-        val result = ProductImageSources.select(ProductImageSources.Policy(), "7891033777358", lookup = { source, code ->
+        val customOrder = listOf("promofarma", "raia", "mercadolivre", "cosmos", "carone", "mateus")
+        val result = ProductImageSources.select(ProductImageSources.parse(customOrder, customOrder), "7891033777358", lookup = { source, code ->
             assertEquals("7891033777358", code)
             requests += source
             when (source) {
@@ -31,7 +32,7 @@ class ProductImageSourcesTest {
                 else -> PromofarmaImageRepository.Lookup(null)
             }
         }, display = { shown += it; true })
-        assertEquals(ProductImageSources.defaults.take(4), requests)
+        assertEquals(customOrder.take(4), requests)
         assertEquals(listOf("https://cdn-cosmos.bluesoft.com.br/products/7891033777358"), shown)
         assertTrue(result.displayed)
     }
@@ -44,7 +45,7 @@ class ProductImageSourcesTest {
             PromofarmaImageRepository.Lookup("https://product-data.raiadrogasil.io/images/3483834.webp")
         }, display = { true })
         assertTrue(result.displayed)
-        assertEquals(listOf("raia"), requests)
+        assertEquals(listOf("cosmos"), requests)
     }
 
     @Test fun failedProviderDoesNotPreventLaterPhotoAndInvalidEanNeverStartsLookup() = kotlinx.coroutines.runBlocking {
@@ -81,7 +82,46 @@ class ProductImageSourcesTest {
             PromofarmaImageRepository.Lookup(if (source == "mateus") "https://ik.imagekit.io/glm5kjz1tud/products/None/7891910000197.png" else null)
         }, display = { true })
         assertTrue(result.displayed)
-        assertEquals(ProductImageSources.defaults, requests)
+        assertEquals(ProductImageSources.defaults.takeWhile { it != "mercadolivre" }, requests)
     }
 
+
+    @Test fun masterOrderFallsBackOnlyAfterDisplayFailsAndNeverQueriesDisabledSource() = kotlinx.coroutines.runBlocking {
+        val order = listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre")
+        val policy = ProductImageSources.parse(order, order - "raia")
+        val requests = mutableListOf<String>()
+        val result = ProductImageSources.select(policy, "85156875009", lookup = { source, code ->
+            assertEquals("85156875009", code)
+            requests += source
+            PromofarmaImageRepository.Lookup(if (source == "cosmos" || source == "mateus") source else null)
+        }, display = { it == "mateus" })
+        assertTrue(result.displayed)
+        assertEquals(listOf("cosmos", "promofarma", "carone", "mateus"), requests)
+    }
+
+    @Test fun shortUpcIsAllowedOnlyFromBarcodeFieldsAndWithValidChecksum() {
+        assertEquals("85156875009", Gtin.productPhotoCode("85156875009", null, "2029385003"))
+        assertEquals("85156875009", Gtin.productPhotoCode("", "85156875009", "2029385003"))
+        assertNull(Gtin.productPhotoCode("", null, "85156875009"))
+        assertNull(Gtin.productPhotoCode("85156875008", null, "2029385003"))
+        assertNull(Gtin.productPhotoCode("00000000000", null, "2029385003"))
+        assertTrue(Gtin.samePhotoCode("85156875009", "085156875009"))
+        assertFalse(Gtin.samePhotoCode("85156875009", "085156875008"))
+    }
+
+    @Test fun lookupFormatsKeepTheSameGtinAcrossPaddingWithoutInventingAnotherPackage() {
+        for (native in listOf("96385074", "085156875009", "7891910000197", "17891910000194")) {
+            val padded = native.padStart(14, '0')
+            assertTrue(Gtin.valid(native))
+            assertTrue(Gtin.samePhotoCode(native, padded))
+            assertTrue(native in Gtin.photoCodes(padded))
+            assertTrue(Gtin.photoCodes(native).all { Gtin.samePhotoCode(native, it) })
+        }
+        assertTrue(Gtin.samePhotoCode("85156875009", "00085156875009"))
+        assertFalse(Gtin.samePhotoCode("17891910000194", "7891910000197"))
+        assertEquals(listOf("17891910000194"), Gtin.photoCodes("17891910000194"))
+        for (bad in listOf("96385075", "00000000000000", "250090", "123456789", "7891910000198")) {
+            assertTrue(Gtin.photoCodes(bad).isEmpty())
+        }
+    }
 }

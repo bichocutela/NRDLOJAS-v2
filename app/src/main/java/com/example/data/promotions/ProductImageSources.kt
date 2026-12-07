@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.tasks.await
 
 internal object ProductImageSources {
-    val defaults = listOf("promofarma", "raia", "mercadolivre", "cosmos", "carone", "mateus")
+    val defaults = listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre")
     val labels = mapOf("promofarma" to "PromoFarma", "raia" to "Droga Raia", "mercadolivre" to "Mercado Livre", "cosmos" to "Cosmos", "carone" to "Carone", "mateus" to "Mateus Mais")
     data class Policy(val order: List<String> = defaults, val enabled: Set<String> = defaults.toSet())
     fun parse(order: Any?, enabled: Any?): Policy {
@@ -32,7 +32,7 @@ internal object ProductImageSources {
         display: suspend (String) -> Boolean,
         now: () -> Long = System::currentTimeMillis
     ): Selection {
-        if (ean == null || !Gtin.valid(ean)) return Selection(false)
+        if (ean == null || !Gtin.validPhotoCode(ean)) return Selection(false)
         val retries = mutableListOf<Long>()
         for (source in policy.order.filter { it in policy.enabled && it in defaults }) {
             try {

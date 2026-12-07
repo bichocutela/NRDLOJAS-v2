@@ -29,19 +29,21 @@ internal class PromofarmaImageRepository(
 
     suspend fun lookup(ean: String?): Lookup = withContext(Dispatchers.IO) {
         val code = ean?.trim().orEmpty()
-        if (!Gtin.valid(code)) return@withContext Lookup(null)
-        locks[(code.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
-            val cached = cache.getString(code, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val codes = Gtin.photoCodes(code)
+        if (codes.isEmpty()) return@withContext Lookup(null)
+        val key = "gtin:$code"
+        locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+            val cached = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             if (cached != null && cached.optLong("expires") > now()) {
                 return@withLock Lookup(cached.optString("url").takeIf { it.isNotBlank() },
                     cached.optLong("retryAt").takeIf { it > 0 })
             }
             var transient = false
-            val photo = try { slots.withPermit { fetch(code) } }
+            val photo = try { slots.withPermit { codes.firstNotNullOfOrNull(::fetch) } }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { transient = true; null }
             val expires = now() + when { transient -> 5 * 60_000L; photo == null -> 7 * 86_400_000L; else -> 30 * 86_400_000L }
-            cache.edit().putString(code, JSONObject().put("url", photo.orEmpty())
+            cache.edit().putString(key, JSONObject().put("url", photo.orEmpty())
                 .put("expires", expires).put("retryAt", if (transient) expires else 0).toString()).apply()
             Lookup(photo, expires.takeIf { transient })
         }
@@ -59,7 +61,7 @@ internal class PromofarmaImageRepository(
                 val items = products.optJSONObject(p)?.optJSONArray("items") ?: continue
                 for (i in 0 until items.length()) {
                     val sku = items.optJSONObject(i) ?: continue
-                    if (sku.optString("ean").trim() == ean) matched += sku
+                    if (Gtin.samePhotoCode(ean, sku.optString("ean"))) matched += sku
                 }
             }
             // Require a unique exact SKU, including when a response contains other variations.
