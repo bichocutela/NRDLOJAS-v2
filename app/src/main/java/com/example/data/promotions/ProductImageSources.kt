@@ -12,15 +12,15 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.tasks.await
 
 internal object ProductImageSources {
-    val defaults = listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre")
-    val labels = mapOf("promofarma" to "PromoFarma", "raia" to "Droga Raia", "mercadolivre" to "Mercado Livre", "cosmos" to "Cosmos", "carone" to "Carone", "mateus" to "Mateus Mais")
+    val defaults = listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre", "varanda", "ciawhisky")
+    val labels = mapOf("promofarma" to "PromoFarma", "raia" to "Droga Raia", "mercadolivre" to "Mercado Livre", "cosmos" to "Cosmos", "carone" to "Carone", "mateus" to "Mateus Mais", "varanda" to "Varanda", "ciawhisky" to "Cia do Whisky")
     data class Policy(val order: List<String> = defaults, val enabled: Set<String> = defaults.toSet())
     fun parse(order: Any?, enabled: Any?): Policy {
         val list = (order as? List<*>)?.filterIsInstance<String>()?.filter { it in defaults }?.distinct()
         val active = (enabled as? List<*>)?.filterIsInstance<String>()?.filter { it in defaults }?.toSet()
         // Old saved policies predate these integrations. Append new sources while
         // retaining the existing order and explicit disabled choices.
-        val additions = if (list != null && list.isNotEmpty()) listOf("carone", "mateus").filter { it !in list } else emptyList()
+        val additions = if (list != null && list.isNotEmpty()) listOf("carone", "mateus", "varanda", "ciawhisky").filter { it !in list } else emptyList()
         return Policy((list?.takeIf { it.isNotEmpty() } ?: defaults) + additions,
             (active ?: defaults.toSet()) + additions)
     }

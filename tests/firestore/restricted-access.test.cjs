@@ -64,6 +64,10 @@ const { doc, getDoc, setDoc, updateDoc, collection, getDocs, deleteDoc, writeBat
     await assertSucceeds(setDoc(doc(master, 'config/product_image_sources'), imageSources));
     await assertSucceeds(getDoc(doc(publicDb, 'config/product_image_sources')));
     await assertSucceeds(updateDoc(doc(master, 'config/product_image_sources'), { enabled: ['raia'] }));
+    const expandedSources = { order: [...imageSources.order, 'varanda', 'ciawhisky'], enabled: ['varanda', 'ciawhisky'] };
+    await assertSucceeds(setDoc(doc(master, 'config/product_image_sources'), expandedSources));
+    await assertFails(setDoc(doc(admin, 'config/product_image_sources'), expandedSources));
+    await assertFails(updateDoc(doc(master, 'config/product_image_sources'), { order: [...expandedSources.order, 'varanda'] }));
     await assertFails(updateDoc(doc(master, 'config/product_image_sources'), { order: ['unknown'] }));
     await assertFails(updateDoc(doc(master, 'config/product_image_sources'), { endpoint: 'https://example.com' }));
     const photos = { photos: { '7891033777358': 'https://example.com/product.jpg' } };

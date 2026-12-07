@@ -5,18 +5,18 @@ import org.junit.Test
 
 class ProductImageSourcesTest {
     @Test fun defaultsPreserveRequestedOrder() {
-        assertEquals(listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre"), ProductImageSources.Policy().order)
+        assertEquals(listOf("cosmos", "promofarma", "raia", "carone", "mateus", "mercadolivre", "varanda", "ciawhisky"), ProductImageSources.Policy().order)
         assertEquals(ProductImageSources.defaults.toSet(), ProductImageSources.Policy().enabled)
     }
     @Test fun remoteOrderAndDisabledSourcesAreRespected() {
         val policy = ProductImageSources.parse(listOf("mercadolivre", "raia", "promofarma"), listOf("raia", "promofarma"))
-        assertEquals(listOf("raia", "promofarma", "carone", "mateus"), policy.order.filter { it in policy.enabled })
+        assertEquals(listOf("raia", "promofarma", "carone", "mateus", "varanda", "ciawhisky"), policy.order.filter { it in policy.enabled })
         assertTrue(ProductImageSources.parse(null, emptyList<String>()).enabled.isEmpty())
     }
     @Test fun unknownProvidersAndDuplicateEntriesCannotChangeLookupStrategy() {
         val policy = ProductImageSources.parse(listOf("raia", "raia", "https://example.com"), listOf("raia", "untrusted"))
-        assertEquals(listOf("raia", "carone", "mateus"), policy.order)
-        assertEquals(setOf("raia", "carone", "mateus"), policy.enabled)
+        assertEquals(listOf("raia", "carone", "mateus", "varanda", "ciawhisky"), policy.order)
+        assertEquals(setOf("raia", "carone", "mateus", "varanda", "ciawhisky"), policy.enabled)
         assertEquals(ProductImageSources.Policy(), ProductImageSources.parse("malformed", "malformed"))
     }
     @Test fun absentProductsAndBlockedMarketContinueToCosmosInOrder() = kotlinx.coroutines.runBlocking {
@@ -69,8 +69,8 @@ class ProductImageSourcesTest {
     @Test fun oldPolicyAddsNewSourcesWithoutReenablingOldDisabledProviders() {
         val oldOrder = listOf("cosmos", "promofarma", "raia", "mercadolivre")
         val migrated = ProductImageSources.parse(oldOrder, listOf("cosmos"))
-        assertEquals(oldOrder + listOf("carone", "mateus"), migrated.order)
-        assertEquals(setOf("cosmos", "carone", "mateus"), migrated.enabled)
+        assertEquals(oldOrder + listOf("carone", "mateus", "varanda", "ciawhisky"), migrated.order)
+        assertEquals(setOf("cosmos", "carone", "mateus", "varanda", "ciawhisky"), migrated.enabled)
         val explicit = ProductImageSources.parse(ProductImageSources.defaults, listOf("cosmos"))
         assertEquals(setOf("cosmos"), explicit.enabled)
     }
@@ -123,5 +123,16 @@ class ProductImageSourcesTest {
         for (bad in listOf("96385075", "00000000000000", "250090", "123456789", "7891910000198")) {
             assertTrue(Gtin.photoCodes(bad).isEmpty())
         }
+    }
+
+    @Test fun existingFullPolicyKeepsOrderAndDisabledChoicesWithNewStoresAppended() {
+        val before = listOf("mateus", "carone", "raia", "cosmos", "promofarma", "mercadolivre")
+        val migrated = ProductImageSources.parse(before, listOf("cosmos", "raia"))
+        assertEquals(before + listOf("varanda", "ciawhisky"), migrated.order)
+        assertEquals(setOf("cosmos", "raia", "varanda", "ciawhisky"), migrated.enabled)
+        val reordered = listOf("ciawhisky", "cosmos", "varanda") + before.filterNot { it == "cosmos" }
+        val saved = ProductImageSources.parse(reordered, listOf("varanda", "cosmos"))
+        assertEquals(reordered, saved.order)
+        assertEquals(setOf("varanda", "cosmos"), saved.enabled)
     }
 }
