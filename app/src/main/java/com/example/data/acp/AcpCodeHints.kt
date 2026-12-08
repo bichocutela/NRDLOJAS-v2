@@ -60,8 +60,6 @@ internal fun matchingAcpCodeHints(
     query: String, found: List<AcpProduct>, known: List<AcpCodeHint>, local: List<AcpCodeHint>
 ): List<AcpCodeHint> {
     if (query.isEmpty() || query.any { it !in '0'..'9' }) return emptyList()
-    val exact: (AcpProduct) -> Boolean = { it.code == query || it.barcode == query }
-    if (found.any(exact)) return emptyList()
     val coveredCodes = (found.map { it.code } + known.map { it.code }).filter { it.isNotBlank() }.toSet()
     val foundIds = found.map { it.code to it.barcode }.toSet()
     return (known + local.filter { it.code !in coveredCodes })
@@ -78,7 +76,7 @@ internal suspend fun AcpProductPage.withMatchingCodeHints(api: AcpApi, query: St
     if (query.length !in 1..14 || query.any { it !in '0'..'9' }) return this
     val matching = items.map { item -> item to minOf(codeRank(item.code, query), codeRank(item.barcode, query)) }
         .filter { it.second != Int.MAX_VALUE }.sortedBy { it.second }.map { it.first }
-    if (pageIndex != 0 || matching.any { it.code == query || it.barcode == query }) return copy(items = matching)
+    if (pageIndex != 0) return copy(items = matching)
     val local = try { api.lookupLocalCodes(query) }
     catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { emptyList() }

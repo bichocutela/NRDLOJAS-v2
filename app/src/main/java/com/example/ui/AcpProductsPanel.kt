@@ -39,7 +39,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -314,10 +317,10 @@ internal fun AcpProductsPanel(
                     api.searchProductsUnifiedFresh(searchText, index, freshStore, forceDescriptionRefresh = index == 0)
                 } else {
                     val clean = com.example.data.storeProductLookupCode(searchText)
-                    val suggestion = if (clean.length < 3 && clean.all { it in '0'..'9' })
-                        AcpProductPage(emptyList(), index, 0, 0) // Short typing: local only, no broad ACP request.
-                    else api.searchProductsSuggestion(clean, index)
-                    suggestion.withMatchingCodeHints(api, clean)
+                    if (clean.length < 3 && clean.all { it in '0'..'9' }) {
+                        // Short typing uses only on-device matches.
+                        AcpProductPage(emptyList(), index, 0, 0).withMatchingCodeHints(api, clean)
+                    } else api.searchProductsSuggestion(clean, index)
                 }
                 if (ticket != generation) return@launch
 
@@ -726,9 +729,14 @@ internal fun AcpProductsPanel(
         }
         if (result != null && result.items.isEmpty() && result.codeHints.isEmpty() && !busy && error == null) {
             item {
-                Text(if ('#' in query && lastExplicitQuery != query.trim())
-                    "Nenhuma sugestão nesta página. Toque em Pesquisar produto para consultar todos os resultados."
-                else "Nenhum produto compatível. Confira se digitou o código, o produto ou a marca corretamente.")
+                val clean = query.trim()
+                Text(when {
+                    clean.isNotEmpty() && clean.all { it in '0'..'9' } ->
+                        "Nenhum EAN ou código interno compatível nos resultados disponíveis."
+                    '#' in query && lastExplicitQuery != clean ->
+                        "Nenhuma sugestão nesta página. Toque em Pesquisar produto para consultar todos os resultados."
+                    else -> "Nenhum produto compatível. Confira se digitou o código, o produto ou a marca corretamente."
+                })
             }
         }
 
@@ -813,11 +821,7 @@ internal fun AcpProductsPanel(
                             fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Normal
                         )
                     }
-                    val identifiers = buildString {
-                        append("Código: ${product.code.ifBlank { "não informado" }}")
-                        if (product.barcode.isNotBlank()) append(" • EAN: ${product.barcode}")
-                    }
-                    Text(identifiers, style = MaterialTheme.typography.bodySmall)
+                    AcpResultCodes(product.code, product.barcode, query)
                     if (previewOffers.none { it.price != null }) Surface(
                         shape = if (isExpressive) {
                             RoundedCornerShape(if (screenProfile.compact) 14.dp else 18.dp)
@@ -900,10 +904,7 @@ internal fun AcpProductsPanel(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(hint.description, style = MaterialTheme.typography.titleMedium)
-                        Text(listOfNotNull(
-                            hint.code.takeIf { it.isNotBlank() }?.let { "Código: $it" },
-                            hint.barcode.takeIf { it.isNotBlank() }?.let { "EAN: $it" }
-                        ).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                        AcpResultCodes(hint.code, hint.barcode, query)
                     }
                 }
             }
@@ -1261,16 +1262,30 @@ internal suspend fun copyProductCardToClipboard(
     true
 }.getOrDefault(false)
 
-private suspend fun AcpApi.searchProductsUnified(query: String, pageIndex: Int): AcpProductPage {
-    val clean = com.example.data.storeProductLookupCode(query)
-    require(clean.isNotBlank() && clean.length <= 200 && pageIndex >= 0)
-    val numeric = clean.all(Char::isDigit)
-    val field = when {
-        !numeric -> AcpSearchField.DESCRIPTION
-        clean.length in setOf(8, 12, 13, 14) -> AcpSearchField.BARCODE
-        else -> AcpSearchField.CODE
+@Composable
+private fun AcpResultCodes(code: String, barcode: String, query: String) {
+    val digits = com.example.data.storeProductLookupCode(query)
+        .takeIf { it.isNotEmpty() && it.all { digit -> digit in '0'..'9' } }
+    val highlight = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    val identifiers = buildAnnotatedString {
+        val fields = listOf("Código interno" to code, "EAN" to barcode).filter { it.second.isNotBlank() }
+            .sortedByDescending { (_, number) -> digits != null && number.contains(digits) }
+        for ((index, field) in fields.withIndex()) {
+            if (index > 0) append(" • ")
+            append(field.first)
+            append(": ")
+            val number = field.second
+            val start = if (digits == null) -1 else number.indexOf(digits)
+            if (start < 0 || digits == null) append(number)
+            else {
+                append(number.substring(0, start))
+                withStyle(highlight) { append(digits) }
+                append(number.substring(start + digits.length))
+            }
+        }
+        if (fields.isEmpty()) append("Código interno não informado")
     }
-    return searchProducts(field, clean, null, pageIndex).withMatchingCodeHints(this, clean)
+    Text(identifiers, style = MaterialTheme.typography.bodySmall)
 }
 
 private suspend fun AcpApi.searchProductsUnifiedFresh(
@@ -1282,33 +1297,16 @@ private suspend fun AcpApi.searchProductsUnifiedFresh(
     val clean = com.example.data.storeProductLookupCode(query)
     require(clean.isNotBlank() && clean.length <= 200 && pageIndex >= 0)
     if (forceDescriptionRefresh) campaignSnapshot = null
-    val numeric = clean.all(Char::isDigit)
-    val preferred = when {
-        !numeric -> AcpSearchField.DESCRIPTION
-        clean.length in setOf(8, 12, 13, 14) -> AcpSearchField.BARCODE
-        else -> AcpSearchField.CODE
+    if (!clean.all { it in '0'..'9' }) {
+        return searchProducts(AcpSearchField.DESCRIPTION, clean, null, pageIndex, forceFresh = forceDescriptionRefresh)
     }
-    if (!numeric) return searchProducts(AcpSearchField.DESCRIPTION, clean, null, pageIndex, forceFresh = forceDescriptionRefresh)
 
-    val request = acpSearchRequest(clean)
-
-    fun clear(field: AcpSearchField, searchValue: String, page: Int) {
-        val parameters = listOf(
-            "pageSize" to "20",
-            "pageIndex" to page.toString(),
-            field.parameter to searchValue
-        )
+    // Numeric consultation always asks both fields. Invalidate only these two visible queries.
+    for (field in listOf(AcpSearchField.BARCODE, AcpSearchField.CODE)) {
+        val parameters = listOf("pageSize" to "20", "pageIndex" to pageIndex.toString(), field.parameter to clean)
         store.clear(acpResponseCacheName("Product/all", parameters))
     }
-
-    // Product/all normalmente usa cache diário. O gesto explícito de atualizar é a exceção:
-    // limpamos somente as chaves da pesquisa visível, sem varrer nem apagar o restante do cache.
-    clear(request.field, request.query, pageIndex)
-    if (numeric && pageIndex == 0) {
-        val alternate = if (preferred == AcpSearchField.BARCODE) AcpSearchField.CODE else AcpSearchField.BARCODE
-        clear(alternate, clean, 0)
-    }
-    return searchProductsUnified(clean, pageIndex)
+    return searchConsultationCodes(clean, pageIndex)
 }
 
 private suspend fun AcpApi.refreshProductFreshForUi(selected: AcpProduct, store: AcpSecureStore): AcpProduct {

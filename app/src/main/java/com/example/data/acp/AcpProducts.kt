@@ -1,6 +1,7 @@
 package com.example.data.acp
 
 import org.json.JSONObject
+import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Calendar
@@ -415,20 +416,44 @@ internal suspend fun AcpApi.searchProducts(field: AcpSearchField, query: String,
 }
 
 /**
+ * Numeric consultation checks both fields, without scanning the upstream catalogue.
+ * Other screens keep their exact-first lookup contract.
+ */
+internal suspend fun AcpApi.searchConsultationCodes(query: String, page: Int): AcpProductPage {
+    require(query.isNotEmpty() && query.all { it in '0'..'9' } && page >= 0)
+    val preferred = if (query.length in setOf(8, 12, 13, 14)) AcpSearchField.BARCODE else AcpSearchField.CODE
+    val alternate = if (preferred == AcpSearchField.BARCODE) AcpSearchField.CODE else AcpSearchField.BARCODE
+
+    var failure: IOException? = null
+    val pages = listOf(preferred, alternate).mapNotNull { field ->
+        try {
+            searchProductsOnce(field, query, null, page)
+        } catch (unauthorized: AcpUnauthorized) {
+            throw unauthorized
+        } catch (unavailable: IOException) {
+            failure = unavailable
+            null
+        }
+    }
+    if (pages.isEmpty()) throw checkNotNull(failure)
+    val items = pages.flatMap { it.items }
+        .filter { it.code.contains(query) || it.barcode.contains(query) }
+        .distinctBy { it.code to it.barcode }
+    return AcpProductPage(items, page, pages.maxOf { it.totalPages }, items.size)
+        .withMatchingCodeHints(this, query)
+}
+
+/**
  * Fast first-page lookup for the live suggestions shown while the user types.
  * The complete description search deliberately walks every upstream page to return a stable,
- * alphabetically ordered result set; autocomplete must not wait for that full catalog scan.
- * The explicit Search action continues to use [searchProducts] and keeps the complete result set.
+ * alphabetically ordered result set; autocomplete must not wait for the whole description search.
+ * Numeric suggestions use the same bounded, dual-field lookup as explicit numeric consultation.
  */
 internal suspend fun AcpApi.searchProductsSuggestion(query: String, page: Int = 0): AcpProductPage {
     val clean = query.trim()
     require(clean.isNotBlank() && clean.length <= 200 && page >= 0)
-    val numeric = clean.all(Char::isDigit)
-    val field = when {
-        !numeric -> AcpSearchField.DESCRIPTION
-        clean.length in setOf(8, 12, 13, 14) -> AcpSearchField.BARCODE
-        else -> AcpSearchField.CODE
-    }
+    if (clean.all { it in '0'..'9' }) return searchConsultationCodes(clean, page)
+    val field = AcpSearchField.DESCRIPTION
     val request = acpSearchRequest(clean)
     if (request.qualifiers.isEmpty() && request.sizeValue == null && '#' !in clean) {
         return searchProductsOnce(field, clean, null, page)
