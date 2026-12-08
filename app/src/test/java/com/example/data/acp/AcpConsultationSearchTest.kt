@@ -126,7 +126,7 @@ class AcpConsultationSearchTest {
         assertEquals(listOf("75132091", "9917513209", "00875132091"), complete.codeHints.map { it.code })
         assertTrue(complete.codeHints.all { it.asProduct().value == null })
         assertEquals(2, server.queries.size)
-        val suggestions = api.searchProductsSuggestion(query).withMatchingCodeHints(api, query)
+        val suggestions = api.searchProductsSuggestion(query)
         assertEquals(complete.codeHints, suggestions.codeHints)
     }
 
@@ -134,13 +134,38 @@ class AcpConsultationSearchTest {
         val server = Server(listOf(row(23, "Farinha").put("code", "00412").put("barCode", "7897513209123")))
         var localReads = 0
         val api = server.api { localReads++; emptyList() }
-        val exact = api.searchProducts(AcpSearchField.CODE, "00412", null, 0).withMatchingCodeHints(api, "00412")
+        val exact = api.searchConsultationCodes("00412", 0)
         assertEquals("00412", exact.items.single().code)
         assertTrue(exact.codeHints.isEmpty())
-        assertEquals(0, localReads)
+        assertEquals(1, localReads)
         val barHint = AcpProductPage(emptyList(), 0, 0, 0).withMatchingCodeHints(api, "7513209")
         assertEquals("7897513209123", barHint.codeHints.single().barcode)
         assertEquals("00412", barHint.codeHints.single().asProduct().code)
+    }
+
+    @Test fun numericConsultationMergesBothFieldsEvenWhenTheFirstAlreadyMatches() = runBlocking {
+        val query = "789284082"
+        val server = Server(listOf(
+            row(1, "Interno com sufixo").put("code", "00$query"),
+            row(2, "EAN com prefixo").put("code", "923").put("barCode", "${query}2743"),
+            row(3, "EAN com trecho no meio").put("code", "924").put("barCode", "00${query}59"),
+            row(4, "Ambos os campos").put("code", query).put("barCode", "${query}0701"),
+            row(5, "Sem correspondência").put("code", "951").put("barCode", "789284802"),
+        ), filter = { request, product ->
+            val codeField = request.url.queryParameter("code") != null
+            product.getString("id") == "5" ||
+                product.optString(if (codeField) "code" else "barCode").contains(query)
+        })
+        val api = server.api { listOf(AcpCodeHint("995${query}7", "", "Produto local")) }
+        val automatic = api.searchProductsSuggestion(query)
+        val explicit = api.searchConsultationCodes(query, 0)
+        for (result in listOf(automatic, explicit)) {
+            assertEquals(listOf("4", "2", "1", "3"), result.items.map { it.id })
+            assertEquals(listOf("995${query}7"), result.codeHints.map { it.code })
+        }
+        assertEquals(4, server.queries.size)
+        assertEquals(2, server.queries.count { it.url.queryParameter("code") == query })
+        assertEquals(2, server.queries.count { it.url.queryParameter("barCode") == query })
     }
 
     @Test fun rejectsProviderChangesInsteadOfMixingTheTwoCatalogues() = runBlocking {
