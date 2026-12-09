@@ -1,125 +1,37 @@
-name: Publish Wednesday and Thursday Hortifruti through December 2026
+name: Publicar Hortifruti de quarta e quinta até fevereiro de 2027
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/nrd-appearance-drive-20261109.yml']
   workflow_dispatch:
+
 permissions:
   contents: read
 concurrency:
   group: nrd-appearance-publication
   cancel-in-progress: false
+
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Prepare original-artwork publication
-        shell: bash
-        run: |
-          cat > publish.mjs <<'NRD_SCRIPT'
-          import {createSign,createHash} from 'node:crypto';
-          import {readFileSync,writeFileSync} from 'node:fs';
-          import assert from 'node:assert/strict';
-          const plan=JSON.parse(readFileSync('publication-plan.json','utf8'));
-          const endpoint='https://firestore.googleapis.com/v1/projects/appcodigo-7f245/databases/(default)/documents/config/appSettings';
-          const prefix='https://kkayksyzksexoarpfxyj.supabase.co/storage/v1/object/public/nrdlojas-images/';
-          const drive=id=>'https://drive.google.com/uc?export=download&id='+id;
-          async function token(){
-           const a=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT||'{}');
-           assert.equal(a.project_id,plan.project,'Unexpected Firebase project');
-           const now=Math.floor(Date.now()/1000),enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
-           const body=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:a.client_email,sub:a.client_email,aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+600,scope:'https://www.googleapis.com/auth/datastore'});
-           const signer=createSign('RSA-SHA256');signer.update(body);signer.end();
-           const assertion=body+'.'+signer.sign(a.private_key).toString('base64url');
-           const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion}),signal:AbortSignal.timeout(30000)});
-           assert(r.ok,'Firebase OAuth failed HTTP '+r.status);return (await r.json()).access_token;
-          }
-          async function current(t){const r=await fetch(endpoint,{headers:{Authorization:'Bearer '+t},signal:AbortSignal.timeout(30000)});assert(r.ok,'Firestore read failed HTTP '+r.status);return r.json();}
-          const sv=stringValue=>({stringValue}),num=doubleValue=>({doubleValue});
-          const writable=['appearanceThemeBackgrounds','appearanceCardBackgrounds','appearanceConsultationBackgrounds','appearanceRevision'];
-          function unchanged(fields){return Object.fromEntries(Object.entries(fields).filter(([k])=>!writable.includes(k)));}
-          function transform(before){
-           const fields=structuredClone(before.fields);let changed=0;
-           const counts=new Map(plan.replacements.map(x=>[x.original,0]));
-           function walk(value){
-            if(Array.isArray(value)){value.forEach(walk);return;}
-            if(!value||typeof value!=='object')return;
-            if(typeof value.stringValue==='string'){
-             const x=plan.replacements.find(x=>value.stringValue===prefix+x.original);
-             if(x){value.stringValue=drive(x.driveId);counts.set(x.original,counts.get(x.original)+1);changed++;}
-            } else Object.values(value).forEach(walk);
-           }
-           for(const key of writable.filter(k=>k!=='appearanceRevision'))walk(fields[key]);
-           for(const x of plan.replacements){
-            const present=JSON.stringify(fields).includes(drive(x.driveId));assert(present,'Missing source/reference '+x.original);
-           }
-           const themes=fields.appearanceThemeBackgrounds.mapValue.fields;
-           for(const c of plan.campaigns){
-            const values=themes[c.theme].arrayValue.values??=[];
-            const added=plan.days.map(day=>({mapValue:{fields:{
-             id:sv('nrd-horti-rec-'+day+'-'+c.theme),label:sv('Quarta e Quinta Hortifruti'),
-             url:sv(drive(c.driveId)),startDate:sv(day),endDate:sv(day),isActive:{booleanValue:true},
-             imageScale:num(1),imageOffsetX:num(0),imageOffsetY:num(0),imageStretchX:num(1),imageStretchY:num(1)
-            }}}));
-            const ids=new Set(added.map(x=>x.mapValue.fields.id.stringValue));
-            themes[c.theme].arrayValue.values=[...added,...values.filter(x=>!ids.has(x.mapValue.fields.id?.stringValue))];
-           }
-           fields.appearanceRevision={integerValue:String(Math.max(Date.now(),Number(before.fields.appearanceRevision?.integerValue||0)+1))};
-           assert.deepEqual(unchanged(fields),unchanged(before.fields));
-           return {fields,changed};
-          }
-          if(process.argv[2]==='dry'){
-           const before=JSON.parse(readFileSync(process.argv[3],'utf8'));const out=transform(before);
-           console.log('Validated transformation:',out.changed,'URL replacements and',plan.campaigns.length,'campaigns; other fields preserved');
-          }else if(process.argv[2]==='prepare'){
-           const t=await token();const before=await current(t);
-           for(const x of [...plan.replacements,...plan.campaigns]){
-            const r=await fetch(drive(x.driveId),{signal:AbortSignal.timeout(60000)});
-            assert(r.ok,'Drive public download failed '+x.driveId+' HTTP '+r.status);
-            const bytes=Buffer.from(await r.arrayBuffer());assert.equal(createHash('sha256').update(bytes).digest('hex'),x.sha256,'Drive checksum mismatch '+x.driveId);
-           }
-           const out=transform(before);
-           writeFileSync('.before-full.json',JSON.stringify(before));
-           writeFileSync('appearance-backup-before.json',JSON.stringify({name:before.name,updateTime:before.updateTime,fields:Object.fromEntries(Object.entries(before.fields).filter(([k])=>k.startsWith('appearance')))},null,2));
-           writeFileSync('.prepared.json',JSON.stringify({fields:Object.fromEntries(writable.map(k=>[k,out.fields[k]])),updateTime:before.updateTime}));
-           writeFileSync('migration-summary.json',JSON.stringify({replacements:out.changed,campaigns:plan.campaigns.length,days:plan.days,driveIntegrity:'8 SHA-256 matches'},null,2));
-           console.log('Prepared:',out.changed,'URL replacements;',plan.campaigns.length,'campaigns; all public Drive hashes verified');
-          }else if(process.argv[2]==='apply'){
-           const t=await token(),before=JSON.parse(readFileSync('.before-full.json','utf8')),prepared=JSON.parse(readFileSync('.prepared.json','utf8'));
-           const url=new URL(endpoint);for(const key of writable)url.searchParams.append('updateMask.fieldPaths',key);url.searchParams.set('currentDocument.updateTime',prepared.updateTime);
-           const r=await fetch(url,{method:'PATCH',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({fields:prepared.fields}),signal:AbortSignal.timeout(60000)});
-           assert(r.ok,'Atomic Firestore update failed HTTP '+r.status);
-           const after=await current(t);for(const key of writable)assert.deepEqual(after.fields[key],prepared.fields[key],'Readback mismatch '+key);
-           assert.deepEqual(unchanged(after.fields),unchanged(before.fields),'Unrelated settings changed');
-           writeFileSync('appearance-readback-after.json',JSON.stringify({updateTime:after.updateTime,fields:prepared.fields},null,2));
-           console.log('Published and read back:',plan.replacements.length,'Drive references;',plan.campaigns.length,'active banners scheduled only for',plan.days.join(', '));
-          }else throw Error('Expected dry, prepare or apply');
-          NRD_SCRIPT
-          cat > publication-plan.json <<'NRD_PLAN'
-          {"project": "appcodigo-7f245", "days": ["2026-11-18", "2026-11-19", "2026-11-25", "2026-11-26", "2026-12-02", "2026-12-03", "2026-12-09", "2026-12-10", "2026-12-16", "2026-12-17", "2026-12-23", "2026-12-24", "2026-12-30", "2026-12-31"], "replacements": [], "campaigns": [{"theme": "multicolor", "driveId": "1XQM_ePPYDLqXAOemoUUYoSzFxIgfMaVh", "sha256": "f2f69ea836284201faf2c0faf27303dfe3a719fa42d00ff9f3b0e311828f8407"}, {"theme": "red", "driveId": "1Hs4kfWjqSkEQk2ZThGQ9BJws91HItVaQ", "sha256": "4d982aa1f866f38873781d01710e138e93efd83f9caf131bea2bca63379ec148"}, {"theme": "gold", "driveId": "1OR9iN0HR8C6NdGklPPK0HGTz_IgyXi1s", "sha256": "e3e403a5e02eec39128ce2571b0d81a4f29549d0478b94baf4b0de726f5fbd2b"}, {"theme": "green", "driveId": "1BNkRuvhTfZ0BaJFV8GfW8CysTSlJ2eYZ", "sha256": "3ed46af7043f839377af0cee488c1316d24f2258858a930d49dd73cf5b35db78"}, {"theme": "blue", "driveId": "1ZUVKtXLLibdobZbW2SsQoIQGct10k3V2", "sha256": "948506d441bc671679cb2b7e4d7eb8ef09da40db30d15409040ed8e3d83fb15e"}, {"theme": "orange", "driveId": "1imhjWhbF2idsbjeS8hN1DOcgS8gG0fac", "sha256": "1765c589bdb4d86ac9651d9b97e84defdb6ee5b68fd9846adee78492d25346cb"}, {"theme": "glass", "driveId": "1ErLf8T3aQ8Bvv2q6w7KdtI26v4vKgMAH", "sha256": "7fca2fb46c14b3ac993fe75d81b88c85b3c50dfe0f93f81574b46c2e9ad60a78"}, {"theme": "expressive", "driveId": "1ksXLrX_VRk-W9CNIU3bSSkYb02Iu13p4", "sha256": "c8c74aaec08d4ead05e26761596bc38bc4f042c79ab6eb5a1118049051232049"}]}
-          NRD_PLAN
-      - name: Verify 8 public Friday-13 horror images and prepare dated schedules
-        run: node publish.mjs prepare
-      - name: Store appearance backup before publication
-        uses: actions/upload-artifact@v4
-        with:
-          name: appearance-before-friday13
-          path: appearance-backup-before.json
-          retention-days: 30
-          if-no-files-found: error
-      - name: Publish Friday 13 November only, with concurrency guard and exact readback
-        run: node publish.mjs apply
-      - name: Store verified publication result
+      - name: Validar as oito artes e atualizar somente a agenda de Hortifruti
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node .github/data-jobs/hortifruti-202702/publish.mjs publish
+      - name: Guardar backup da agenda e recibo de publicação
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: appearance-friday13-result
-          path: appearance-readback-after.json
+          name: hortifruti-appearance-202702
+          path: |
+            hortifruti-appearance-before.json
+            hortifruti-publication-result.json
           retention-days: 30
           if-no-files-found: ignore
