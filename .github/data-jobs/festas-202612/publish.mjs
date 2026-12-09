@@ -89,7 +89,7 @@ function prepare(before, now) {
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 async function verifyAssets() {
  const ids=new Set();
- for(const r of manifest) {
+ const verifyOne = async (r) => {
   assert.match(r.driveId,/^[0-9a-zA-Z_-]{15,}$/);
   assert.ok(!ids.has(r.driveId),'Duplicate Drive file ID'); ids.add(r.driveId);
   const response=await fetch(assetUrl(r.driveId),{signal:AbortSignal.timeout(25000)});
@@ -97,7 +97,8 @@ async function verifyAssets() {
   const bytes=Buffer.from(await response.arrayBuffer());
   assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','Drive did not return the PNG directly');
   assert.equal(sha256(bytes),r.sha256,'Drive bytes differ from approved PNG for '+r.file);
- }
+ };
+ for(let i=0;i<manifest.length;i+=5) await Promise.all(manifest.slice(i,i+5).map(verifyOne));
 }
 async function sessionToken() {
   const service = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "{}");
