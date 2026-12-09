@@ -1,0 +1,37 @@
+name: Publicar fundos de festas de 2026 do NRD
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nrd-appearance-festas-202612.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: nrd-appearance-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validar os PNGs do Drive e preencher a agenda de festas
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node .github/data-jobs/festas-202612/publish.mjs publish
+      - name: Guardar backup da agenda e recibo de publicação
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: festas-appearance-202612
+          path: |
+            festas-appearance-before.json
+            festas-publication-result.json
+          retention-days: 30
+          if-no-files-found: ignore

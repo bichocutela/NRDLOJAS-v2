@@ -1,0 +1,233 @@
+[
+  {
+    "campaign": "ceia",
+    "theme": "multicolor",
+    "palette": "Multicolorido",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Multicolorido-Final.png",
+    "sha256": "24e1a77fd3100c906895392915d03e619a827a3a8eb237e6e0b1cc9e3354ed92",
+    "driveId": "1BnEZbAnuA3m1q0w4gVDC-__piFrxz8l1"
+  },
+  {
+    "campaign": "ceia",
+    "theme": "green",
+    "palette": "Verde",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Verde-Final.png",
+    "sha256": "27436e4ab9ce15aca9a9a3591686c74451b175989a01080531ff6f3b72f056b0",
+    "driveId": "1zfilChZl1okq6Ut3R-kIOwIm6hpqr7Eg"
+  },
+  {
+    "campaign": "ceia",
+    "theme": "red",
+    "palette": "Vermelho",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Vermelho-Final.png",
+    "sha256": "e90263fc95d9649a63c069a5951299afd8105f0bcc79d499bd2c316d8ddbeb68",
+    "driveId": "1rucXtLfUUcrMiKkcWXh3J0LPG5sCDzoE"
+  },
+  {
+    "campaign": "ceia",
+    "theme": "gold",
+    "palette": "Dourado",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Dourado-Final.png",
+    "sha256": "fda94b2b29dee7c11a7bd94e8940d49402d467d7a4ccf67e11de4578249fdeb4",
+    "driveId": "1k68nn8Dpy9FtwvA4Xr7Tps0tPkucMDoi"
+  },
+  {
+    "campaign": "ceia",
+    "theme": "blue",
+    "palette": "Azul",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Azul-Final.png",
+    "sha256": "d91ce96b945b31ecd30340e1521118d4d84eb074c4699373ab7acb8389d3d79a",
+    "driveId": "1qPwC7oaQYFEJOlUGNq7Zbs2lS2K-882U"
+  },
+  {
+    "campaign": "ceia",
+    "theme": "orange",
+    "palette": "Laranja",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Laranja-Final.png",
+    "sha256": "403e1d1c5ee8cdbf18f23d2e9d5cc1e27a917674bf906c21c6bbc6f923165e4a",
+    "driveId": "1G2a_9qcp_HIS23UlqG-wvQOKts4qcYON"
+  },
+  {
+    "campaign": "ceia",
+    "theme": "glass",
+    "palette": "Glass Soft",
+    "label": "Ceia de Natal",
+    "startDate": "2026-12-20",
+    "endDate": "2026-12-22",
+    "file": "NRD-Ceia-de-Natal-Glass-Soft-Final.png",
+    "sha256": "9963e6c772861e64454bc23cb4d79692c0a90393d7f4ec4fbc1b4e57e4322d68",
+    "driveId": "1Dt5Z2pIgvcShCoeOcY5VUaNxiE97h2L8"
+  },
+  {
+    "campaign": "natal",
+    "theme": "green",
+    "palette": "Verde",
+    "label": "Feliz Natal",
+    "startDate": "2026-12-23",
+    "endDate": "2026-12-25",
+    "file": "NRD-Natal-Verde-Final.png",
+    "sha256": "70efb4c0253a76832c389f7cb161cfcd1045faa2ec5a94b1c64c6b221d9390a5",
+    "driveId": "1RCGv_quo3i7tXNNS6mdzmdfhV1izynro"
+  },
+  {
+    "campaign": "natal",
+    "theme": "gold",
+    "palette": "Dourado",
+    "label": "Feliz Natal",
+    "startDate": "2026-12-23",
+    "endDate": "2026-12-25",
+    "file": "NRD-Natal-Dourado-Final.png",
+    "sha256": "141e81e609c01aec37f85925c744134d0d6ecdae5bff73e6e2820128c2a1f631",
+    "driveId": "1Uf9_ahGrwl6x8xuqeolLyt95UQ4ZbQEm"
+  },
+  {
+    "campaign": "natal",
+    "theme": "blue",
+    "palette": "Azul",
+    "label": "Feliz Natal",
+    "startDate": "2026-12-23",
+    "endDate": "2026-12-25",
+    "file": "NRD-Natal-Azul-Final.png",
+    "sha256": "51690796929e016ce2fe6e3f203b9373870984ec123f5ac6d825d768d6813865",
+    "driveId": "1gWf_PAtSBA6QL93iO5dbdWrsaKMpzNxf"
+  },
+  {
+    "campaign": "natal",
+    "theme": "orange",
+    "palette": "Laranja",
+    "label": "Feliz Natal",
+    "startDate": "2026-12-23",
+    "endDate": "2026-12-25",
+    "file": "NRD-Natal-Laranja-Final.png",
+    "sha256": "3c24bf1b8f14abc557f74749e88dc777718389b1921de38d75c6846cd5c98a72",
+    "driveId": "1_IpGPoZCGCHof2ATvDVuOZ5pP_Zyh3BK"
+  },
+  {
+    "campaign": "natal",
+    "theme": "glass",
+    "palette": "Glass Soft",
+    "label": "Feliz Natal",
+    "startDate": "2026-12-23",
+    "endDate": "2026-12-25",
+    "file": "NRD-Natal-Glass-Soft-Final.png",
+    "sha256": "14f44ef0f6121b5bd911ef4b10979a13dc4a9a10c8386b46db24ae3ae1cafeb9",
+    "driveId": "1lXkrioDlwajr-osJiFoPRofFuNY7_yyG"
+  },
+  {
+    "campaign": "fim",
+    "theme": "green",
+    "palette": "Verde",
+    "label": "Fim de Ano",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-31",
+    "file": "NRD-Fim-de-Ano-Verde-Final.png",
+    "sha256": "c6ba099ba4023f852aae83d39db6980b59b3d2fb1410e8927036c9119199fcb9",
+    "driveId": "18NotcZGebFmQjV-wA1i4A4jV4TOCQqkN"
+  },
+  {
+    "campaign": "fim",
+    "theme": "red",
+    "palette": "Vermelho",
+    "label": "Fim de Ano",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-29",
+    "file": "NRD-Fim-de-Ano-Vermelho-Final.png",
+    "sha256": "55ed32027f3f4cc54eaab606d4ddf4535f62a6e62bf805e92a2d07a549f9e9a3",
+    "driveId": "1a-N2lVz6OSg35Ua4EZxzxfeAE5jPacZM"
+  },
+  {
+    "campaign": "fim",
+    "theme": "gold",
+    "palette": "Dourado",
+    "label": "Fim de Ano",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-31",
+    "file": "NRD-Fim-de-Ano-Dourado-Final.png",
+    "sha256": "c1cec6e5aa05728b6a9ab0248b54452c1c747849541a36ea621296d205736e12",
+    "driveId": "1r8STEDNkDm52H11mfEBLtKoYK2O0W7SN"
+  },
+  {
+    "campaign": "fim",
+    "theme": "blue",
+    "palette": "Azul",
+    "label": "Fim de Ano",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-31",
+    "file": "NRD-Fim-de-Ano-Azul-Final.png",
+    "sha256": "d993d0fe19eb13d1300b41fed9e17a852731e1a820daaafced3c5dd1fec160ea",
+    "driveId": "1xkKDRTTRic1StSxv7i7EdOdrcHaQxlss"
+  },
+  {
+    "campaign": "fim",
+    "theme": "orange",
+    "palette": "Laranja",
+    "label": "Fim de Ano",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-31",
+    "file": "NRD-Fim-de-Ano-Laranja-Final.png",
+    "sha256": "bfc49562305c3c083b0f3942729b5aa2d0e9d4c0b7a0caecb72dae3e6d0a674f",
+    "driveId": "1oTiGE5ltraSRrESw_CyaWiCd6Hed05bn"
+  },
+  {
+    "campaign": "fim",
+    "theme": "glass",
+    "palette": "Glass Soft",
+    "label": "Fim de Ano",
+    "startDate": "2026-12-26",
+    "endDate": "2026-12-31",
+    "file": "NRD-Fim-de-Ano-Glass-Soft-Final.png",
+    "sha256": "aa84832f12fa14db5de5189f4734aaed96d1093bbec401be17db8bfe377381ea",
+    "driveId": "1qXaOCYA_WGXMYalvCfOYTUb8r1PcMXVH"
+  },
+  {
+    "campaign": "ano",
+    "theme": "gold",
+    "palette": "Dourado",
+    "label": "Feliz Ano Novo",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-07",
+    "file": "NRD-Ano-Novo-Dourado-Final.png",
+    "sha256": "d4d90cfa693287b40c61886d875e6a9a2861bb346e3014f8420c3582441c2d5e",
+    "driveId": "1MiqRzVq8GT62mdKnIdD70CsyQeCdq8dV"
+  },
+  {
+    "campaign": "ano",
+    "theme": "blue",
+    "palette": "Azul",
+    "label": "Feliz Ano Novo",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-07",
+    "file": "NRD-Ano-Novo-Azul-Final.png",
+    "sha256": "76677daf36cc1b17c11793f350144ae2b4aede5dbfa629f4aa6f9b747736e47f",
+    "driveId": "1mJswAJZMYPKTGvKyYVHZIIJJY_spFwak"
+  },
+  {
+    "campaign": "ano",
+    "theme": "orange",
+    "palette": "Laranja",
+    "label": "Feliz Ano Novo",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-07",
+    "file": "NRD-Ano-Novo-Laranja-Final.png",
+    "sha256": "35fb793c07cedab755889d8caf56119492f329014cda13da108df8a0f5a57603",
+    "driveId": "1KUtwqMY94jbKwR-Rr4mxM2N1FVx11g1b"
+  }
+]
