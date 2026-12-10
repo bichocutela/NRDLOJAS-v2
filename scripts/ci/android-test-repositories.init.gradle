@@ -15,3 +15,17 @@ settingsEvaluated { settings ->
         }
     }
 }
+
+// Robolectric downloads its instrumented SDK jars inside the test JVM, outside
+// Gradle's repositories above. Keep that test-only download on the same mirror.
+// The CI script applies this init script only for the Android regression suite.
+gradle.beforeProject { project ->
+    if (project.path == ':app') {
+        project.tasks.withType(org.gradle.api.tasks.testing.Test).configureEach { task ->
+            if (task.name == 'testDebugUnitTest') {
+                task.systemProperty('robolectric.dependency.repo.url',
+                    'https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
+    }
+}
