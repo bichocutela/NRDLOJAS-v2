@@ -1,5 +1,17 @@
 // A random device capability is hashed server-side. Optimistic Firestore writes
 // serialize competing claims; no expiry releases a session without explicit logout.
+// Keep a server timestamp after a Mestre release so old Firebase tokens cannot
+// silently reclaim the slot, including after the next device has logged out.
+export async function releaseDeviceBinding(uid,{readSession,writeSession,now=Date.now}) {
+  const cutoff=Math.floor(now()/1000);
+  for(let attempt=0;attempt<4;attempt++) {
+    const session=await readSession(uid);
+    if(!session?.deviceHash)return true;
+    if(await writeSession(uid,{resetAt:Math.max(cutoff,session.authTime??0,session.resetAt??0)},session.version))return true;
+  }
+  return false;
+}
+
 export function createSessionHandler({verify,lookup,grant,readSession,writeSession,deleteSession,hash}) {
   const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
   return async req=>{
@@ -27,12 +39,18 @@ export function createSessionHandler({verify,lookup,grant,readSession,writeSessi
       const deviceHash=await hash(body.deviceToken);
       for(let attempt=0;attempt<4;attempt++) {
         const session=await readSession(user.uid);
-        if(session && session.deviceHash!==deviceHash)return reply(409,{error:'DEVICE_IN_USE'});
+        if(session?.resetAt && user.authTime<=session.resetAt) {
+          return body.action==='release' ? reply(200,{released:true}) : reply(401,{error:'SESSION_RELEASED'});
+        }
+        if(session?.deviceHash && session.deviceHash!==deviceHash)return reply(409,{error:'DEVICE_IN_USE'});
         if(body.action==='release') {
-          if(!session)return reply(200,{released:true});
-          if(await deleteSession(user.uid,session.version))return reply(200,{released:true});
+          if(!session?.deviceHash)return reply(200,{released:true});
+          const released=session.resetAt
+            ? await writeSession(user.uid,{resetAt:session.resetAt},session.version)
+            : await deleteSession(user.uid,session.version);
+          if(released)return reply(200,{released:true});
         }else {
-          if(await writeSession(user.uid,{deviceHash,authTime:user.authTime},session?.version))return reply(200,{claimed:true});
+          if(await writeSession(user.uid,{deviceHash,authTime:user.authTime,resetAt:session?.resetAt},session?.version))return reply(200,{claimed:true});
         }
       }
       return reply(503,{error:'RETRY'});

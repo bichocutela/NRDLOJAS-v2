@@ -30,6 +30,7 @@ internal fun MestreAccessSettings() {
     var message by remember { mutableStateOf<String?>(null) }
     var expandedUid by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<AccessAccount?>(null) }
+    var releasing by remember { mutableStateOf<AccessAccount?>(null) }
     var deleting by remember { mutableStateOf<AccessAccount?>(null) }
     val history by remember { RestrictedAccessRepository.observeAccounts() }.collectAsState(initial = AccessHistory())
     val scope = rememberCoroutineScope()
@@ -86,7 +87,7 @@ internal fun MestreAccessSettings() {
     HorizontalDivider()
     Spacer(Modifier.height(16.dp))
     Text("Histórico de cadastros", style = MaterialTheme.typography.titleLarge)
-    Text("Toque em um login para editar as abas, alterar os dados ou excluir o cadastro.")
+    Text("Toque em um login para editar as abas, alterar os dados ou liberar o aparelho.")
     when {
         history.loading -> Text("Carregando cadastros...")
         history.error != null -> Text(history.error!!, color = MaterialTheme.colorScheme.error)
@@ -105,7 +106,8 @@ internal fun MestreAccessSettings() {
                             } catch (_: Exception) { message = "Não foi possível salvar as permissões. Tente novamente." }
                             finally { busy = false }
                         }
-                    }, onDelete = { deleting = account }, onEdit = { editing = account })
+                    }, onDelete = { deleting = account }, onEdit = { editing = account },
+                    onRelease = { releasing = account })
             }
         }
     }
@@ -138,6 +140,33 @@ internal fun MestreAccessSettings() {
                 }
             }) { Text(if (busy) "Salvando..." else "Salvar dados") } },
             dismissButton = { TextButton(enabled = !busy, onClick = { editing = null }) { Text("Cancelar") } })
+    }
+    releasing?.let { account ->
+        var releaseError by remember(account.uid) { mutableStateOf<String?>(null) }
+        AlertDialog(onDismissRequest = { if (!busy) releasing = null },
+            title = { Text("Liberar aparelho de ${account.login}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("O vínculo anterior será removido. O usuário poderá entrar novamente com a mesma senha. As permissões não mudam.")
+                    releaseError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = { TextButton(enabled = !busy, onClick = {
+                busy = true; message = null; releaseError = null
+                scope.launch {
+                    try {
+                        RestrictedAccessRepository.releaseAccountDevice(account.uid)
+                        releasing = null
+                        message = "Aparelho de ${account.login} liberado. O usuário já pode entrar novamente."
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        releaseError = if (error is IllegalStateException) error.message
+                            else "Não foi possível liberar o aparelho. Tente novamente."
+                    } finally { busy = false }
+                }
+            }) { Text(if (busy) "Liberando..." else "Liberar aparelho") } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { releasing = null }) { Text("Cancelar") } })
     }
     deleting?.let { account ->
         AlertDialog(onDismissRequest = { if (!busy) deleting = null },
@@ -252,7 +281,7 @@ private fun AcpProviderSettings() {
 
 @Composable
 private fun AccountHistoryCard(account: AccessAccount, expanded: Boolean, busy: Boolean,
-    onToggle: () -> Unit, onSave: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit, onDelete: () -> Unit, onEdit: () -> Unit) {
+    onToggle: () -> Unit, onSave: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onRelease: () -> Unit) {
     OutlinedCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = onToggle),
@@ -280,6 +309,7 @@ private fun AccountHistoryCard(account: AccessAccount, expanded: Boolean, busy: 
                 Row { Checkbox(stores, { stores = it }, enabled = !busy); Text("Nossas Lojas", Modifier.padding(top = 12.dp)) }
                 HomePriceSearchUserSetting(account.uid)
                 Button(enabled = !busy, onClick = { onSave(profile, promotions, flyers, prices, stores) }) { Text("Salvar permissões") }
+                TextButton(enabled = !busy, onClick = onRelease) { Text("Liberar aparelho") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(enabled = !busy, onClick = onDelete) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
                     TextButton(enabled = !busy, onClick = onEdit) { Text("Alterar dados") }

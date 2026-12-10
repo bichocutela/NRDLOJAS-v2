@@ -1,5 +1,5 @@
 // Dependencies are injected so authorization and partial failures can be tested offline.
-export function createHandler({verify, lookup, grant, disable, removeUser, removeGrant, updateUser, updateLogin}) {
+export function createHandler({verify, lookup, grant, disable, removeUser, removeGrant, updateUser, updateLogin, releaseDevice}) {
   const reply = (status, data) => new Response(JSON.stringify(data), {status, headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
   return async req => {
     if (req.method !== 'POST') return reply(405,{error:'METHOD_NOT_ALLOWED'});
@@ -26,7 +26,7 @@ export function createHandler({verify, lookup, grant, disable, removeUser, remov
       const body=JSON.parse(new TextDecoder().decode(bytes));
       uid=body.uid;
       action=body.action ?? 'delete';
-      if (!['delete','update'].includes(action)) throw Error('INVALID_ACTION');
+      if (!['delete','update','release_device'].includes(action)) throw Error('INVALID_ACTION');
       const allowed=action==='update'?['uid','action','login','password']:['uid','action'];
       if (Object.keys(body).some(key=>!allowed.includes(key))) throw Error('INVALID_FIELDS');
       if(action==='update') {
@@ -44,6 +44,11 @@ export function createHandler({verify, lookup, grant, disable, removeUser, remov
       if (typeof access.login !== 'string' || !/^[a-z0-9._-]{3,64}$/.test(access.login) || ['admin','mestre'].includes(access.login)) return reply(403,{error:'PROTECTED_ACCOUNT'});
       const target=await lookup(uid);
       if (target && target.email !== `${access.login}@usuarios.nrdlojas.com` && !(action==='update' && target.email === `${login}@usuarios.nrdlojas.com`)) return reply(403,{error:'PROTECTED_ACCOUNT'});
+      if(action==='release_device') {
+        if(!target) return reply(404,{error:'ACCOUNT_NOT_FOUND'});
+        if(!await releaseDevice(uid)) return reply(503,{error:'RETRY'});
+        return reply(200,{released:true});
+      }
       if(action==='update') {
         if(!target) return reply(404,{error:'ACCOUNT_NOT_FOUND'});
         try {

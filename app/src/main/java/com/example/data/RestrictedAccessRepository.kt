@@ -89,9 +89,12 @@ object RestrictedAccessRepository {
             accountClient.newCall(request).execute().use { response ->
                 val result = runCatching { JSONObject(response.body?.string().orEmpty()) }.getOrNull()
                 check(response.isSuccessful && result?.optBoolean(if (action == "claim") "claimed" else "released") == true) {
-                    if (result?.optString("error") == "DEVICE_IN_USE") "Esta conta está conectada em outro aparelho. Saia da conta no outro aparelho para entrar aqui."
-                    else if (action == "release") "Não foi possível sair da conta. Conecte-se à internet e tente novamente para liberar o outro aparelho."
-                    else "Não foi possível verificar o aparelho. Verifique a conexão e tente novamente."
+                    when {
+                        result?.optString("error") == "SESSION_RELEASED" -> "O vínculo deste aparelho foi liberado. Entre novamente com sua senha."
+                        result?.optString("error") == "DEVICE_IN_USE" -> "Esta conta ainda está vinculada a uma instalação anterior. Se você reinstalou o NRD ou trocou de aparelho, peça ao Mestre para liberar o aparelho."
+                        action == "release" -> "Não foi possível sair da conta. Conecte-se à internet e tente novamente para liberar o outro aparelho."
+                        else -> "Não foi possível verificar o aparelho. Verifique a conexão e tente novamente."
+                    }
                 }
             }
         }
@@ -138,6 +141,25 @@ object RestrictedAccessRepository {
                         "ACCOUNT_NOT_FOUND" -> "Cadastro não encontrado. Atualize a lista."
                         else -> "Não foi possível alterar os dados. Verifique a conexão e tente novamente."
                     }
+                }
+            }
+        }
+    }
+
+    suspend fun releaseAccountDevice(uid: String) {
+        val user = FirebaseAuth.getInstance().currentUser
+        check(user?.email == "mestre@nrdlojas.com") { "Acesso exclusivo do Mestre." }
+        val token = user!!.getIdToken(true).await().token ?: error("Entre novamente como Mestre.")
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("action", "release_device").put("uid", uid)
+            val request = Request.Builder().url(BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/nrd-account-admin")
+                .header("x-firebase-token", token).header("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+            accountClient.newCall(request).execute().use { response ->
+                val result = runCatching { JSONObject(response.body?.string().orEmpty()) }.getOrNull()
+                check(response.isSuccessful && result?.optBoolean("released") == true) {
+                    if (result?.optString("error") == "ACCOUNT_NOT_FOUND") "Cadastro não encontrado. Atualize a lista."
+                    else "Não foi possível liberar o aparelho. Tente novamente."
                 }
             }
         }
