@@ -31,3 +31,26 @@ test('ordinary users cannot edit',async()=>{const f=fixture({verify:async()=>({u
 test('duplicate login does not update history',async()=>{const f=fixture({updateUser:async()=>{throw Error('EMAIL_EXISTS');},updateLogin:async()=>assert.fail('history')});const r=await f.send(edit);assert.equal(r.status,409);assert.equal((await r.json()).error,'LOGIN_EXISTS');});
 test('missing or protected account cannot be edited',async()=>{for(const overrides of [{grant:async()=>null},{lookup:async uid=>uid==='master-uid'?{email:'mestre@nrdlojas.com'}:null},{lookup:async uid=>({email:uid==='master-uid'?'mestre@nrdlojas.com':'admin@nrdlojas.com'})}]){const f=fixture({...overrides,updateUser:async()=>assert.fail('mutation')});assert.ok([403,404].includes((await f.send(edit)).status));}});
 test('partial history failure reports incomplete and permits same-login retry',async()=>{let email='teste@usuarios.nrdlojas.com',fail=true;const f=fixture({lookup:async uid=>({email:uid==='master-uid'?'mestre@nrdlojas.com':email}),updateUser:async(uid,value)=>{email=value;},updateLogin:async()=>{if(fail)throw Error();}});const r=await f.send(edit);assert.equal((await r.json()).error,'UPDATE_INCOMPLETE');fail=false;assert.equal((await f.send(edit)).status,200);});
+
+const release={uid:'user-uid',action:'release_device'};
+test('Master releases only the target device without changing password, permissions or account',async()=>{
+  const targets=[];const f=fixture({releaseDevice:async uid=>{targets.push(uid);return true;}});
+  const r=await f.send(release);assert.equal(r.status,200);assert.deepEqual(await r.json(),{released:true});
+  assert.deepEqual(targets,['user-uid']);assert.deepEqual(f.events,[]);
+});
+test('release denies ordinary, missing, and protected accounts and rejects extra fields',async()=>{
+  for(const [overrides,body,status] of [
+    [{verify:async()=>({uid:'other',email:'other@usuarios.nrdlojas.com'})},release,403],
+    [{grant:async()=>null},release,404],
+    [{grant:async()=>({login:'admin'})},release,403],
+    [{}, {...release,password:'unexpected'},400],
+    [{},{...release,uid:'master-uid'},400],
+  ]) {
+    const f=fixture({...overrides,releaseDevice:async()=>assert.fail('must not release')});
+    assert.equal((await f.send(body)).status,status);
+  }
+});
+test('release contention does not report success',async()=>{
+  const f=fixture({releaseDevice:async()=>false});const r=await f.send(release);
+  assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:'RETRY'});
+});

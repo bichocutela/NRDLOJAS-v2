@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {createSessionHandler} from './session.mjs';
+import {createSessionHandler,releaseDeviceBinding} from './session.mjs';
 const a='a'.repeat(64),b='b'.repeat(64);
 function fixture(overrides={}) {
   let state=null,revision=0;
@@ -11,7 +11,7 @@ function fixture(overrides={}) {
     writeSession:async(uid,value,version)=>{if(version!==state?.version)return false;state={...value,version:String(++revision)};return true;},
     deleteSession:async(uid,version)=>{if(version!==state?.version)return false;state=null;return true;},...overrides};
   const handler=createSessionHandler(deps);
-  return {send:(action='claim',deviceToken=a,token='valid')=>handler(new Request('https://example.test/session',{method:'POST',headers:token?{'x-firebase-token':token}:{},body:JSON.stringify({action,deviceToken})})),state:()=>state};
+  return {send:(action='claim',deviceToken=a,token='valid')=>handler(new Request('https://example.test/session',{method:'POST',headers:token?{'x-firebase-token':token}:{},body:JSON.stringify({action,deviceToken})})),state:()=>state,reset:(now)=>releaseDeviceBinding("uid",{...deps,now})};
 }
 test('first device reserves session; only hashed capability is stored',async()=>{const f=fixture();assert.equal((await f.send()).status,200);assert.notEqual(f.state().deviceHash,a);assert.equal(f.state().authTime,100);});
 test('same device can resume after app restart',async()=>{const f=fixture();await f.send();assert.equal((await f.send()).status,200);});
@@ -34,4 +34,31 @@ test('account can alternate devices after each explicit exit without recreating 
     assert.equal((await f.send('release',current)).status,409);
     assert.equal((await f.send('claim',next)).status,200);
   }
+});
+
+test('Mestre release preserves cutoff through next claim and logout, while keeping one device at a time',async()=>{
+  let authTime=100;
+  const f=fixture({verify:async()=>({uid:'uid',email:'teste@usuarios.nrdlojas.com',authTime})});
+  assert.equal((await f.send()).status,200);
+  assert.equal(await f.reset(()=>110000),true);
+  assert.equal(f.state().deviceHash,undefined);
+  const former=await f.send('claim',a);
+  assert.equal(former.status,401); assert.equal((await former.json()).error,'SESSION_RELEASED');
+  authTime=110;
+  assert.equal((await f.send('claim',b)).status,401);
+  authTime=111;
+  assert.equal((await f.send('claim',b)).status,200);
+  authTime=100;
+  assert.equal((await f.send('release',a)).status,200);
+  assert.ok(f.state().deviceHash);
+  authTime=112;
+  assert.equal((await f.send('claim',a)).status,409);
+  assert.equal((await f.send('release',b)).status,200);
+  authTime=100;
+  assert.equal((await f.send('claim',a)).status,401);
+});
+test('releasing an already empty slot is idempotent',async()=>{
+  const f=fixture();
+  assert.equal(await f.reset(()=>110000),true);
+  assert.equal(f.state(),null);
 });

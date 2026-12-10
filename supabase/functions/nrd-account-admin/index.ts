@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify, importPKCS8, SignJWT } from 'npm:jose@5.
 import {SupabaseCache} from '../nrd-price-gateway/supabase-cache.mjs';
 import {ControlDocuments} from '../nrd-promotion-control/documents.mjs';
 import { createHandler } from './handler.mjs';
-import { createSessionHandler } from './session.mjs';
+import { createSessionHandler, releaseDeviceBinding } from './session.mjs';
 const project = 'appcodigo-7f245';
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 let serviceToken = '', expires = 0;
@@ -70,6 +70,27 @@ const grant = async (uid: string) => {
     const doc=Object.keys(fields).length?{fields}:null;
     return doc?{login:doc.fields?.login?.stringValue}:null;
   };
+const sessionStore={
+  readSession: async (uid: string) => {
+    const doc=await documents.get(`access_sessions/${uid}`);
+    return doc&&!doc.deleted?{deviceHash:doc.fields?.deviceHash?.stringValue,
+      authTime:Number(doc.fields?.authTime?.integerValue??0),
+      resetAt:Number(doc.fields?.resetAt?.integerValue??0),version:String(doc.version)}:null;
+  },
+  writeSession: async (uid: string, value: {deviceHash?:string;authTime?:number;resetAt?:number}, version?: string) => {
+    const previous=version?null:await documents.get(`access_sessions/${uid}`);
+    if (!version && previous && !previous.deleted) return false;
+    const fields:Record<string,unknown>={};
+    if(value.deviceHash) {
+      fields.deviceHash={stringValue:value.deviceHash};
+      fields.authTime={integerValue:String(value.authTime)};
+    }
+    if(value.resetAt)fields.resetAt={integerValue:String(value.resetAt)};
+    return !!await documents.write(`access_sessions/${uid}`,fields,
+      {version:version?(await ready()?Number(version):version):previous?.version??null,insertOnly:!version&&!previous});
+  },
+  deleteSession: async (uid: string, version: string) => !!await documents.write(`access_sessions/${uid}`,{},{version:await ready()?Number(version):version,deleted:true}),
+};
 const adminHandler=createHandler({verify,lookup,grant,
   disable: (uid: string) => documents.write(`restricted_access/${uid}`,{enabled:{booleanValue:false}},{merge:true}),
   updateUser: (uid: string, email: string, password?: string) => call(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:update`,'POST',{
@@ -77,20 +98,11 @@ const adminHandler=createHandler({verify,lookup,grant,
   }),
   updateLogin: (uid: string, login: string) => documents.write(`restricted_access/${uid}`,{login:{stringValue:login}},{merge:true}),
   removeUser: (uid: string) => call(`https://identitytoolkit.googleapis.com/v1/projects/${project}/accounts:delete`,'POST',{localId:uid}),
+  releaseDevice: (uid: string) => releaseDeviceBinding(uid,sessionStore),
   removeGrant: (uid: string) => documents.write(`restricted_access/${uid}`,{},{deleted:true}),
 });
 const sessionHandler=createSessionHandler({verify,lookup,grant,
   hash: async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join(''),
-  readSession: async (uid: string) => {
-    const doc=await documents.get(`access_sessions/${uid}`);
-    return doc&&!doc.deleted?{deviceHash:doc.fields?.deviceHash?.stringValue,version:String(doc.version)}:null;
-  },
-  writeSession: async (uid: string, value: {deviceHash:string;authTime:number}, version?: string) => {
-    const previous=version?null:await documents.get(`access_sessions/${uid}`);
-    if (!version && previous && !previous.deleted) return false;
-    return !!await documents.write(`access_sessions/${uid}`,{deviceHash:{stringValue:value.deviceHash},authTime:{integerValue:String(value.authTime)}},
-      {version:version?(await ready()?Number(version):version):previous?.version??null,insertOnly:!version&&!previous});
-  },
-  deleteSession: async (uid: string, version: string) => !!await documents.write(`access_sessions/${uid}`,{},{version:await ready()?Number(version):version,deleted:true}),
+  ...sessionStore,
 });
 Deno.serve(withBrowserCors(req => new URL(req.url).pathname.endsWith('/session')?sessionHandler(req):adminHandler(req)));
