@@ -18,7 +18,9 @@ const subset=fields=>({[schedule]:fields[schedule],[rev]:fields[rev]});
 const assetUrl=(commit,theme)=>'https://raw.githubusercontent.com/bichocutela/NRDLOJAS-v2/'+commit+'/.github/data-jobs/churrasco-202612/assets/'+theme+'.webp';
 const assetHash=buf=>createHash('sha256').update(buf).digest('hex');
 function prepare(doc,manifest,now=Date.now()){
- const {commit,assets}=manifest;
+ const {commit,previousCommit,assets}=manifest;
+ assert.match(previousCommit,/^[0-9a-f]{40}$/);
+ assert.notEqual(commit,previousCommit);
  assert.match(commit,/^[0-9a-f]{40}$/);
  assert.ok(doc.fields && doc.updateTime);
  assert.deepEqual(assets.map(a=>a.theme).sort(),[...themes].sort());
@@ -26,7 +28,7 @@ function prepare(doc,manifest,now=Date.now()){
  const fields=structuredClone(doc.fields), output=fields[schedule].mapValue.fields;
  const keys=Object.keys(output).sort();
  assert.deepEqual(keys,[...themes].sort());
- let inserted=0;
+ let replaced=0;
  const winners=[];
  for(const {theme,sha256} of assets){
   assert.match(sha256,/^[0-9a-f]{64}$/);
@@ -39,14 +41,18 @@ function prepare(doc,manifest,now=Date.now()){
   const managed=rows.filter(r=>get(r,'id').startsWith(prefix));
   const originals=rows.filter(r=>!get(r,'id').startsWith(prefix));
   assert.equal(new Set(rows.map(r=>get(r,'id'))).size,rows.length,'Duplicate schedule IDs / '+theme);
-  if(managed.length) assert.deepEqual(managed,newRows,'Published Churrasco entries were changed; no overwrite.');
+  const beforeRows=structuredClone(newRows);
+  beforeRows.forEach(r=>r.mapValue.fields.url=str(assetUrl(previousCommit,theme)));
+  const same=isDeepStrictEqual(managed,newRows);
+  assert.ok(same||isDeepStrictEqual(managed,beforeRows),'Managed schedule changed since review; no overwrite / '+theme);
   const known=new Set(['nrd-12-12-so-ofertas-2026-'+theme,'nrd-show-selos-20261112-'+theme+'-after-friday13-20261113']);
   assert.ok(originals.filter(r=>active(r)&&get(r,'startDate')<=spans[1][1]&&get(r,'endDate')>=spans[0][0]).every(r=>known.has(get(r,'id'))),
     'New concurrent campaign requires review / '+theme);
   // Keep every other row, including 12/12. New entries come first so the existing
   // latest-start resolver chooses the requested weekend art even on ties.
-  const adjusted=managed.length ? rows : [...newRows,...originals];
-  if(!managed.length) inserted+=newRows.length;
+  let index=0;
+  const adjusted=same?rows:rows.map(r=>get(r,'id').startsWith(prefix)?newRows[index++]:r);
+  replaced+=index;
   assert.deepEqual(adjusted.filter(r=>!get(r,'id').startsWith(prefix)),originals);
   for(const day of ['2026-12-11','2026-12-12','2026-12-13']){
    const selected=wins(adjusted,day);
@@ -58,9 +64,9 @@ function prepare(doc,manifest,now=Date.now()){
    assert.deepEqual(wins(adjusted,day),wins(originals,day));
   output[theme].arrayValue.values=adjusted;
  }
- if(inserted) fields[rev]={integerValue:String(Math.max(now,Number(doc.fields[rev]?.integerValue||0)+1))};
+ if(replaced) fields[rev]={integerValue:String(Math.max(now,Number(doc.fields[rev]?.integerValue||0)+1))};
  assert.deepEqual(outside(fields),outside(doc.fields));
- return {fields,inserted,winners};
+ return {fields,replaced,winners};
 }
 async function verifyAssets({commit,assets}){
  assert.match(commit,/^[0-9a-f]{40}$/);
@@ -97,8 +103,8 @@ const assets=JSON.parse(readFileSync(process.argv[3]??new URL('./links.json',imp
 if(mode==='dry'){
  const before=JSON.parse(readFileSync(process.argv[4]));
  const next=prepare(before,assets);
- assert.equal(prepare({...before,fields:next.fields},assets).inserted,0);
- console.log(JSON.stringify({inserted:next.inserted,coverage:next.winners.length}));
+ assert.equal(prepare({...before,fields:next.fields},assets).replaced,0);
+ console.log(JSON.stringify({replaced:next.replaced,coverage:next.winners.length}));
 }else if(mode==='assets'){
  await verifyAssets(assets);
  console.log('Verified all assets.');
@@ -109,7 +115,7 @@ if(mode==='dry'){
  await verifyAssets(assets);
  const auth=await token(), before=await getSettings(auth), next=prepare(before,assets);
  writeFileSync('churrasco-appearance-before.json',JSON.stringify({updateTime:before.updateTime,fields:subset(before.fields)}));
- if(next.inserted){
+ if(next.replaced){
   const dest=new URL(endpoint);
   [schedule,rev].forEach(k=>dest.searchParams.append('updateMask.fieldPaths',k));
   dest.searchParams.set('currentDocument.updateTime',before.updateTime);
@@ -119,7 +125,7 @@ if(mode==='dry'){
  const after=await getSettings(auth);
  assert.ok(isDeepStrictEqual(subset(after.fields),subset(next.fields)),'Schedule readback mismatch');
  assert.ok(isDeepStrictEqual(outside(after.fields),outside(before.fields)),'An unrelated setting changed.');
- const r={updatedAt:after.updateTime,inserted:next.inserted,winners:next.winners};
+ const r={updatedAt:after.updateTime,replaced:next.replaced,winners:next.winners};
  writeFileSync('churrasco-publication-result.json',JSON.stringify(r,null,2));
  console.log(JSON.stringify(r));
 }else throw Error('Expected dry, assets or publish');
