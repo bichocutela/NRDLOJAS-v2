@@ -1,9 +1,17 @@
-name: Publicar Hortifruti de quarta e quinta até fevereiro de 2027
+name: Publicar fundos sazonais do NRD
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/nrd-appearance-drive-20261109.yml']
+    paths:
+      - '.github/workflows/nrd-appearance-drive-20261109.yml'
+      - '.github/data-jobs/churrasco-202612/links.json'
   workflow_dispatch:
+    inputs:
+      campaign:
+        description: Campanha para publicar
+        type: choice
+        options: [hortifruti, churrasco]
+        default: hortifruti
 
 permissions:
   contents: read
@@ -18,20 +26,63 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Selecionar apenas a campanha solicitada
+        id: campaign
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.campaign }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            selected="$REQUESTED"
+          else
+            [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+            if ! git cat-file -e "$BEFORE^{commit}"; then
+              git fetch --no-tags --depth=1 origin "$BEFORE"
+            fi
+            changed=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/churrasco-202612/links.json)
+            if [[ "$changed" == '.github/data-jobs/churrasco-202612/links.json' ]]; then
+              selected=churrasco
+            else
+              selected=hortifruti
+            fi
+          fi
+          [[ "$selected" == hortifruti || "$selected" == churrasco ]]
+          echo "name=$selected" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Validar as oito artes e atualizar somente a agenda de Hortifruti
+        if: steps.campaign.outputs.name == 'hortifruti'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: node .github/data-jobs/hortifruti-202702/publish.mjs publish
+      - name: Validar os fundos e publicar a campanha de Churrasco
+        if: steps.campaign.outputs.name == 'churrasco'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node .github/data-jobs/churrasco-202612/publish.mjs publish
       - name: Guardar backup da agenda e recibo de publicação
-        if: always()
+        if: always() && steps.campaign.outputs.name == 'hortifruti'
         uses: actions/upload-artifact@v4
         with:
           name: hortifruti-appearance-202702
           path: |
             hortifruti-appearance-before.json
             hortifruti-publication-result.json
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Guardar backup e recibo do Churrasco
+        if: always() && steps.campaign.outputs.name == 'churrasco'
+        uses: actions/upload-artifact@v4
+        with:
+          name: churrasco-appearance-202612
+          path: |
+            churrasco-appearance-before.json
+            churrasco-publication-result.json
           retention-days: 30
           if-no-files-found: ignore
