@@ -1,0 +1,37 @@
+{
+  "commit": "f293c93b356dde4c358506b95d468e9657959c57",
+  "assets": [
+    {
+      "theme": "blue",
+      "sha256": "7b15a390eac231c476c5f3869c16a4d2efb603f55e725e55b1b2dcecac30decb"
+    },
+    {
+      "theme": "expressive",
+      "sha256": "6a977de49e2e06984e11b3477ec86b4eb6b2a29b67b8ea0a14f8f9a602591427"
+    },
+    {
+      "theme": "glass",
+      "sha256": "df42a36bd3575bb8fda091f3a20c32cbdfdec8b80300548e0a6f07a19523d787"
+    },
+    {
+      "theme": "gold",
+      "sha256": "b7fec781b2440672bf837c794511dba6d89c3742e819da5aa5cbaecf27831f7c"
+    },
+    {
+      "theme": "green",
+      "sha256": "926183c8d4ebbb5ba0a5d1291da9ec55e43097c698e0cf9e1bb8da2e4efc5397"
+    },
+    {
+      "theme": "multicolor",
+      "sha256": "554ebac5c61a7807509758b121f3a205203ad325e81ebeac60adc1763c845663"
+    },
+    {
+      "theme": "orange",
+      "sha256": "9c8a41792a5f482b4430e9b084977279a46b76e9fff3cc7c99f9b66a517d7b0b"
+    },
+    {
+      "theme": "red",
+      "sha256": "92765a1eb9a982254169520f67d8925712dc978551c3b23c1434ad4e3f66e607"
+    }
+  ]
+}
