@@ -1,37 +1,38 @@
 {
-  "commit": "f293c93b356dde4c358506b95d468e9657959c57",
+  "commit": "f15bb39436ecc47edb78c5aaaef87a6fc7d63164",
+  "previousCommit": "f293c93b356dde4c358506b95d468e9657959c57",
   "assets": [
     {
       "theme": "blue",
-      "sha256": "7b15a390eac231c476c5f3869c16a4d2efb603f55e725e55b1b2dcecac30decb"
+      "sha256": "292c6a9e06942e261006cc97dcbda90e9230f882686f4e494efa067efdeaa100"
     },
     {
       "theme": "expressive",
-      "sha256": "6a977de49e2e06984e11b3477ec86b4eb6b2a29b67b8ea0a14f8f9a602591427"
+      "sha256": "986a9286c6c1a55d13f9ad7b54507db716802424bc8fe5e18e207700854502cd"
     },
     {
       "theme": "glass",
-      "sha256": "df42a36bd3575bb8fda091f3a20c32cbdfdec8b80300548e0a6f07a19523d787"
+      "sha256": "3ff626203dbc723bd95ff2c79074f7928b4d603da557aa3c85c34e613579f06c"
     },
     {
       "theme": "gold",
-      "sha256": "b7fec781b2440672bf837c794511dba6d89c3742e819da5aa5cbaecf27831f7c"
+      "sha256": "07ae64e46d689dd6d195f37a42086f78e5116c5b6d7da60163e01502746184bb"
     },
     {
       "theme": "green",
-      "sha256": "926183c8d4ebbb5ba0a5d1291da9ec55e43097c698e0cf9e1bb8da2e4efc5397"
+      "sha256": "0449591df03754bcf3a833623579ca8fc70e1c9db81ff00bb6fe2befb5fd2a59"
     },
     {
       "theme": "multicolor",
-      "sha256": "554ebac5c61a7807509758b121f3a205203ad325e81ebeac60adc1763c845663"
+      "sha256": "d8d387187d7aacd0d5bfdafe8ffbcee385ae91e79dfdf70522130b8a99063c9d"
     },
     {
       "theme": "orange",
-      "sha256": "9c8a41792a5f482b4430e9b084977279a46b76e9fff3cc7c99f9b66a517d7b0b"
+      "sha256": "49d97b74d3d2df734b35c7440319a6bac40f98577b71bec1d722bab4fcd45889"
     },
     {
       "theme": "red",
-      "sha256": "92765a1eb9a982254169520f67d8925712dc978551c3b23c1434ad4e3f66e607"
+      "sha256": "59b3cf305ea32a1a76b9d1d18d0adc84109e3149590ebc75eb0669856aaeb478"
     }
   ]
 }
