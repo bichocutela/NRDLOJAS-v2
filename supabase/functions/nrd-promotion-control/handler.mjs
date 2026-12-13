@@ -10,7 +10,7 @@ export function createControlHandler({verify,authorize,documents}) {
   const master=user?.email==='mestre@nrdlojas.com';
   try {
    if(body.operation==='access'&&Object.keys(body).length===1){
-    if(master)return reply(200,{enabled:true,profile:true,promotions:true,flyers:true,prices:true,stores:true,publicAccess:false});
+    if(master)return reply(200,{enabled:true,profile:true,promotions:true,flyers:true,prices:true,stores:true,avaria:true,publicAccess:false});
     return reply(200,await authorize(req));
    }
    if(body.operation==='list'&&Object.keys(body).length===1){
@@ -35,12 +35,19 @@ export function createControlHandler({verify,authorize,documents}) {
       typeof legacyEnabled!=='boolean'||typeof acpTechEnabled!=='boolean'||(!legacyEnabled&&!acpTechEnabled)||
       !['legacy','acptech'].includes(primary)||(primary==='legacy'&&!legacyEnabled)||(primary==='acptech'&&!acpTechEnabled))return reply(400,{error:'INVALID_REQUEST'});
    }
-   if(path.startsWith('restricted_access/')&&(Object.keys(body.data).some(k=>!['login','enabled','profile','promotions','flyers','prices','stores'].includes(k))||Object.entries(body.data).some(([k,v])=>k==='login'?typeof v!=='string'||! /^[a-z0-9._-]{3,64}$/.test(v):typeof v!=='boolean')))return reply(400,{error:'INVALID_REQUEST'});
+   if(path.startsWith('restricted_access/')&&(Object.keys(body.data).some(k=>!['login','enabled','profile','promotions','flyers','prices','stores','avaria'].includes(k))||Object.entries(body.data).some(([k,v])=>k==='login'?typeof v!=='string'||! /^[a-z0-9._-]{3,64}$/.test(v):typeof v!=='boolean')))return reply(400,{error:'INVALID_REQUEST'});
    // CAS makes read-modify-write of store enablement and validity safe across masters/devices.
    for(let attempt=0;attempt<4;attempt++){
     const previous=await documents.get(path);
     const fields=encodeFields(body.data);
     if(body.merge&&previous&&!previous.deleted){
+     // The previous Android panel sends all five old switches and a derived
+     // enabled flag. Turning those off must not silently revoke its unseen permission.
+     // A deliberate account disable or an explicit avaria=false still wins.
+     if(path.startsWith('restricted_access/') &&
+       Object.keys(body.data).sort().join(',')==='enabled,flyers,prices,profile,promotions,stores' &&
+       body.data.enabled===false && previous.fields.enabled?.booleanValue===true &&
+       previous.fields.avaria?.booleanValue===true) fields.enabled={booleanValue:true};
      for(const [key,value]of Object.entries(fields))if(value.mapValue&&previous.fields[key]?.mapValue)value.mapValue.fields={...previous.fields[key].mapValue.fields,...value.mapValue.fields};
     }
     const saved=await documents.write(path,fields,{merge:body.merge,version:previous?.version??null,insertOnly:!previous});

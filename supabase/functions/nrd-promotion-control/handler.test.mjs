@@ -87,3 +87,66 @@ test('master can save only supported tab audience values',async()=>{
  for(const tabAudience of [{unknown:'all'},{promotions:'everyone'},{profile:true}])assert.equal((await handler(req({...good,data:{tabAudience}},headers))).status,400);
  assert.equal(writes,1);
 });
+
+test('Avaria CFT requires the registered account’s active device session and explicit grant, with live revocation',async()=>{
+ const master={uid:'master',email:'mestre@nrdlojas.com'};
+ const admin={uid:'admin',email:'admin@nrdlojas.com'};
+ const vip={uid:'u1',email:'one@usuarios.nrdlojas.com',authTime:7};
+ const foreign={uid:'u1',email:'outsider@example.invalid',authTime:7};
+ const verify=async token=>({master,admin,vip,foreign}[token]??null);
+ let grant={enabled:true},settings={publicAccess:true,tabAudience:{avaria:'all'}};
+ const resolve=async path=>encodeFields(path==='access_sessions/u1'?{deviceHash:'digest',authTime:7}:path==='config/restricted_access'?settings:grant);
+ const authorize=createControlAuthorizer({verify,document:resolve,hash:async device=>device.startsWith('a')?'digest':'wrong'});
+ const handler=createControlHandler({verify,authorize,documents:new ControlDocuments({})});
+ const access=async (token, device)=> {
+  const headers={};
+  if(token) headers['x-firebase-token']=token;
+  if(device) headers['x-device-session']=device;
+  return (await handler(req({operation:'access'},headers))).json();
+ };
+ assert.equal((await access()).avaria,false);
+ assert.equal((await access('admin')).avaria,false);
+ assert.equal((await access('master')).avaria,true);
+ assert.equal((await access('vip','a'.repeat(64))).avaria,false);
+ grant={enabled:true,avaria:true};
+ assert.equal((await access('foreign')).avaria,false);
+ assert.equal((await access('vip')).avaria,false);
+ assert.equal((await access('vip','b'.repeat(64))).avaria,false);
+ settings={publicAccess:false,tabAudience:{prices:'vip'}};
+ const allowed=await access('vip','a'.repeat(64));
+ assert.equal(allowed.avaria,true);
+ assert.equal(allowed.avariaOwnerUid,'u1');
+ assert.equal(allowed.prices,false);
+ grant={enabled:false,avaria:true};
+ assert.equal((await access('vip','a'.repeat(64))).avaria,false);
+ grant={enabled:true,avaria:false};
+ const revoked=await access('vip','a'.repeat(64));
+ assert.equal(revoked.avaria,false);
+ assert.equal(Object.hasOwn(revoked,'avariaOwnerUid'),false);
+});
+
+test('only Mestre can change the account’s Avaria checkbox; legacy writes do not clobber it',async()=>{
+ const documents=new ControlDocuments({});
+ let record={enabled:true,avaria:true};
+ documents.get=async()=>({fields:encodeFields(record),version:1});
+ documents.write=async(path,fields,{merge})=>{
+  assert.equal(path,'restricted_access/u1');
+  record={...(merge?record:{}),...decodeFields(fields)};
+  return {version:2};
+ };
+ const handler=createControlHandler({
+  verify:async token=>({email:token==='master'?'mestre@nrdlojas.com':'one@usuarios.nrdlojas.com'}),
+  authorize,documents
+ });
+ const form={operation:'write',path:'restricted_access/u1',data:{enabled:false,profile:false,promotions:false,flyers:false,prices:false,stores:false},merge:true};
+ const save=async (token,body)=> (await handler(req(body,{'x-firebase-token':token}))).status;
+ assert.equal(await save('vip',{...form,data:{avaria:false}}),403);
+ assert.equal(await save('master',{...form,data:{avaria:'true'}}),400);
+ assert.equal(await save('master',{...form,path:'config/restricted_access',data:{tabAudience:{avaria:'all'}}}),400);
+ assert.equal(await save('master',form),200);
+ assert.equal(record.avaria,true);
+ assert.equal(record.enabled,true);
+ assert.equal(await save('master',{...form,data:{...form.data,avaria:false}}),200);
+ assert.equal(record.avaria,false);
+ assert.equal(record.enabled,false);
+});
