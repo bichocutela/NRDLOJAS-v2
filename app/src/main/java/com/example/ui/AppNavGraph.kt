@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import com.example.ui.theme.glassSoftShadow
 import com.example.ui.theme.expressiveShadow
 import com.example.data.RemoteHomeSettings
 import com.example.data.FirebaseService
+import com.example.data.avaria.canUseAvariaCft
 import com.example.entrypoints.NrdQuickAction
 
 private const val ADMIN_LOGIN_TIMEOUT_MS = 45_000L
@@ -126,6 +128,10 @@ fun AppNavGraph(
     var isLoggedIn by remember { mutableStateOf(firebaseAuth.currentUser != null) }
     var signedInEmail by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.email) }
     var userRole by remember { mutableStateOf(initialRole ?: "user") }
+    val avariaOwnerUid = firebaseAuth.currentUser?.uid?.takeIf {
+        canUseAvariaCft(isLoggedIn, userRole, it) &&
+            managementRoleForEmail(firebaseAuth.currentUser?.email) == "mestre"
+    }
     val glassSoftStyle = LocalGlassSoftStyle.current
     val expressiveStyle = LocalExpressiveStyle.current
     val screenProfile = rememberNrdScreenProfile()
@@ -363,6 +369,10 @@ fun AppNavGraph(
                         scope.launch { drawerState.close() }
                         navController.navigate(if (userRole == "mestre") "mestre" else "admin")
                     },
+                    onGoToAvaria = if (avariaOwnerUid != null) ({
+                        navController.navigate("avaria_cft") { launchSingleTop = true }
+                        scope.launch { drawerState.close() }
+                    }) else null,
                     onGoToAbout = { scope.launch { drawerState.close() }; navController.navigate("about") },
                     onGoToDynamicTab = { tabId -> scope.launch { drawerState.close() }; navController.navigate("dynamic_tab/$tabId") }
                 )
@@ -411,6 +421,25 @@ fun AppNavGraph(
                             navController.navigate("mestre/banner/$themeKey") { launchSingleTop = true }
                         }
                     )
+                }
+                composable("avaria_cft") {
+                    ProtectedManagementRoute(isLoggedIn && avariaOwnerUid != null, userRole, setOf("mestre"), {
+                        navController.navigateToSearch()
+                    }) {
+                        avariaOwnerUid?.let { ownerUid ->
+                            key(ownerUid) {
+                                AvariaCftScreen(
+                                    ownerUid = ownerUid,
+                                    mayAccess = {
+                                        val current = firebaseAuth.currentUser
+                                        current?.uid == ownerUid && managementRoleForEmail(current?.email) == "mestre"
+                                    },
+                                    findLocal = viewModel::findAvariaProduct,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                        }
+                    }
                 }
                 composable("admin") {
                     ProtectedManagementRoute(isLoggedIn, userRole, setOf("admin", "mestre"), { navController.navigateToSearch() }) {
@@ -924,7 +953,8 @@ fun LoginDrawerContent(
     onGoToDynamicTab: (Int) -> Unit,
     onGoToAcp: () -> Unit = {},
     showTraining: Boolean = false,
-    onGoToTraining: () -> Unit = {}
+    onGoToTraining: () -> Unit = {},
+    onGoToAvaria: (() -> Unit)? = null
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -975,9 +1005,12 @@ fun LoginDrawerContent(
         )
     }
 
+    val showAvaria = isLoggedIn && userRole == "mestre" && onGoToAvaria != null
+    val menuContent: @Composable (Modifier) -> Unit = { menuModifier ->
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(menuModifier)
             .padding(
                 horizontal = if (expressive && screenProfile.compact) 12.dp else 16.dp,
                 vertical = if (expressive && screenProfile.compact) 8.dp else 10.dp
@@ -1329,6 +1362,22 @@ fun LoginDrawerContent(
             }
         }
     }
+    }
+    if (showAvaria && onGoToAvaria != null) {
+        Column(Modifier.fillMaxSize()) {
+            menuContent(Modifier.weight(1f))
+            HorizontalDivider()
+            Button(
+                onClick = onGoToAvaria,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 56.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Icon(Icons.Default.Assignment, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text("Avaria CFT", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+    } else menuContent(Modifier)
 }
 
 @Composable
