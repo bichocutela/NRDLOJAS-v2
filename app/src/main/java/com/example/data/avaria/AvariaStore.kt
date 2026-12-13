@@ -21,10 +21,7 @@ internal class AvariaStore(context: Context, ownerUid: String, private val mayAc
         files.mapNotNull { file ->
             file.name.removeSuffix(".bak").takeIf { it.matches(reportName) }
         }.distinct().map { name ->
-            val source = AtomicFile(File(directory, name))
-            val report = decode(JSONObject(source.readFully().toString(Charsets.UTF_8)))
-            check("${report.id}.json" == name)
-            report
+            readReport(name)
         }.sortedByDescending { it.id }
     }
 
@@ -33,7 +30,25 @@ internal class AvariaStore(context: Context, ownerUid: String, private val mayAc
         val name = "${report.id}.json"
         require(name.matches(reportName))
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Histórico indisponível.")
-        val file = AtomicFile(File(directory, name))
+        val target = File(directory, name)
+        if (target.exists() || File(directory, "$name.bak").exists()) {
+            val previous = readReport(name)
+            check(previous.revision == report.revision && previous.replacesId == report.replacesId)
+            if (previous.finalized) {
+                check(previous == report) { "Relatório finalizado não pode ser alterado." }
+                return@synchronized
+            }
+        } else if (report.replacesId == null) {
+            require(report.revision == 1)
+        } else {
+            val previousName = "${report.replacesId}.json"
+            require(previousName.matches(reportName) && previousName != name)
+            val source = readReport(previousName)
+            check(source.finalized && report.revision == source.revision + 1)
+            check(!report.finalized)
+            check(list().none { it.replacesId == source.id }) { "Já existe uma correção para este relatório." }
+        }
+        val file = AtomicFile(target)
         val stream = file.startWrite()
         try {
             stream.write(encode(report).toString().toByteArray(Charsets.UTF_8))
@@ -45,9 +60,17 @@ internal class AvariaStore(context: Context, ownerUid: String, private val mayAc
         }
     }
 
+    private fun readReport(name: String): AvariaReport {
+        val source = AtomicFile(File(directory, name))
+        val report = decode(JSONObject(source.readFully().toString(Charsets.UTF_8)))
+        check("${report.id}.json" == name)
+        return report
+    }
+
     private fun encode(report: AvariaReport) = JSONObject()
         .put("id", report.id).put("day", report.day).put("store", report.store)
         .put("sector", report.sector).put("finalized", report.finalized)
+        .put("revision", report.revision).put("replacesId", report.replacesId ?: JSONObject.NULL)
         .put("entries", JSONArray().apply {
             report.entries.forEach { entry ->
                 put(JSONObject().put("code", entry.code).put("name", entry.name)
@@ -62,6 +85,8 @@ internal class AvariaStore(context: Context, ownerUid: String, private val mayAc
             id = json.getString("id"), day = json.getString("day"),
             store = json.getString("store"), sector = json.getString("sector"),
             finalized = json.getBoolean("finalized"),
+            revision = json.optInt("revision", 1),
+            replacesId = if (json.isNull("replacesId")) null else json.getString("replacesId"),
             entries = List(items.length()) { index ->
                 val row = items.getJSONObject(index)
                 AvariaEntry(

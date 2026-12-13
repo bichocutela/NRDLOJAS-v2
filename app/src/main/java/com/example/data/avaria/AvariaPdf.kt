@@ -44,7 +44,12 @@ internal object AvariaPdf {
             fun header(): Int {
                 block(36f, 32f, 559f, 80f, navy)
                 page.canvas.drawText("Avaria CFT", 48f, 63f, title)
-                val details = layout("Loja: ${report.store}    •    Setor: ${report.sector}\nData da avaria: ${report.day}    •    Controle: ${report.id.takeLast(12)}", normal, 520)
+                val metadata = buildString {
+                    append("Loja: ${report.store}    •    Setor: ${report.sector}")
+                    append("\nData da avaria: ${report.day}    •    Controle: ${report.control}")
+                    report.replacementLabel?.let { append("\n").append(it) }
+                }
+                val details = layout(metadata, normal, 520)
                 cell(details, 36, 91)
                 val y = 101 + details.height
                 block(36f, y.toFloat(), 559f, y + 24f, navy)
