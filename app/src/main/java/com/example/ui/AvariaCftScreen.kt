@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.util.UUID
 
 private data class AvariaEntryForm(
     val code: String = "",
@@ -84,11 +83,17 @@ internal fun AvariaCftScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var askingNew by rememberSaveable { mutableStateOf(false) }
     var askingFinalize by rememberSaveable { mutableStateOf(false) }
+    var editingHeader by rememberSaveable { mutableStateOf(false) }
+    var askingCorrection by rememberSaveable { mutableStateOf(false) }
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var scanner by rememberSaveable { mutableStateOf(false) }
     var form by rememberSaveable(stateSaver = entrySaver) { mutableStateOf<AvariaEntryForm?>(null) }
     var removingIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val report = reports?.firstOrNull { it.id == selectedId }
+    val corrections = reports.orEmpty().mapNotNull { saved -> saved.replacesId?.let { it to saved } }.toMap()
+    val nextRevision = selectedId?.let(corrections::get)
+    val currentCorrection = latestFinalizedAvariaCorrection(selectedId, corrections)
+    val isSuperseded = currentCorrection != null
 
     fun task(failureMessage: String, action: suspend () -> Unit) {
         if (busy || !mayAccess()) return
@@ -181,32 +186,57 @@ internal fun AvariaCftScreen(
         )
     }
     if (askingNew) {
-        var day by rememberSaveable { mutableStateOf(avariaToday()) }
-        var sector by rememberSaveable { mutableStateOf("Cafeteria") }
-        var storeName by rememberSaveable { mutableStateOf(reports?.firstOrNull()?.store.orEmpty()) }
+        AvariaHeaderDialog(
+            title = "Fazer avaria?", submit = "Sim, abrir câmera", dismiss = "Não",
+            initialDay = avariaToday(), initialStore = reports?.firstOrNull()?.store.orEmpty(),
+            initialSector = "Cafeteria", busy = busy, error = error,
+            onDismiss = { askingNew = false },
+            onSave = { day, storeName, sector ->
+                val new = AvariaReport(newAvariaId(), day, storeName, sector)
+                persist(new) {
+                    selectedId = new.id
+                    askingNew = false
+                    scanner = true
+                }
+            }
+        )
+    }
+    if (editingHeader && report?.finalized == false) {
+        key(report.id) {
+            AvariaHeaderDialog(
+                title = "Editar dados da avaria", submit = "Salvar dados", dismiss = "Cancelar",
+                initialDay = report.day, initialStore = report.store, initialSector = report.sector,
+                busy = busy, error = error, onDismiss = { editingHeader = false },
+                onSave = { day, storeName, sector ->
+                    persist(report.copy(day = day, store = storeName, sector = sector)) {
+                        editingHeader = false
+                    }
+                }
+            )
+        }
+    }
+    if (askingCorrection && report?.finalized == true && nextRevision == null) {
         AlertDialog(
-            onDismissRequest = { if (!busy) askingNew = false },
-            title = { Text("Fazer avaria?") },
+            onDismissRequest = { if (!busy) askingCorrection = false },
+            title = { Text("Criar cópia corrigida?") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(day, { day = it.take(10) }, label = { Text("Data da avaria (DD/MM/AAAA)") }, singleLine = true)
-                    OutlinedTextField(storeName, { storeName = it.take(70) }, label = { Text("Loja") }, singleLine = true)
-                    OutlinedTextField(sector, { sector = it.take(70) }, label = { Text("Setor") }, singleLine = true)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("O original fica intacto. A cópia começa como rascunho e só substitui o relatório quando for finalizada.")
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy && validAvariaDate(day) && storeName.isNotBlank() && sector.isNotBlank(), onClick = {
-                    val new = AvariaReport("${System.currentTimeMillis()}-${UUID.randomUUID()}", day, storeName.trim(), sector.trim())
-                    persist(new) {
-                        selectedId = new.id
-                        askingNew = false
-                        scanner = true
+                TextButton(enabled = !busy, onClick = {
+                    val correction = report.correctedDraft(newAvariaId())
+                    persist(correction) {
+                        selectedId = correction.id
+                        askingCorrection = false
+                        reviewing = false
                     }
-                }) { Text("Sim, abrir câmera") }
+                }) { Text("Criar cópia") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { askingNew = false }) { Text("Não") } }
+            dismissButton = { TextButton(enabled = !busy, onClick = { askingCorrection = false }) { Text("Cancelar") } }
         )
     }
     val current = form
@@ -336,14 +366,14 @@ internal fun AvariaCftScreen(
                 report == null && !history -> item {
                     Text("Registre a avaria e gere o PDF para conferência.", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { askingNew = true }, modifier = Modifier.fillMaxWidth()) { Text("Nova avaria") }
+                    Button(onClick = { error = null; askingNew = true }, modifier = Modifier.fillMaxWidth()) { Text("Nova avaria") }
                     reports?.firstOrNull { !it.finalized }?.let { draft ->
                         OutlinedButton(onClick = { selectedId = draft.id }, modifier = Modifier.fillMaxWidth()) {
                             Text("Continuar rascunho • ${draft.day}")
                         }
                     }
                     OutlinedButton(onClick = { history = true }, modifier = Modifier.fillMaxWidth()) { Text("Conferir relatórios") }
-                    Text("Histórico local. Exporte os relatórios para guardar cópias fora do app.")
+                    Text("O histórico fica neste aparelho. Se desinstalar o NRD, ele pode ser perdido. Exporte o PDF para guardar uma cópia de consulta fora do app; ele não restaura o histórico.")
                 }
                 report == null -> {
                     if (reports.orEmpty().isEmpty()) item { Text("Nenhum relatório neste aparelho.") }
@@ -351,7 +381,13 @@ internal fun AvariaCftScreen(
                         OutlinedCard(onClick = { selectedId = saved.id; reviewing = saved.finalized }, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp)) {
                                 Text("${saved.day} • ${saved.sector}", style = MaterialTheme.typography.titleMedium)
-                                Text("${saved.store} • ${if (saved.finalized) "Finalizado" else "Rascunho"} • ${saved.entries.size} lançamento(s)")
+                                val status = when {
+                                    corrections[saved.id]?.finalized == true -> "Substituído"
+                                    saved.finalized -> "Finalizado"
+                                    else -> "Rascunho"
+                                }
+                                Text("${saved.store} • $status • ${saved.entries.size} lançamento(s)")
+                                saved.replacementLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
@@ -359,7 +395,23 @@ internal fun AvariaCftScreen(
                 else -> {
                     item {
                         Text("${report.store} • ${report.sector}", style = MaterialTheme.typography.titleLarge)
-                        Text("${report.day} • ${if (report.finalized) "Finalizado" else "Rascunho salvo neste aparelho"}")
+                        val status = when {
+                            isSuperseded -> "Substituído"
+                            report.finalized -> "Finalizado"
+                            else -> "Rascunho salvo neste aparelho"
+                        }
+                        Text("${report.day} • $status")
+                        Text("Controle: ${report.control}", style = MaterialTheme.typography.bodySmall)
+                        report.replacementLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        if (isSuperseded) {
+                            Text("Use a versão corrigida para conferência. Este relatório foi preservado no histórico.",
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (!report.finalized) {
+                            TextButton(enabled = !busy, onClick = { error = null; editingHeader = true }) {
+                                Text("Editar data, loja e setor")
+                            }
+                        }
                     }
                     if (!report.finalized && !reviewing) item {
                         Button(enabled = !busy, onClick = { scanner = true }, modifier = Modifier.fillMaxWidth()) {
@@ -370,6 +422,33 @@ internal fun AvariaCftScreen(
                         OutlinedButton(enabled = !busy, onClick = { form = AvariaEntryForm() }, modifier = Modifier.fillMaxWidth()) {
                             Text("Digitar código")
                         }
+                    }
+                    if (report.finalized) item {
+                        val targetCorrection = currentCorrection ?: nextRevision
+                        if (targetCorrection != null) {
+                            Button(enabled = !busy, onClick = {
+                                selectedId = targetCorrection.id
+                                reviewing = targetCorrection.finalized
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (targetCorrection.finalized) "Abrir versão corrigida" else "Continuar correção")
+                            }
+                        } else {
+                            OutlinedButton(enabled = !busy, onClick = { error = null; askingCorrection = true },
+                                modifier = Modifier.fillMaxWidth()) { Text("Criar cópia corrigida") }
+                        }
+                        Button(enabled = !busy && pendingExport == null, onClick = {
+                            if (mayAccess()) {
+                                pendingExport = report.id
+                                try {
+                                    val suffix = if (report.revision == 1) "" else "-rev-${report.revision}"
+                                    export.launch("Avaria-CFT-${report.day.replace('/', '-')}${suffix}-${report.id.takeLast(8)}.pdf")
+                                }
+                                catch (_: Exception) {
+                                    pendingExport = null
+                                    scope.launch { snackbar.showSnackbar("Não foi possível abrir o seletor para salvar o PDF.") }
+                                }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text(if (isSuperseded) "Exportar PDF anterior" else "Exportar PDF") }
                     }
                     item { Text("Totais por produto e validade", style = MaterialTheme.typography.titleMedium) }
                     if (report.entries.isEmpty()) item { Text("Nenhum lançamento ainda.") }
@@ -406,20 +485,48 @@ internal fun AvariaCftScreen(
                                     }
                                 })
                         }
-                    } else item {
-                        Button(enabled = !busy && pendingExport == null, onClick = {
-                            if (mayAccess()) {
-                                pendingExport = report.id
-                                try { export.launch("Avaria-CFT-${report.day.replace('/', '-')}-${report.id.takeLast(8)}.pdf") }
-                                catch (_: Exception) {
-                                    pendingExport = null
-                                    scope.launch { snackbar.showSnackbar("Não foi possível abrir o seletor para salvar o PDF.") }
-                                }
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("Exportar PDF") }
                     }
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AvariaHeaderDialog(
+    title: String,
+    submit: String,
+    dismiss: String,
+    initialDay: String,
+    initialStore: String,
+    initialSector: String,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (day: String, store: String, sector: String) -> Unit
+) {
+    var day by rememberSaveable { mutableStateOf(initialDay) }
+    var store by rememberSaveable { mutableStateOf(initialStore) }
+    var sector by rememberSaveable { mutableStateOf(initialSector) }
+    val validDate = validAvariaDate(day.trim())
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(day, { day = it.take(10) }, label = { Text("Data da avaria (DD/MM/AAAA)") },
+                    isError = day.length == 10 && !validDate, singleLine = true, enabled = !busy)
+                OutlinedTextField(store, { store = it.take(70) }, label = { Text("Loja") }, singleLine = true, enabled = !busy)
+                OutlinedTextField(sector, { sector = it.take(70) }, label = { Text("Setor") }, singleLine = true, enabled = !busy)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && validDate && store.isNotBlank() && sector.isNotBlank(),
+                onClick = { onSave(day.trim(), store.trim(), sector.trim()) }) { Text(submit) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(dismiss) } }
+    )
 }

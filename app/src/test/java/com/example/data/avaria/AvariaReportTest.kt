@@ -50,4 +50,27 @@ class AvariaReportTest {
         assertEquals("0257877", report.lines().first().key.code)
         assertEquals(224L, report.copy(entries = listOf(a, a)).lines().single().total)
     }
+    @Test fun correctionKeepsOriginalAndIdentifiesWhichControlItReplaces() {
+        val original = AvariaReport("original-123456789012", "11/12/2026", "Natal", "Cafeteria",
+            listOf(AvariaEntry("257877", "Torta", "12/12/2026", "kg", 226, false)), finalized = true)
+        val draft = original.correctedDraft("second")
+        assertFalse(draft.finalized)
+        assertEquals(2, draft.revision)
+        assertEquals(original.id, draft.replacesId)
+        assertEquals(original.entries, draft.entries)
+        assertEquals("Revisão 2 • Substitui o controle 123456789012", draft.replacementLabel)
+        assertNull(original.replacementLabel)
+        assertThrows(IllegalArgumentException::class.java) { draft.correctedDraft("third") }
+    }
+
+    @Test fun newestFinalizedRevisionWinsWhileTheNextIsOnlyDraft() {
+        val original = AvariaReport("one", "11/12/2026", "Natal", "Cafeteria", finalized = true)
+        val second = original.correctedDraft("two").copy(finalized = true)
+        val third = second.correctedDraft("three").copy(finalized = true)
+        val fourth = third.correctedDraft("four")
+        val links = listOf(second, third, fourth).associateBy { requireNotNull(it.replacesId) }
+        assertEquals(third, latestFinalizedAvariaCorrection(original.id, links))
+        assertNull(latestFinalizedAvariaCorrection(third.id, links))
+    }
+
 }

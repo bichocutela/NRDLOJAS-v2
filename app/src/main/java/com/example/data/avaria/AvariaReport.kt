@@ -71,11 +71,42 @@ internal data class AvariaReport(
     val store: String,
     val sector: String,
     val entries: List<AvariaEntry> = emptyList(),
-    val finalized: Boolean = false
+    val finalized: Boolean = false,
+    val revision: Int = 1,
+    val replacesId: String? = null
 ) {
+    val control: String get() = avariaControl(id)
+    val replacementLabel: String? get() = replacesId?.let {
+        "Revisão $revision • Substitui o controle ${avariaControl(it)}"
+    }
+
+    fun correctedDraft(newId: String): AvariaReport {
+        require(finalized && newId != id)
+        return copy(id = newId, finalized = false, revision = revision + 1, replacesId = id)
+    }
+
     fun lines(): List<AvariaLine> = entries.groupBy { AvariaGroupKey(it.code, it.expiry, it.unit) }
         .map { (key, amounts) ->
             val label = amounts.lastOrNull { !it.manual } ?: amounts.last()
             AvariaLine(key, label.name, amounts.sumOf { it.amount }, amounts.all { it.manual })
         }
+}
+
+internal fun avariaControl(id: String): String = id.takeLast(12)
+
+internal fun newAvariaId(): String = "${System.currentTimeMillis()}-${java.util.UUID.randomUUID()}"
+
+/** A draft does not supersede the last finalized report. Follow finalized revisions only. */
+internal fun latestFinalizedAvariaCorrection(
+    sourceId: String?, corrections: Map<String, AvariaReport>
+): AvariaReport? {
+    var latest: AvariaReport? = null
+    val visited = mutableSetOf<String>()
+    var id = sourceId
+    while (id != null && visited.add(id)) {
+        val next = corrections[id]?.takeIf { it.finalized && it.id !in visited } ?: break
+        latest = next
+        id = next.id
+    }
+    return latest
 }
