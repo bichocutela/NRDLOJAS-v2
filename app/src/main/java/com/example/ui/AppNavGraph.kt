@@ -59,7 +59,7 @@ import com.example.ui.theme.glassSoftShadow
 import com.example.ui.theme.expressiveShadow
 import com.example.data.RemoteHomeSettings
 import com.example.data.FirebaseService
-import com.example.data.avaria.canUseAvariaCft
+import com.example.data.avaria.avariaOwnerForSession
 import com.example.entrypoints.NrdQuickAction
 
 private const val ADMIN_LOGIN_TIMEOUT_MS = 45_000L
@@ -128,10 +128,11 @@ fun AppNavGraph(
     var isLoggedIn by remember { mutableStateOf(firebaseAuth.currentUser != null) }
     var signedInEmail by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.email) }
     var userRole by remember { mutableStateOf(initialRole ?: "user") }
-    val avariaOwnerUid = firebaseAuth.currentUser?.uid?.takeIf {
-        canUseAvariaCft(isLoggedIn, userRole, it) &&
-            managementRoleForEmail(firebaseAuth.currentUser?.email) == "mestre"
+    fun currentAvariaOwnerUid(): String? {
+        val user = firebaseAuth.currentUser
+        return avariaOwnerForSession(isLoggedIn, user?.email, user?.uid, access.avariaOwnerUid)
     }
+    val avariaOwnerUid = currentAvariaOwnerUid()
     val glassSoftStyle = LocalGlassSoftStyle.current
     val expressiveStyle = LocalExpressiveStyle.current
     val screenProfile = rememberNrdScreenProfile()
@@ -423,17 +424,14 @@ fun AppNavGraph(
                     )
                 }
                 composable("avaria_cft") {
-                    ProtectedManagementRoute(isLoggedIn && avariaOwnerUid != null, userRole, setOf("mestre"), {
+                    RestrictedRoute(access.loading && avariaOwnerUid == null, avariaOwnerUid != null, {
                         navController.navigateToSearch()
                     }) {
                         avariaOwnerUid?.let { ownerUid ->
                             key(ownerUid) {
                                 AvariaCftScreen(
                                     ownerUid = ownerUid,
-                                    mayAccess = {
-                                        val current = firebaseAuth.currentUser
-                                        current?.uid == ownerUid && managementRoleForEmail(current?.email) == "mestre"
-                                    },
+                                    mayAccess = { currentAvariaOwnerUid() == ownerUid },
                                     findLocal = viewModel::findAvariaProduct,
                                     onBack = { navController.popBackStack() }
                                 )
@@ -1005,7 +1003,7 @@ fun LoginDrawerContent(
         )
     }
 
-    val showAvaria = isLoggedIn && userRole == "mestre" && onGoToAvaria != null
+    val showAvaria = isLoggedIn && onGoToAvaria != null
     val menuContent: @Composable (Modifier) -> Unit = { menuModifier ->
     Column(
         modifier = Modifier

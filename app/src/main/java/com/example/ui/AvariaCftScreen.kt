@@ -38,26 +38,32 @@ private data class AvariaEntryForm(
     val amount: String = "",
     val fromCatalog: Boolean = false,
     val sourceNote: String? = null,
-    val editIndex: Int? = null
+    val editIndex: Int? = null,
+    val manufactured: String = "",
+    val lot: String = ""
 ) {
     fun item(): AvariaEntry? {
         val measure = parseAvariaAmount(amount, unit) ?: return null
         if (!code.trim().matches(Regex("[0-9]{1,14}")) || name.isBlank() ||
-            expiry.isNotBlank() && !validAvariaDate(expiry.trim())) return null
-        return AvariaEntry(code.trim(), name.trim(), expiry.trim().ifEmpty { null }, unit, measure, !fromCatalog)
+            expiry.isNotBlank() && !validAvariaDate(expiry.trim()) ||
+            manufactured.isNotBlank() && !validAvariaDate(manufactured.trim())) return null
+        return AvariaEntry(code.trim(), name.trim(), expiry.trim().ifEmpty { null }, unit, measure, !fromCatalog,
+            manufactured.trim().ifEmpty { null }, lot.trim().ifEmpty { null })
     }
 }
 
 private val entrySaver = listSaver<AvariaEntryForm?, Any>(
     save = { it?.let { form ->
         listOf(form.code, form.name, form.expiry, form.unit, form.amount,
-            form.fromCatalog, form.sourceNote.orEmpty(), form.editIndex ?: -1)
+            form.fromCatalog, form.sourceNote.orEmpty(), form.editIndex ?: -1, form.manufactured, form.lot)
     }.orEmpty() },
     restore = { parts -> if (parts.isEmpty()) null else AvariaEntryForm(
         code = parts[0] as String, name = parts[1] as String, expiry = parts[2] as String,
         unit = parts[3] as String, amount = parts[4] as String, fromCatalog = parts[5] as Boolean,
         sourceNote = (parts[6] as String).ifEmpty { null },
-        editIndex = (parts[7] as Int).takeIf { it >= 0 }
+        editIndex = (parts[7] as Int).takeIf { it >= 0 },
+        manufactured = parts.getOrNull(8) as? String ?: "",
+        lot = parts.getOrNull(9) as? String ?: ""
     ) }
 )
 
@@ -152,11 +158,23 @@ internal fun AvariaCftScreen(
         }
     }
 
-    fun resolve(raw: String, format: Int?, existing: AvariaEntryForm? = null) {
+    fun resolve(raw: String, format: Int?, existing: AvariaEntryForm? = null, label: AvariaLabelText? = null) {
         val scale = parseAvariaScaleLabel(raw, format == Barcode.FORMAT_CODE_128)
         val query = scale?.productCode ?: raw
-        val fallback = existing ?: AvariaEntryForm(code = scale?.productCode.orEmpty())
+        val differentExpiry = scale?.expiry != null && label?.expiry != null && scale.expiry != label.expiry
+        val printedExpiry = if (differentExpiry) "" else scale?.expiry ?: label?.expiry.orEmpty()
+        val suggestedWeight = label?.weightGrams
+        val fallback = existing ?: AvariaEntryForm(
+            code = scale?.productCode.orEmpty(),
+            expiry = printedExpiry,
+            amount = suggestedWeight?.let { formatAvariaAmount(it, "kg").substringBefore(' ') }.orEmpty(),
+            manufactured = label?.manufactured.orEmpty(),
+            lot = label?.lot.orEmpty()
+        )
         val note = when {
+            differentExpiry -> "A validade no texto difere da validade do código. Confira a etiqueta e digite a correta."
+            suggestedWeight != null -> "Peso sugerido pela leitura da etiqueta. Compare com o peso líquido impresso e corrija se necessário."
+            label != null -> "Não consegui confirmar o peso líquido pela imagem. Digite o peso que aparece no campo PESO."
             scale != null -> "Confira o produto e a validade na etiqueta. Informe o peso líquido."
             format != null && raw.length > 14 -> "Etiqueta não reconhecida. Digite o código interno e confira a etiqueta."
             format != null -> "Código lido: $raw"
@@ -172,16 +190,20 @@ internal fun AvariaCftScreen(
                 sourceNote = listOfNotNull(note, "Sem correspondência exata disponível. Confira e preencha os dados manualmente.").joinToString(" ")
             ) else fallback.copy(
                 code = product.code, name = product.name,
-                expiry = scale?.expiry ?: fallback.expiry, unit = if (scale != null) "kg" else product.unit,
-                fromCatalog = true, sourceNote = note
+                expiry = fallback.expiry,
+                unit = if (scale != null || suggestedWeight != null) "kg" else existing?.unit ?: product.unit,
+                fromCatalog = true, sourceNote = note ?: fallback.sourceNote
             )
         }
     }
 
     BackHandler(enabled = busy || reviewing || history || selectedId != null) { goBack() }
     if (scanner && report?.finalized == false) {
-        AcpBarcodeScannerWithFormat(
-            onResult = { code, format -> scanner = false; resolve(code, format ?: Barcode.FORMAT_UNKNOWN) },
+        AcpTrayLabelScanner(
+            onResult = { code, format, labelText ->
+                scanner = false
+                resolve(code, format ?: Barcode.FORMAT_UNKNOWN, label = parseAvariaLabelText(labelText.orEmpty()))
+            },
             onDismiss = { scanner = false }
         )
     }
@@ -264,6 +286,12 @@ internal fun AvariaCftScreen(
                     OutlinedTextField(current.expiry, { form = current.copy(expiry = it.take(10)) },
                         label = { Text("Validade (DD/MM/AAAA)") }, supportingText = { Text("Deixe em branco se não informada.") },
                         singleLine = true, enabled = !busy)
+                    if (current.manufactured.isNotBlank() || current.lot.isNotBlank()) {
+                        OutlinedTextField(current.manufactured, { form = current.copy(manufactured = it.take(10)) },
+                            label = { Text("Fabricação (DD/MM/AAAA)") }, singleLine = true, enabled = !busy)
+                        OutlinedTextField(current.lot, { form = current.copy(lot = it.take(40)) },
+                            label = { Text("Lote") }, singleLine = true, enabled = !busy)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         avariaUnits.forEach { unit ->
                             FilterChip(selected = unit == current.unit, enabled = !busy,
@@ -289,7 +317,7 @@ internal fun AvariaCftScreen(
                     if (entry != null) {
                         val edit = current.editIndex
                         if (edit == null) persist(report.copy(entries = report.entries + entry)) {
-                            form = current.copy(amount = "")
+                            form = current.copy(amount = "", manufactured = "", lot = "", sourceNote = null)
                         } else if (edit in report.entries.indices) {
                             val replaced = report.entries.toMutableList().apply { set(edit, entry) }
                             persist(report.copy(entries = replaced)) { form = null }
@@ -417,7 +445,7 @@ internal fun AvariaCftScreen(
                         Button(enabled = !busy, onClick = { scanner = true }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Ler código de barras")
+                            Text("Ler etiqueta da bandeja")
                         }
                         OutlinedButton(enabled = !busy, onClick = { form = AvariaEntryForm() }, modifier = Modifier.fillMaxWidth()) {
                             Text("Digitar código")
@@ -471,14 +499,21 @@ internal fun AvariaCftScreen(
                         }
                         itemsIndexed(report.entries) { index, entry ->
                             ListItem(headlineContent = { Text(entry.name) },
-                                supportingContent = { Text("${formatAvariaAmount(entry.amount, entry.unit)} • ${entry.expiry ?: "Sem validade informada"}") },
+                                supportingContent = {
+                                    Text(listOfNotNull(
+                                        formatAvariaAmount(entry.amount, entry.unit),
+                                        entry.expiry ?: "Sem validade informada",
+                                        entry.manufactured?.let { "Fabricação: $it" }, entry.lot?.let { "Lote: $it" }
+                                    ).joinToString(" • "))
+                                },
                                 trailingContent = {
                                     Column {
                                         TextButton(enabled = !busy, onClick = {
                                             form = AvariaEntryForm(
                                                 code = entry.code, name = entry.name, expiry = entry.expiry.orEmpty(),
                                                 unit = entry.unit, amount = formatAvariaAmount(entry.amount, entry.unit).substringBefore(' '),
-                                                fromCatalog = !entry.manual, editIndex = index
+                                                fromCatalog = !entry.manual, editIndex = index,
+                                                manufactured = entry.manufactured.orEmpty(), lot = entry.lot.orEmpty()
                                             )
                                         }) { Text("Editar") }
                                         TextButton(enabled = !busy, onClick = { removingIndex = index }) { Text("Remover") }

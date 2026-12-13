@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import com.example.data.AccessAccount
 import com.example.data.AccessHistory
 import androidx.compose.material3.*
@@ -23,6 +24,7 @@ internal fun MestreAccessSettings() {
     var flyers by remember { mutableStateOf(false) }
     var prices by remember { mutableStateOf(false) }
     var stores by remember { mutableStateOf(false) }
+    var avaria by remember { mutableStateOf(false) }
     var audience by remember { mutableStateOf(com.example.data.TabAudience()) }
     var audienceLoading by remember { mutableStateOf(true) }
     var audienceLoadFailed by remember { mutableStateOf(false) }
@@ -70,12 +72,13 @@ internal fun MestreAccessSettings() {
     Row { Checkbox(flyers, { flyers = it }, enabled = !busy); Text("Encartes", modifier = Modifier.padding(top = 12.dp)) }
     Row { Checkbox(prices, { prices = it }, enabled = !busy); Text("Consultar Preços", modifier = Modifier.padding(top = 12.dp)) }
     Row { Checkbox(stores, { stores = it }, enabled = !busy); Text("Nossas Lojas", modifier = Modifier.padding(top = 12.dp)) }
+    AvariaPermissionOption(avaria, { avaria = it }, prices, !busy)
     Button(enabled = !busy, onClick = {
         busy = true; message = null
         scope.launch {
             try {
-                RestrictedAccessRepository.create(login, password, profile, promotions, flyers, prices, stores)
-                login = ""; password = ""; profile = false; promotions = false; flyers = false; prices = false; stores = false
+                RestrictedAccessRepository.create(login, password, profile, promotions, flyers, prices, stores, avaria)
+                login = ""; password = ""; profile = false; promotions = false; flyers = false; prices = false; stores = false; avaria = false
                 message = "Cadastro criado. Informe o login e a senha ao usuário."
             } catch (error: Exception) {
                 message = if (error is IllegalArgumentException || error is IllegalStateException) error.message else "Não foi possível criar. Verifique a conexão ou se o login já existe."
@@ -96,11 +99,11 @@ internal fun MestreAccessSettings() {
             key(account.uid) {
                 AccountHistoryCard(account, expandedUid == account.uid, busy,
                     onToggle = { expandedUid = if (expandedUid == account.uid) null else account.uid },
-                    onSave = { selectedProfile, selectedPromotions, selectedFlyers, selectedPrices, selectedStores ->
+                    onSave = { selectedProfile, selectedPromotions, selectedFlyers, selectedPrices, selectedStores, selectedAvaria ->
                         busy = true; message = null
                         scope.launch {
                             try {
-                                RestrictedAccessRepository.updatePermissions(account.uid, selectedProfile, selectedPromotions, selectedFlyers, selectedPrices, selectedStores)
+                                RestrictedAccessRepository.updatePermissions(account.uid, selectedProfile, selectedPromotions, selectedFlyers, selectedPrices, selectedStores, selectedAvaria)
                                 expandedUid = null
                                 message = "Permissões de ${account.login} atualizadas."
                             } catch (_: Exception) { message = "Não foi possível salvar as permissões. Tente novamente." }
@@ -281,7 +284,7 @@ private fun AcpProviderSettings() {
 
 @Composable
 private fun AccountHistoryCard(account: AccessAccount, expanded: Boolean, busy: Boolean,
-    onToggle: () -> Unit, onSave: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onRelease: () -> Unit) {
+    onToggle: () -> Unit, onSave: (Boolean, Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit, onDelete: () -> Unit, onEdit: () -> Unit, onRelease: () -> Unit) {
     OutlinedCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = onToggle),
@@ -292,7 +295,7 @@ private fun AccountHistoryCard(account: AccessAccount, expanded: Boolean, busy: 
             }
             val tabs = listOfNotNull(if (account.profile) "Meu Perfil" else null,
                 if (account.promotions) "Promoções" else null, if (account.flyers) "Encartes" else null, if (account.prices) "Consultar Preços" else null,
-                if (account.stores) "Nossas Lojas" else null)
+                if (account.stores) "Nossas Lojas" else null, if (account.avaria) "Avaria CFT" else null)
             Text(if (!account.enabled || tabs.isEmpty()) "Sem abas liberadas" else tabs.joinToString(" • "),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
             if (expanded) {
@@ -301,14 +304,16 @@ private fun AccountHistoryCard(account: AccessAccount, expanded: Boolean, busy: 
                 var flyers by remember(account.uid) { mutableStateOf(account.flyers) }
                 var prices by remember(account.uid) { mutableStateOf(account.prices) }
                 var stores by remember(account.uid) { mutableStateOf(account.stores) }
+                var avaria by remember(account.uid) { mutableStateOf(account.avaria) }
                 Spacer(Modifier.height(8.dp))
                 Row { Checkbox(profile, { profile = it }, enabled = !busy); Text("Meu Perfil", Modifier.padding(top = 12.dp)) }
                 Row { Checkbox(promotions, { promotions = it }, enabled = !busy); Text("Promoções", Modifier.padding(top = 12.dp)) }
                 Row { Checkbox(flyers, { flyers = it }, enabled = !busy); Text("Encartes", Modifier.padding(top = 12.dp)) }
                 Row { Checkbox(prices, { prices = it }, enabled = !busy); Text("Consultar Preços", Modifier.padding(top = 12.dp)) }
                 Row { Checkbox(stores, { stores = it }, enabled = !busy); Text("Nossas Lojas", Modifier.padding(top = 12.dp)) }
+                AvariaPermissionOption(avaria, { avaria = it }, prices, !busy)
                 HomePriceSearchUserSetting(account.uid)
-                Button(enabled = !busy, onClick = { onSave(profile, promotions, flyers, prices, stores) }) { Text("Salvar permissões") }
+                Button(enabled = !busy, onClick = { onSave(profile, promotions, flyers, prices, stores, avaria) }) { Text("Salvar permissões") }
                 TextButton(enabled = !busy, onClick = onRelease) { Text("Liberar aparelho") }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(enabled = !busy, onClick = onDelete) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
@@ -316,5 +321,28 @@ private fun AccountHistoryCard(account: AccessAccount, expanded: Boolean, busy: 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AvariaPermissionOption(checked: Boolean, onChange: (Boolean) -> Unit, prices: Boolean, enabled: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth().toggleable(
+            value = checked,
+            enabled = enabled,
+            role = androidx.compose.ui.semantics.Role.Checkbox,
+            onValueChange = onChange
+        ),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Text("Avaria CFT", modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp))
+    }
+    if (checked && !prices) {
+        Text(
+            "Não libera Consultar Preços. Se o produto não aparecer no catálogo do aparelho, o lançamento pode ser preenchido manualmente.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(start = 36.dp, bottom = 8.dp)
+        )
     }
 }
