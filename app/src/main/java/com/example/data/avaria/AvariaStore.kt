@@ -75,7 +75,9 @@ internal class AvariaStore(context: Context, ownerUid: String, private val mayAc
             report.entries.forEach { entry ->
                 put(JSONObject().put("code", entry.code).put("name", entry.name)
                     .put("expiry", entry.expiry ?: JSONObject.NULL).put("unit", entry.unit)
-                    .put("amount", entry.amount).put("manual", entry.manual))
+                    .put("amount", entry.amount).put("manual", entry.manual)
+                    .put("manufactured", entry.manufactured ?: JSONObject.NULL)
+                    .put("lot", entry.lot ?: JSONObject.NULL))
             }
         })
 
@@ -93,7 +95,9 @@ internal class AvariaStore(context: Context, ownerUid: String, private val mayAc
                     code = row.getString("code"), name = row.getString("name"),
                     expiry = if (row.isNull("expiry")) null else row.getString("expiry"),
                     unit = row.getString("unit"), amount = row.getLong("amount"),
-                    manual = row.getBoolean("manual")
+                    manual = row.getBoolean("manual"),
+                    manufactured = if (row.isNull("manufactured")) null else row.getString("manufactured"),
+                    lot = if (row.isNull("lot")) null else row.getString("lot")
                 )
             }
         )

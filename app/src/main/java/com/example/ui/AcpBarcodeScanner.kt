@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -14,6 +15,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.*
@@ -36,6 +39,8 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -49,6 +54,18 @@ internal fun AcpBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AcpBarcodeScannerWithFormat(onResult: (String, Int?) -> Unit, onDismiss: () -> Unit) {
+    AcpBarcodeCamera(false, { raw, format, _ -> onResult(raw, format) }, onDismiss)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AcpTrayLabelScanner(onResult: (String, Int?, String?) -> Unit, onDismiss: () -> Unit) {
+    AcpBarcodeCamera(true, onResult, onDismiss)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AcpBarcodeCamera(readLabelText: Boolean, onResult: (String, Int?, String?) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     fun cameraAllowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -69,8 +86,9 @@ internal fun AcpBarcodeScannerWithFormat(onResult: (String, Int?) -> Unit, onDis
         }) }) { padding ->
             Column(Modifier.padding(padding).fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (permitted) {
-                    Text("Aponte para um único código de barras. A busca será automática.")
-                    AcpCameraPreview(Modifier.weight(1f).fillMaxWidth(), onResult)
+                    Text(if (readLabelText) "Enquadre só uma etiqueta inteira, com peso e código visíveis e sem reflexo."
+                        else "Aponte para um único código de barras. A busca será automática.")
+                    AcpCameraPreview(Modifier.weight(1f).fillMaxWidth(), readLabelText, onResult)
                 } else {
                     Text("Permita o acesso à câmera para ler o código. Você também pode fechar e digitá-lo na consulta.")
                     Button(onClick = { permission.launch(Manifest.permission.CAMERA) }) { Text("Permitir câmera") }
@@ -85,7 +103,7 @@ internal fun AcpBarcodeScannerWithFormat(onResult: (String, Int?) -> Unit, onDis
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-private fun AcpCameraPreview(modifier: Modifier, onResult: (String, Int?) -> Unit) {
+private fun AcpCameraPreview(modifier: Modifier, readLabelText: Boolean, onResult: (String, Int?, String?) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentResult by rememberUpdatedState(onResult)
@@ -94,8 +112,9 @@ private fun AcpCameraPreview(modifier: Modifier, onResult: (String, Int?) -> Uni
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torch by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
+    var readingLabel by remember { mutableStateOf(false) }
 
-    DisposableEffect(owner, attempt) {
+    DisposableEffect(owner, attempt, readLabelText) {
         val main = ContextCompat.getMainExecutor(context)
         val executor = Executors.newSingleThreadExecutor()
         val disposed = AtomicBoolean(false)
@@ -116,11 +135,26 @@ private fun AcpCameraPreview(modifier: Modifier, onResult: (String, Int?) -> Uni
             Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
             Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_ITF, Barcode.FORMAT_CODABAR
         ).build())
-        fun closeScanner() { if (scannerClosed.compareAndSet(false, true)) scanner.close() }
+        val recognizer = if (readLabelText) runCatching {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }.getOrNull() else null
+        fun closeScanner() {
+            if (scannerClosed.compareAndSet(false, true)) {
+                scanner.close()
+                recognizer?.close()
+            }
+        }
         val preview = Preview.Builder().build().apply { setSurfaceProvider(previewView.surfaceProvider) }
-        val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        val analysisBuilder = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        if (readLabelText) {
+            analysisBuilder.setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(
+                ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+            ).build())
+        }
+        val analysis = analysisBuilder.build()
         var provider: ProcessCameraProvider? = null
         error = null
+        readingLabel = false
         analysis.setAnalyzer(executor) { proxy ->
             val now = SystemClock.elapsedRealtime()
             val averageMs = adaptiveAverageMs.get()
@@ -143,28 +177,54 @@ private fun AcpCameraPreview(modifier: Modifier, onResult: (String, Int?) -> Uni
                     processing.set(false)
                     if (disposed.get()) closeScanner()
                 }
-                else try {
-                    scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
-                        .addOnSuccessListener(main) { barcodes ->
-                            if (!disposed.get()) gate.accept(barcodes.map { it.rawValue })?.let { raw ->
-                                val format = barcodes.filter { it.rawValue?.trim() == raw }
-                                    .map { it.format }.distinct().singleOrNull()
-                                currentResult(raw, format)
+                else {
+                    fun closeFrame() {
+                        val elapsed = (SystemClock.elapsedRealtime() - analysisStartedAt).coerceAtLeast(1L)
+                        val previous = adaptiveAverageMs.get()
+                        adaptiveAverageMs.set(((previous * 3L) + elapsed) / 4L)
+                        proxy.close()
+                        processing.set(false)
+                        if (disposed.get()) closeScanner()
+                    }
+                    try {
+                        val input = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+                        scanner.process(input).addOnCompleteListener(main) { result ->
+                            if (disposed.get() || !result.isSuccessful) {
+                                if (!disposed.get()) error = "Não foi possível ler a imagem. Tente novamente."
+                                closeFrame()
+                                return@addOnCompleteListener
+                            }
+                            val barcodes = result.result.orEmpty()
+                            val raw = gate.accept(barcodes.map { it.rawValue })
+                            if (raw == null) {
+                                closeFrame()
+                                return@addOnCompleteListener
+                            }
+                            val format = barcodes.filter { it.rawValue?.trim() == raw }
+                                .map { it.format }.distinct().singleOrNull()
+                            if (recognizer != null) {
+                                readingLabel = true
+                                try {
+                                    // Keep this same frame open until both local readers have finished.
+                                    recognizer.process(input).addOnCompleteListener(main) { textResult ->
+                                        try {
+                                            val label = if (textResult.isSuccessful) textResult.result.text else null
+                                            if (!disposed.get()) currentResult(raw, format, label)
+                                        } finally { closeFrame() }
+                                    }
+                                } catch (_: Exception) {
+                                    try { if (!disposed.get()) currentResult(raw, format, null) }
+                                    finally { closeFrame() }
+                                }
+                            } else {
+                                try { if (!disposed.get()) currentResult(raw, format, null) }
+                                finally { closeFrame() }
                             }
                         }
-                        .addOnFailureListener(main) { if (!disposed.get()) error = "Não foi possível ler a imagem. Tente novamente." }
-                        .addOnCompleteListener(main) {
-                            val elapsed = (SystemClock.elapsedRealtime() - analysisStartedAt).coerceAtLeast(1L)
-                            val previous = adaptiveAverageMs.get()
-                            adaptiveAverageMs.set(((previous * 3L) + elapsed) / 4L)
-                            proxy.close()
-                            processing.set(false)
-                            if (disposed.get()) closeScanner()
-                        }
-                } catch (_: Exception) {
-                    proxy.close()
-                    processing.set(false)
-                    main.execute { if (!disposed.get()) error = "Não foi possível iniciar o leitor." else closeScanner() }
+                    } catch (_: Exception) {
+                        closeFrame()
+                        main.execute { if (!disposed.get()) error = "Não foi possível iniciar o leitor." }
+                    }
                 }
             }
         }
@@ -201,6 +261,10 @@ private fun AcpCameraPreview(modifier: Modifier, onResult: (String, Int?) -> Uni
                 }, ContextCompat.getMainExecutor(context))
             }
         }) { Text(if (torch) "Desligar lanterna" else "Ligar lanterna") }
+        if (readingLabel) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text("Lendo os dados da etiqueta…")
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = { attempt++ }) { Text("Tentar novamente") } }
     }
 }

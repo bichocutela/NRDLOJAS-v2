@@ -59,7 +59,9 @@ internal data class AvariaEntry(
     val expiry: String?,
     val unit: String,
     val amount: Long,
-    val manual: Boolean
+    val manual: Boolean,
+    val manufactured: String? = null,
+    val lot: String? = null
 )
 
 internal data class AvariaGroupKey(val code: String, val expiry: String?, val unit: String)
