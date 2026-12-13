@@ -264,6 +264,8 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
     }
 
     fun getProductsByCategory(category: String) = repository.getProductsByCategory(category)
+    internal suspend fun findAvariaProduct(code: String) = repository.getProductByCodeSync(code)
+
     fun searchProducts(query: String) = repository.searchProducts(com.example.data.storeProductLookupCode(query))
     fun searchProductsByCategory(category: String, query: String) = repository.searchProductsByCategory(category, com.example.data.storeProductLookupCode(query))
 

@@ -9,6 +9,7 @@ com.example.data.StoreEncarteTest
 com.example.data.DynamicPageScheduleTest
 com.example.data.DynamicPageCodecTest
 com.example.data.acp.*
+com.example.data.avaria.*
 com.example.data.promotions.*
 com.example.data.timeclock.*
 com.example.data.flyer.*

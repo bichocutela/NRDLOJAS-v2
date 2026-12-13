@@ -43,6 +43,12 @@ import java.util.concurrent.atomic.AtomicLong
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AcpBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit) {
+    AcpBarcodeScannerWithFormat(onResult = { raw, _ -> onResult(raw) }, onDismiss = onDismiss)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AcpBarcodeScannerWithFormat(onResult: (String, Int?) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     fun cameraAllowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -79,7 +85,7 @@ internal fun AcpBarcodeScanner(onResult: (String) -> Unit, onDismiss: () -> Unit
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-private fun AcpCameraPreview(modifier: Modifier, onResult: (String) -> Unit) {
+private fun AcpCameraPreview(modifier: Modifier, onResult: (String, Int?) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val currentResult by rememberUpdatedState(onResult)
@@ -140,7 +146,11 @@ private fun AcpCameraPreview(modifier: Modifier, onResult: (String) -> Unit) {
                 else try {
                     scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
                         .addOnSuccessListener(main) { barcodes ->
-                            if (!disposed.get()) gate.accept(barcodes.map { it.rawValue })?.let { currentResult(it) }
+                            if (!disposed.get()) gate.accept(barcodes.map { it.rawValue })?.let { raw ->
+                                val format = barcodes.filter { it.rawValue?.trim() == raw }
+                                    .map { it.format }.distinct().singleOrNull()
+                                currentResult(raw, format)
+                            }
                         }
                         .addOnFailureListener(main) { if (!disposed.get()) error = "Não foi possível ler a imagem. Tente novamente." }
                         .addOnCompleteListener(main) {
