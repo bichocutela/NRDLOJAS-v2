@@ -4,14 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AvariaReportTest {
-    @Test fun onlyTheAuthenticatedMestreCanUseThePilot() {
-        assertTrue(canUseAvariaCft(true, "mestre", "owner"))
-        assertFalse(canUseAvariaCft(true, "admin", "owner"))
-        assertFalse(canUseAvariaCft(true, "user", "owner"))
-        assertFalse(canUseAvariaCft(false, "mestre", "owner"))
-        assertFalse(canUseAvariaCft(true, "mestre", null))
-    }
-
     @Test fun documentedScaleProfileMatchesCafeteriaSamplesWithoutGuessingWeight() {
         assertEquals(AvariaScaleLabel("251054", "11/12/2026"), parseAvariaScaleLabel("22510540042181112260", true))
         assertEquals(AvariaScaleLabel("251053", null), parseAvariaScaleLabel("22510530079370000000", true))

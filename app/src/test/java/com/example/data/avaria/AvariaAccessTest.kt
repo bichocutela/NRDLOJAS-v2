@@ -5,11 +5,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AvariaAccessTest {
-    @Test fun masterKeepsAccessButAdminAndGuestDoNotInheritIt() {
+    @Test fun masterAndAdminGetDirectAccessWithAnAuthenticatedUid() {
         assertEquals("master", avariaOwnerForSession(true, "mestre@nrdlojas.com", "master", null))
         assertNull(avariaOwnerForSession(false, "mestre@nrdlojas.com", "master", null))
-        assertNull(avariaOwnerForSession(true, "admin@nrdlojas.com", "admin", "admin"))
+        assertEquals("admin", avariaOwnerForSession(true, "admin@nrdlojas.com", "admin", null))
+        assertEquals("admin", avariaOwnerForSession(true, "admin@nrdlojas.com", "admin", "other"))
+        assertNull(avariaOwnerForSession(false, "admin@nrdlojas.com", "admin", null))
+        assertNull(avariaOwnerForSession(true, "admin@nrdlojas.com", " ", null))
         assertNull(avariaOwnerForSession(true, "outsider@example.invalid", "outsider", "outsider"))
+        assertNull(avariaOwnerForSession(true, "admin@usuarios.nrdlojas.com", "regular", null))
+        assertNull(avariaOwnerForSession(true, null, "guest", "guest"))
         assertNull(avariaOwnerForSession(true, "mestre@nrdlojas.com", null, null))
     }
 
