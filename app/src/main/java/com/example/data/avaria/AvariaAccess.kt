@@ -7,7 +7,7 @@ internal fun avariaOwnerForSession(
     if (!signedIn || uid.isNullOrBlank()) return null
     val normalizedEmail = email?.trim()?.lowercase()
     return uid.takeIf {
-        normalizedEmail == "mestre@nrdlojas.com" ||
+        normalizedEmail == "mestre@nrdlojas.com" || normalizedEmail == "admin@nrdlojas.com" ||
             (normalizedEmail?.endsWith("@usuarios.nrdlojas.com") == true && grantedUid == uid)
     }
 }

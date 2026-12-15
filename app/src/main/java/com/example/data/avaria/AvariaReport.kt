@@ -6,9 +6,6 @@ import java.util.Locale
 
 internal val avariaUnits = listOf("kg", "un")
 
-internal fun canUseAvariaCft(signedIn: Boolean, role: String, uid: String?): Boolean =
-    signedIn && role == "mestre" && !uid.isNullOrBlank()
-
 internal fun avariaToday(): String = SimpleDateFormat("dd/MM/yyyy", Locale.ROOT).format(Date())
 
 internal fun validAvariaDate(value: String): Boolean {
