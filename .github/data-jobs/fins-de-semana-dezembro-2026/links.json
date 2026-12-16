@@ -1,0 +1,165 @@
+{
+  "commit": "28ab3b90c99e1a7fd624ded5748d0863a987043b",
+  "assets": [
+    {
+      "variant": "normal",
+      "theme": "multicolor",
+      "sha256": "5578d95377b01f348ca61e83d2c2e511b3379ac63282fdeb2c85d40a8edd7243"
+    },
+    {
+      "variant": "normal",
+      "theme": "red",
+      "sha256": "30f8e31658725c695a5a05eed56c04fb30a3db99053296177d6f2302e0a9a706"
+    },
+    {
+      "variant": "normal",
+      "theme": "gold",
+      "sha256": "55ba52da8f1def5aa5cedccfb853d67e40a09fcc484f0a4608b79ed63de435fe"
+    },
+    {
+      "variant": "normal",
+      "theme": "green",
+      "sha256": "0c6213ac5e31efa53388f652800e8ddedda6684769bc221da5cc4c5efbc69854"
+    },
+    {
+      "variant": "normal",
+      "theme": "blue",
+      "sha256": "dbc322e7b4f4c296a5cb1f0dcada79388b8d18dc6e7983a715b936ee6e6b34f6"
+    },
+    {
+      "variant": "normal",
+      "theme": "orange",
+      "sha256": "be1f1a38bd1bd1e13e3ab06237b1eb03c9c921b7f5d3331a104b8785776fb62a"
+    },
+    {
+      "variant": "normal",
+      "theme": "glass",
+      "sha256": "b797ba0aedf65c450fb57017767329177ee6e016faab7a0b747dc8c3539f1bba"
+    },
+    {
+      "variant": "normal",
+      "theme": "expressive",
+      "sha256": "56104cb957f425066a96a96c06a0a2aa0448037643f3c193daac5a0d07df0f28"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "multicolor",
+      "sha256": "957f5839dcd8d54250c2f79d0e6a2801e98d67212e3531dc37ec1e44d3eaab14"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "red",
+      "sha256": "d5c15607bbe1ee89b550d7547c00aa0076a817df76cb7fe7d2dade82be60d229"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "gold",
+      "sha256": "236289492fe6be6391ef6b04aeb90d120ba538c7153f9a39689abfdb58432efa"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "green",
+      "sha256": "28aa927c272e2ed9e6dd73aa083d0128a9a5c0990d740cd847726caac5dbf7f4"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "blue",
+      "sha256": "8a8fac0015a2cde7de79036ad90750402ecc4c5f13c286dd109d0d1756915656"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "orange",
+      "sha256": "03c52377961fd277d6271cf9c15387fd0a39b54ad00519920ac3566ed7ab4f3c"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "glass",
+      "sha256": "b9e8a1c6ccfd30f5f3d3c71edaa79375c07dde26d9627aaf4624b9bec0442dfd"
+    },
+    {
+      "variant": "fimdeano",
+      "theme": "expressive",
+      "sha256": "5badad1297fa390f616023d278be348d3e60c4f83ce9fa6f661f02b56c135624"
+    },
+    {
+      "variant": "basica",
+      "theme": "multicolor",
+      "sha256": "89b1247bc64c784513a560d4fa8b13f2eccae42e526bec2dfeb35a9f60cec002"
+    },
+    {
+      "variant": "basica",
+      "theme": "red",
+      "sha256": "ae009a169530820f97309047287a8c1908456923d6d5c68e1774dc888939de5b"
+    },
+    {
+      "variant": "basica",
+      "theme": "gold",
+      "sha256": "4973fbd8fbc43ec3e3ef43163bd649d6ea85b4d66f6793ae471e3c854c41c116"
+    },
+    {
+      "variant": "basica",
+      "theme": "green",
+      "sha256": "68cacdec9b1a50e498dd0b3122fca2ce8916370efc315908e96df733c3af4141"
+    },
+    {
+      "variant": "basica",
+      "theme": "blue",
+      "sha256": "5a59b430cce349eaeb38e48914756c528cf95b60204dff050f22b3a483cb3330"
+    },
+    {
+      "variant": "basica",
+      "theme": "orange",
+      "sha256": "0ad187fe2655db396c154efc291ab00738832e2dee254434a7d9419444270b82"
+    },
+    {
+      "variant": "basica",
+      "theme": "glass",
+      "sha256": "64ff505166f6848bccccbdcc31b08bc5919503f7a317d439a2951e734561d923"
+    },
+    {
+      "variant": "basica",
+      "theme": "expressive",
+      "sha256": "64e49c23b3a53e871cbaf0c32364d8c465f8e527c897e941cff7027ba081a2bd"
+    },
+    {
+      "variant": "horti",
+      "theme": "multicolor",
+      "sha256": "4a3c946dbe8e9b84fc2566600a0c187df596b334b06239c5c3fb52fcc8866016"
+    },
+    {
+      "variant": "horti",
+      "theme": "red",
+      "sha256": "9e200c4ad4c52f0a109bf266bc0359dcd38c2b2d8af7b0d62bf23c29f76cf6b3"
+    },
+    {
+      "variant": "horti",
+      "theme": "gold",
+      "sha256": "bc8ef2ab63e96a8d0adf6ff237fcfb31cfa0d31a99f4df19e7337e106ca641de"
+    },
+    {
+      "variant": "horti",
+      "theme": "green",
+      "sha256": "dedbbbabcf76eaa391fdfea073a5f6a5ae96f198dad06dcea71f6219a2258ca9"
+    },
+    {
+      "variant": "horti",
+      "theme": "blue",
+      "sha256": "9a681dd2e9b1325064f4af3d1956bebd6de598bac0ef94b184f4fb9a743d454b"
+    },
+    {
+      "variant": "horti",
+      "theme": "orange",
+      "sha256": "f88e7521170a456a8ede13bed1d4bbad28c42a089345db8067fe9d1f3645edc1"
+    },
+    {
+      "variant": "horti",
+      "theme": "glass",
+      "sha256": "f0af5d1ad321d93d5ded899fae17e0cfe6a7540b3d23547dd5461f16f5f5d12b"
+    },
+    {
+      "variant": "horti",
+      "theme": "expressive",
+      "sha256": "008f7c6ba364fdbfbf983aa515b71a498d1ff4c4129a5de2e9c3ccb4e7c819b6"
+    }
+  ]
+}

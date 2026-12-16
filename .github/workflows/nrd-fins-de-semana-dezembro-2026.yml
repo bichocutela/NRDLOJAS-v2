@@ -1,0 +1,35 @@
+name: Publicar Churrasco, Básica e Hortifruti de dezembro
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nrd-fins-de-semana-dezembro-2026.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nrd-appearance-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validar as 32 artes e publicar a agenda de dezembro
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node .github/data-jobs/fins-de-semana-dezembro-2026/publish.mjs publish
+      - name: Guardar cópia anterior e recibo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fins-de-semana-dezembro-2026
+          path: |
+            dezembro-appearance-before.json
+            dezembro-publication-result.json
+          retention-days: 30
+          if-no-files-found: ignore
