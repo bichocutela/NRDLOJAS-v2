@@ -1,0 +1,35 @@
+name: Publicar novas cenas Hortifruti em dezembro
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nrd-hortifruti-20261216-v2.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nrd-appearance-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validar 16 artes e atualizar 32 linhas exatas
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node .github/data-jobs/hortifruti-20261216-v2/publish.mjs publish
+      - name: Guardar cópia anterior e confirmação da publicação
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hortifruti-appearance-20261216-v2
+          path: |
+            hortifruti-appearance-before.json
+            hortifruti-publication-result.json
+          retention-days: 30
+          if-no-files-found: ignore

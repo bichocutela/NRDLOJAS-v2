@@ -1,0 +1,85 @@
+{
+  "commit": "1d0d825a97ae33e418ea65be94bca8046e54d6b7",
+  "assets": [
+    {
+      "variant": "regular",
+      "theme": "blue",
+      "sha256": "334d8f30174b9a6c90bd0ff5e35f3091e0e4c84c76e3f2cfc41ca2c61a42e574"
+    },
+    {
+      "variant": "regular",
+      "theme": "expressive",
+      "sha256": "f47ec7abda1ee2ac6383b44c043aa437918a39cd99e60385bb72126c4699e3e6"
+    },
+    {
+      "variant": "regular",
+      "theme": "glass",
+      "sha256": "4d182e6d08f32525d4776cd37d9b6a01470ef9af8d1f85de118a984308920e31"
+    },
+    {
+      "variant": "regular",
+      "theme": "gold",
+      "sha256": "5990352df25fee1cdf90d6789b6edf8aeb6b45a53bd2c07aec7c33db9828803c"
+    },
+    {
+      "variant": "regular",
+      "theme": "green",
+      "sha256": "6b91c04faa968e18e203bf475af081bef87649af31eb6073113998d04cf85afc"
+    },
+    {
+      "variant": "regular",
+      "theme": "multicolor",
+      "sha256": "1b6e592e573717d45b2a294e60e5c3e8bc889d3446c1ae1f180343a2f4694d46"
+    },
+    {
+      "variant": "regular",
+      "theme": "orange",
+      "sha256": "cdbd3e6c32c6ca744859f9f5d09ec507f17bdac3983716f92a7b5f68459fbb4a"
+    },
+    {
+      "variant": "regular",
+      "theme": "red",
+      "sha256": "cac34db4b0dd61ebf68ad18470f797061d232278b394a9220ff2805ad2bcceff"
+    },
+    {
+      "variant": "natal",
+      "theme": "blue",
+      "sha256": "0d39a2d5d45c6325213d42a943c81e61a3eefbc56c35dc6bded9d04dbcdfee16"
+    },
+    {
+      "variant": "natal",
+      "theme": "expressive",
+      "sha256": "47c76e604dc1356104efaa84efcce151dfac65d8d15faeb025c4dc3dd13b788d"
+    },
+    {
+      "variant": "natal",
+      "theme": "glass",
+      "sha256": "1fa5808ee6a7ff909523698173e960e377cb2140983cd9b4b1f2958e1012af24"
+    },
+    {
+      "variant": "natal",
+      "theme": "gold",
+      "sha256": "b355d2ec30ce513a278b5720236faf9ef5047a77ba1640dd304b0e7762b0fc18"
+    },
+    {
+      "variant": "natal",
+      "theme": "green",
+      "sha256": "43823f3d12c18583cc2a6ca1b7f6d5751a8bc46ed5e52ad735438a09b4324418"
+    },
+    {
+      "variant": "natal",
+      "theme": "multicolor",
+      "sha256": "64f696995f204aff2cb0781b23202dc325c043e10b285e3310288bbc472c1733"
+    },
+    {
+      "variant": "natal",
+      "theme": "orange",
+      "sha256": "e2adad8eff84537b727bb67ccfdcddb5530aaa40fe4533ce07ba9b835c07ae4b"
+    },
+    {
+      "variant": "natal",
+      "theme": "red",
+      "sha256": "93bc401e06b5b8b568d87bcb86134698a70a7c5ba55bd12bcf14d9493f214611"
+    }
+  ]
+}
