@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -41,13 +44,16 @@ import com.example.data.acp.AcpUnauthorized
 import com.example.data.acp.MasterCampaign
 import com.example.data.acp.MasterCampaignItem
 import com.example.data.acp.MasterCampaignPeriod
+import com.example.data.acp.MasterCampaignSort
 import com.example.data.acp.MasterCampaignSnapshot
+import com.example.data.acp.compareCampaignDates
 import com.example.data.acp.campaignSearchTerms
 import com.example.data.acp.campaignTitleDateMismatch
 import com.example.data.acp.exactMasterCampaignUid
 import com.example.data.acp.natalCampaignDate
 import com.example.data.acp.natalCampaignZone
 import com.example.data.acp.verifiedCampaignDate
+import com.example.data.promotions.strictImageEan
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -121,6 +127,8 @@ private fun AuthorizedAcpCampaignsPage(
     var denied by remember { mutableStateOf(false) }
     var data by remember { mutableStateOf<MasterCampaignSnapshot?>(null) }
     var filter by remember { mutableStateOf(MasterCampaignPeriod.CURRENT) }
+    var order by remember { mutableStateOf(MasterCampaignSort.RECENT) }
+    var orderMenu by remember { mutableStateOf(false) }
     var campaignQuery by remember { mutableStateOf("") }
     var productQuery by remember { mutableStateOf("") }
     var selectedCampaign by remember { mutableStateOf<MasterCampaign?>(null) }
@@ -174,13 +182,14 @@ private fun AuthorizedAcpCampaignsPage(
     val countsAndGroups = remember(snapshot, today) {
         snapshot?.campaigns.orEmpty().groupBy { it.period(today) }
     }
-    val visibleCampaigns = remember(countsAndGroups, filter, campaignQuery) {
+    val visibleCampaigns = remember(countsAndGroups, filter, campaignQuery, order) {
         val terms = campaignSearchTerms(campaignQuery)
         val campaigns = countsAndGroups[filter].orEmpty().filter { it.matches(terms) }
-        if (filter == MasterCampaignPeriod.CLOSED) {
-            campaigns.sortedByDescending { verifiedCampaignDate(it.endDate) }
-        } else {
-            campaigns.sortedWith(compareBy({ verifiedCampaignDate(it.startDate) ?: "9999" }, { it.name }))
+        fun dateOf(row: MasterCampaign) = if (filter == MasterCampaignPeriod.CLOSED) row.endDate else row.startDate
+        campaigns.sortedWith { a, b ->
+            compareCampaignDates(dateOf(a), dateOf(b), order).takeIf { it != 0 }
+                ?: a.name.compareTo(b.name, ignoreCase = true).takeIf { it != 0 }
+                ?: a.id.orEmpty().compareTo(b.id.orEmpty())
         }
     }
     val visibleProducts = remember(campaign, productQuery) {
@@ -252,9 +261,28 @@ private fun AuthorizedAcpCampaignsPage(
                         periods.forEach { period ->
                             FilterChip(
                                 selected = filter == period,
-                                onClick = { filter = period },
+                                onClick = {
+                                    filter = period
+                                    if (period == MasterCampaignPeriod.UPCOMING) order = MasterCampaignSort.FUTURE
+                                    else if (order == MasterCampaignSort.FUTURE) order = MasterCampaignSort.RECENT
+                                },
                                 label = { Text("${period.label} (${countsAndGroups[period]?.size ?: 0})") }
                             )
+                        }
+                    }
+                    Box {
+                        OutlinedButton(onClick = { orderMenu = true }) { Text("Ordem: ${order.label}") }
+                        DropdownMenu(expanded = orderMenu, onDismissRequest = { orderMenu = false }) {
+                            MasterCampaignSort.entries.forEach { choice ->
+                                DropdownMenuItem(
+                                    text = { Text(choice.label) },
+                                    onClick = {
+                                        order = choice
+                                        if (choice == MasterCampaignSort.FUTURE) filter = MasterCampaignPeriod.UPCOMING
+                                        orderMenu = false
+                                    }
+                                )
+                            }
                         }
                     }
                     OutlinedTextField(
@@ -326,7 +354,7 @@ private fun ProductOfferCard(offer: MasterCampaignItem) {
     val currency = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
     val number = NumberFormat.getNumberInstance(Locale("pt", "BR"))
     val identity = listOfNotNull(
-        offer.code?.let { "Código: $it" }, offer.ean?.let { "EAN: $it" }, offer.unit?.let { "Unidade: $it" }
+        offer.code?.let { "Código: $it" }, offer.ean?.let { if (strictImageEan(it) != null) "EAN: $it" else "Barras no ACP: $it" }, offer.unit?.let { "Unidade: $it" }
     )
     val benefits = buildList {
         offer.positiveAmount("clubPrice")?.let { add("Clube: ${currency.format(it)}") }
@@ -348,9 +376,14 @@ private fun ProductOfferCard(offer: MasterCampaignItem) {
     }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(offer.name, style = MaterialTheme.typography.titleSmall)
-            if (identity.isNotEmpty()) Text(identity.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
-            offer.characteristic?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CampaignProductPhoto(ean = offer.ean)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(offer.name, style = MaterialTheme.typography.titleSmall)
+                    if (identity.isNotEmpty()) Text(identity.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                    offer.characteristic?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
             offer.price?.let { Text("Preço nesta campanha: ${currency.format(it)}", fontWeight = FontWeight.SemiBold) }
             offer.previousPrice?.let { Text("Preço anterior: ${currency.format(it)}", style = MaterialTheme.typography.bodySmall) }
             if (offer.startDate != null || offer.endDate != null) {

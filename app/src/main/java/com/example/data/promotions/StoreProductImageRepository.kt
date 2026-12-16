@@ -28,7 +28,12 @@ internal class StoreProductImageRepository(
         var result = Lookup(null)
         var until = 0L
     }
-    private data class Identity(val code: String, val description: String, val barcode: String)
+    private data class Identity(
+        val code: String,
+        val description: String,
+        val barcode: String,
+        val exactEanOnly: Boolean = false
+    )
     private val entries = linkedMapOf<Identity, Entry>()
     private val indexGate = Mutex()
     private val authenticationGate = Mutex()
@@ -41,8 +46,17 @@ internal class StoreProductImageRepository(
         lookup(code, description, barcode).url
 
     /** No category filter: every visible category shares this cache and bounded request pool. */
-    suspend fun lookup(code: String, description: String = "", barcode: String = ""): Lookup = withContext(Dispatchers.IO) {
-        val key = Identity(code.trim(), description.trim(), barcode.trim())
+    suspend fun lookup(code: String, description: String = "", barcode: String = ""): Lookup =
+        lookup(Identity(code.trim(), description.trim(), barcode.trim()))
+
+    /** Campaign items must not fall back to an ERP code, name, or a differently formatted GTIN. */
+    suspend fun findExactEan(barcode: String?): String? {
+        val ean = strictImageEan(barcode) ?: return null
+        // Separate cache identity: a photo obtained by the flexible resolver cannot count as proof.
+        return lookup(Identity("", "", ean, exactEanOnly = true)).url
+    }
+
+    private suspend fun lookup(key: Identity): Lookup = withContext(Dispatchers.IO) {
         if (listOf(key.code, key.barcode).none { it.matches(Regex("[0-9]{1,30}")) } &&
             key.description.isBlank()) return@withContext Lookup(null)
         val entry = indexGate.withLock {
@@ -97,6 +111,11 @@ internal class StoreProductImageRepository(
         .header("Accept", "application/json").header("DomainKey", DOMAIN).header("OrganizationId", "52")
 
     private suspend fun resolve(identity: Identity): Lookup {
+        if (identity.exactEanOnly) {
+            val ean = identity.barcode
+            val matches = search(ean).filter { it.optString("codigo_barras").trim() == ean }
+            return Lookup(photo(matches), ean = ean.takeIf { matches.size == 1 })
+        }
         val records = mutableListOf<JSONObject>()
         var verifiedEan: String? = null
         fun verifiedBarcode(matches: List<JSONObject>): String? = matches.singleOrNull()
@@ -217,4 +236,9 @@ internal class StoreProductImageRepository(
         private const val IMAGE_BASE = "https://produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com"
         val shared by lazy { StoreProductImageRepository() }
     }
+}
+
+/** Only genuine EAN-8/EAN-13 input. Never repair a checksum or derive a code from another field. */
+internal fun strictImageEan(barcode: String?): String? = barcode?.trim()?.takeIf {
+    it.length in setOf(8, 13) && it.any { digit -> digit in '1'..'9' } && Gtin.valid(it)
 }

@@ -292,4 +292,63 @@ class StoreProductImageRepositoryTest {
         val result = repository.lookup("2021000", barcode = "0$ean")
         assertTrue(result.url.orEmpty().endsWith("/$photo"))
     }
+
+    @Test fun exactCampaignEanRequestsOnlyOneBarcodeAndSharesItsCachedPhoto() = runBlocking {
+        val ean = "7896004009025"
+        val terms = mutableListOf<String>()
+        val repository = StoreProductImageRepository(client { request ->
+            if (request.method == "POST") 200 to """{"data":"$session"}"""
+            else {
+                terms += request.url.pathSegments[request.url.pathSegments.lastIndex - 1]
+                200 to catalog("""{"codigo_barras":"$ean","descricao":"Panettone","imagem":"$photo"}""")
+            }
+        })
+        assertTrue(List(6) { async { repository.findExactEan(ean) } }.awaitAll().all {
+            it == "https://produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com/250x250/$photo"
+        })
+        assertEquals(listOf(ean), terms)
+    }
+
+    @Test fun exactCampaignEanDoesNotUsePaddedBarcodesOrErpCodeMatches() = runBlocking {
+        val ean = "7896004009025"
+        val terms = mutableListOf<String>()
+        val repository = StoreProductImageRepository(client { request ->
+            if (request.method == "POST") 200 to """{"data":"$session"}"""
+            else {
+                terms += request.url.pathSegments[request.url.pathSegments.lastIndex - 1]
+                200 to catalog("""{"codigo_erp":"$ean","codigo_barras":"0$ean","imagem":"$photo"}""")
+            }
+        })
+        // A flexible cache entry cannot satisfy the stricter campaign request.
+        assertNotNull(repository.find(ean))
+        assertNull(repository.findExactEan(ean))
+        assertNull(repository.findExactEan(ean))
+        assertEquals(listOf(ean, ean), terms)
+    }
+
+    @Test fun exactCampaignEanRejectsAmbiguousRowsAndUnsafeImageNames() = runBlocking {
+        val ean = "7896004009025"
+        val match = """{"codigo_barras":"$ean","imagem":"$photo"}"""
+        for (rows in listOf("$match,$match", """{"codigo_barras":"$ean","imagem":"../other.jpg"}""")) {
+            val repository = StoreProductImageRepository(client { request ->
+                200 to if (request.method == "POST") """{"data":"$session"}""" else catalog(rows)
+            })
+            assertNull(repository.findExactEan(ean))
+        }
+    }
+
+    @Test fun missingInvalidAndUpcCampaignBarcodesNeverReachProvider() = runBlocking {
+        var requests = 0
+        val repository = StoreProductImageRepository(client {
+            requests++
+            200 to catalog("")
+        })
+        for (value in listOf(null, "", "00000000", "0000000000000", "2014098001", "036000291452",
+            "07896004009025", "7896004009024", "7896004009025/..")) {
+            assertNull(repository.findExactEan(value))
+        }
+        assertEquals(0, requests)
+        assertEquals("96385074", strictImageEan("96385074"))
+        assertEquals("7896004009025", strictImageEan(" 7896004009025 "))
+    }
 }

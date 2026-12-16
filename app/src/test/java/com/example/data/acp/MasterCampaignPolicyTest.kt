@@ -48,6 +48,16 @@ class MasterCampaignPolicyTest {
         assertFalse(campaignTitleDateMismatch("Campanha Especial", "2026-12-21", "2026-12-22"))
     }
 
+    @Test fun dateOrderIsChronologicalWithUnconfirmedDatesLast() {
+        val dates = listOf(null, "2027-01-02", "2026-12-18", "2026-12-31")
+        val chronological = listOf("2026-12-18", "2026-12-31", "2027-01-02", null)
+        for (order in listOf(MasterCampaignSort.OLD, MasterCampaignSort.FUTURE)) {
+            assertEquals(chronological, dates.sortedWith { a,b -> compareCampaignDates(a,b,order) })
+        }
+        assertEquals(listOf("2027-01-02", "2026-12-31", "2026-12-18", null),
+            dates.sortedWith { a,b -> compareCampaignDates(a,b,MasterCampaignSort.RECENT) })
+    }
+
     @Test fun onlyExactMestreCanEnterMasterPanelWrapper() {
         assertEquals("owner", exactMasterCampaignUid(" Mestre@nrdlojas.com ", "owner"))
         assertNull(exactMasterCampaignUid("mestre@usuarios.nrdlojas.com", "owner"))
