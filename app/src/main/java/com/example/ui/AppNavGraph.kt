@@ -60,6 +60,8 @@ import com.example.ui.theme.expressiveShadow
 import com.example.data.RemoteHomeSettings
 import com.example.data.FirebaseService
 import com.example.data.avaria.avariaOwnerForSession
+import com.example.data.acp.campaignsOwnerForSession
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.example.entrypoints.NrdQuickAction
 
 private const val ADMIN_LOGIN_TIMEOUT_MS = 45_000L
@@ -133,6 +135,11 @@ fun AppNavGraph(
         return avariaOwnerForSession(isLoggedIn, user?.email, user?.uid, access.avariaOwnerUid)
     }
     val avariaOwnerUid = currentAvariaOwnerUid()
+    fun currentCampaignsOwnerUid(): String? {
+        val user = firebaseAuth.currentUser
+        return campaignsOwnerForSession(isLoggedIn, user?.email, user?.uid, access.campaignsOwnerUid)
+    }
+    val campaignsOwnerUid = currentCampaignsOwnerUid()
     val glassSoftStyle = LocalGlassSoftStyle.current
     val expressiveStyle = LocalExpressiveStyle.current
     val screenProfile = rememberNrdScreenProfile()
@@ -370,6 +377,10 @@ fun AppNavGraph(
                         scope.launch { drawerState.close() }
                         navController.navigate(if (userRole == "mestre") "mestre" else "admin")
                     },
+                    onGoToCampaigns = if (campaignsOwnerUid != null) ({
+                        navController.navigate("acp_campaigns") { launchSingleTop = true }
+                        scope.launch { drawerState.close() }
+                    }) else null,
                     onGoToAvaria = if (avariaOwnerUid != null) ({
                         navController.navigate("avaria_cft") { launchSingleTop = true }
                         scope.launch { drawerState.close() }
@@ -422,6 +433,22 @@ fun AppNavGraph(
                             navController.navigate("mestre/banner/$themeKey") { launchSingleTop = true }
                         }
                     )
+                }
+                composable("acp_campaigns") {
+                    RestrictedRoute(access.loading && campaignsOwnerUid == null, campaignsOwnerUid != null, {
+                        navController.navigateToSearch()
+                    }) {
+                        campaignsOwnerUid?.let { ownerUid ->
+                            key(ownerUid) {
+                                AcpCampaignsDrawerDestination(
+                                    uid = ownerUid,
+                                    mayAccess = { currentCampaignsOwnerUid() == ownerUid },
+                                    showDiagnostics = managementRoleForEmail(firebaseAuth.currentUser?.email) == "mestre",
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                        }
+                    }
                 }
                 composable("avaria_cft") {
                     RestrictedRoute(access.loading && avariaOwnerUid == null, avariaOwnerUid != null, {
@@ -952,7 +979,8 @@ fun LoginDrawerContent(
     onGoToAcp: () -> Unit = {},
     showTraining: Boolean = false,
     onGoToTraining: () -> Unit = {},
-    onGoToAvaria: (() -> Unit)? = null
+    onGoToAvaria: (() -> Unit)? = null,
+    onGoToCampaigns: (() -> Unit)? = null
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -1274,6 +1302,10 @@ fun LoginDrawerContent(
             onClick = onGoToPromotions
         )
         Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
+        if (isLoggedIn && onGoToCampaigns != null) {
+            DrawerActionButton(label = "Campanhas", icon = Icons.Default.LocalOffer, onClick = onGoToCampaigns)
+            Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
+        }
         if (showFlyers) DrawerActionButton(label = "Encartes", icon = Icons.Default.MenuBook, onClick = onGoToEncartes)
         Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         Row(
@@ -1542,4 +1574,18 @@ private fun RestrictedRoute(loading: Boolean, allowed: Boolean, onDenied: () -> 
     if (loading) { CircularProgressIndicator() }
     else if (allowed) content()
     else LaunchedEffect(Unit) { onDenied() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AcpCampaignsDrawerDestination(
+    uid: String, mayAccess: () -> Boolean, showDiagnostics: Boolean, onBack: () -> Unit
+) {
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Campanhas") }, navigationIcon = {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
+        })
+    }) { padding ->
+        AcpCampaignsPage(uid, mayAccess, showDiagnostics, Modifier.padding(padding).fillMaxSize())
+    }
 }

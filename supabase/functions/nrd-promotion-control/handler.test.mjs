@@ -150,3 +150,50 @@ test('only Mestre can change the account’s Avaria checkbox; legacy writes do n
  assert.equal(record.avaria,false);
  assert.equal(record.enabled,false);
 });
+
+test('Campanhas stays private for registered users regardless of public settings and Admin independently',async()=>{
+ const identities={admin:{uid:'admin',email:'admin@nrdlojas.com'},staff:{uid:'staff',email:'one@usuarios.nrdlojas.com',authTime:7}};
+ let adminGrant={},memberGrant={enabled:true,campaigns:true},publicSettings={publicAccess:true,tabAudience:{campaigns:'all'}};
+ const auth=createControlAuthorizer({
+  verify:async t=>identities[t],
+  document:async path=>encodeFields(path==='config/admin_feature_access'?adminGrant:
+   path==='access_sessions/staff'?{deviceHash:'digest',authTime:7}:path==='config/restricted_access'?publicSettings:memberGrant),
+  hash:async token=>token.startsWith('a')?'digest':'wrong'
+ });
+ const invoke=(token,device)=>auth(req({}, {...(token?{'x-firebase-token':token}:{}),...(device?{'x-device-session':device}:{})}));
+ assert.equal((await invoke()).campaigns,false);
+ let admin=await invoke('admin');
+ assert.equal(admin.campaigns,false);assert.equal(admin.prices,true);assert.equal(admin.promotions,true);
+ adminGrant={campaigns:true};
+ admin=await invoke('admin');
+ assert.equal(admin.campaigns,true);assert.equal(admin.campaignsOwnerUid,'admin');
+ assert.equal((await invoke('staff')).campaigns,false);
+ assert.equal((await invoke('staff','b'.repeat(64))).campaigns,false);
+ const staff=await invoke('staff','a'.repeat(64));
+ assert.equal(staff.campaigns,true);assert.equal(staff.campaignsOwnerUid,'staff');
+ memberGrant={enabled:true};assert.equal((await invoke('staff','a'.repeat(64))).campaigns,false);
+ memberGrant={enabled:false,campaigns:true};assert.equal((await invoke('staff','a'.repeat(64))).campaigns,false);
+});
+
+test('Mestre can manage protected Admin Campanhas without exposing an editable registered account',async()=>{
+ const documents=new ControlDocuments({});
+ const config='config/admin_feature_access';
+ let data={};
+ documents.get=async path=>path===config?{fields:encodeFields(data),version:5}:null;
+ documents.list=async()=>[{path:'restricted_access/staff',fields:encodeFields({login:'staff',campaigns:true})}];
+ documents.write=async (path,fields)=>{assert.equal(path,config);data={...data,...decodeFields(fields)};return {version:6};};
+ const verify=async token=>({master:{uid:'master',email:'mestre@nrdlojas.com'},admin:{uid:'admin',email:'admin@nrdlojas.com'}}[token]??null);
+ const handler=createControlHandler({verify,authorize,documents});
+ const send=(token,body)=>handler(req(body,{'x-firebase-token':token}));
+ const grant={operation:'write',path:config,data:{campaigns:true},merge:true};
+ const initial=await (await send('master',{operation:'list'})).json();
+ assert.deepEqual(initial,{items:[{uid:'staff',login:'staff',campaigns:true}],adminFeatures:{campaigns:false}});
+ assert.equal((await send('admin',grant)).status,403);
+ assert.equal((await send('admin',{operation:'read',path:config})).status,403);
+ assert.equal((await send('master',{...grant,data:{avaria:false,campaigns:true}})).status,400);
+ assert.equal((await send('master',{...grant,path:'config/restricted_access',data:{tabAudience:{campaigns:'all'}}})).status,400);
+ assert.equal((await send('master',grant)).status,200);
+ assert.equal((await (await send('master',{operation:'list'})).json()).adminFeatures.campaigns,true);
+ assert.equal((await send('master',{...grant,data:{campaigns:false}})).status,200);
+ assert.equal(data.campaigns,false);
+});

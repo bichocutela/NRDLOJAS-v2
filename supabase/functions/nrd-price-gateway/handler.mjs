@@ -64,7 +64,7 @@ export function clean(value, depth = 0) {
 export function validate(input) {
   if (!input || Array.isArray(input) || typeof input !== 'object') return false;
   if (validSync(input)) return true;
-  if (['access','provider_status','health','health_promotions','health_sync','health_categories','health_catalog','health_search','promotion_tick'].includes(input.operation)) return Object.keys(input).length === 1;
+  if (['access','provider_status','health','health_promotions','health_sync','health_categories','health_catalog','health_search','promotion_tick','master_campaigns_snapshot','master_campaigns_tick'].includes(input.operation)) return Object.keys(input).length === 1;
   if (Object.keys(input).some(k => !['path','parameters'].includes(k)) || !routes.has(input.path) || !Array.isArray(input.parameters) || input.parameters.length > 24) return false;
   if (input.path === "Promotion/all" && input.parameters.some(pair => !["pageSize","pageIndex"].includes(pair?.[0]))) return false;
   const seen = new Set();
@@ -84,7 +84,7 @@ export function validate(input) {
 export function createHandler({authorize, credentials, fetcher = fetch, enrichPromotions = async items => items,
   promotionSync = null, catalogLoader = null, catalogLookup = null, catalogMinScore = 0.86, catalogCacheTtlMs = 15 * 60_000,
   background = work => { void work.catch(() => {}); }, catalogSearchBudgetMs = 75,
-  provider = 'legacy', providerSettings = async () => ({}), acpTechClient = null}) {
+  provider = 'legacy', providerSettings = async () => ({}), acpTechClient = null, masterCampaigns = null}) {
   const catalogDelivery = {background, budgetMs:catalogSearchBudgetMs};
   // ACP session shared only inside this server instance. Login is serialized, not per product.
   let session = null, sessionAt = 0, signingIn = null, sessionRevision;
@@ -288,11 +288,30 @@ export function createHandler({authorize, credentials, fetcher = fetch, enrichPr
     try { input = await boundedJson(req,2_000_000); } catch { return reply(400,{error:'INVALID_REQUEST'}); }
     if (!validate(input)) return reply(400,{error:'INVALID_REQUEST'});
     if (identity.promotionsOnly && !['access','promotion_status','promotion_sync','promotion_refresh'].includes(input.operation) && input.path !== 'Promotion/all') return reply(403,{error:'ACCESS_DENIED'});
-    if (identity.scheduler && input.operation !== 'promotion_tick') return reply(403,{error:'ACCESS_DENIED'});
+    if (identity.scheduler && !['promotion_tick','master_campaigns_tick'].includes(input.operation)) return reply(403,{error:'ACCESS_DENIED'});
+    if (req.headers.get('x-nrd-scope') === 'campaigns' && input.operation !== 'master_campaigns_snapshot')
+      return reply(403,{error:'ACCESS_DENIED'});
     if (input.operation === 'promotion_tick' && !identity.scheduler) return reply(403,{error:'ACCESS_DENIED'});
     // CI may exercise exactly one fixed read to validate migration readiness, never arbitrary queries.
     if (identity.probe && !['health','health_promotions','health_sync','health_categories','health_catalog','health_search'].includes(input.operation)) return reply(403,{error:'ACCESS_DENIED'});
     if (['health','health_promotions','health_sync','health_categories','health_catalog','health_search'].includes(input.operation) && !identity.probe) return reply(403,{error:'ACCESS_DENIED'});
+    if (input.operation === 'master_campaigns_snapshot' || input.operation === 'master_campaigns_tick') {
+      const tick = input.operation === 'master_campaigns_tick';
+      if (tick ? !identity.scheduler : (!identity.master && identity.campaigns !== true)) return reply(403,{error:'ACCESS_DENIED'});
+      try {
+        const data = tick ? await masterCampaigns?.tick() : await masterCampaigns?.snapshot();
+        if (!data) return reply(tick ? 409 : 503,{error:tick ? 'CAMPAIGNS_SYNC_BUSY' : 'CAMPAIGNS_NOT_READY'});
+        if (!tick && !identity.master) {
+          // Grant holders can consult campaigns, not see internal change/audit logs.
+          return reply(200,{campaigns:data.campaigns,checkedAt:data.checkedAt,stale:data.stale});
+        }
+        return reply(200,data);
+      } catch (error) {
+        const code = /^[A-Z0-9_]+$/.test(String(error?.message ?? '')) ? error.message : 'CAMPAIGNS_UNAVAILABLE';
+        console.warn('ACPTECH_CAMPAIGNS_SYNC',code);
+        return reply(503,{error:'CAMPAIGNS_UNAVAILABLE'});
+      }
+    }
     if (masterRoutes.has(input.path) && !identity.master) return reply(403,{error:'ACCESS_DENIED'});
     if (input.operation === 'provider_status') {
       if (!identity.master) return reply(403,{error:'ACCESS_DENIED'});

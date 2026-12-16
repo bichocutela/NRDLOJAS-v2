@@ -44,6 +44,9 @@ internal class AcpGatewayClient(
         })
     )
 
+    suspend fun masterCampaignsSnapshot(): JSONObject =
+        execute(JSONObject().put("operation", "master_campaigns_snapshot"))
+
     suspend fun promotionStatus(): JSONObject = execute(JSONObject().put("operation", "promotion_status"))
 
     suspend fun promotionSync(revision: String, manifest: JSONArray): JSONObject = execute(
@@ -55,6 +58,7 @@ internal class AcpGatewayClient(
     )
 
     private suspend fun execute(payload: JSONObject): JSONObject {
+        val masterCampaigns = payload.optString("operation") == "master_campaigns_snapshot"
         val deviceToken = deviceTokenProvider()
         val token = tokenProvider()
         return withContext(Dispatchers.IO) {
@@ -63,7 +67,8 @@ internal class AcpGatewayClient(
                 .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .header("Accept", "application/json")
                 .apply {
-                    if (promotionsOnly) header("x-nrd-scope", "promotions")
+                    if (masterCampaigns) header("x-nrd-scope", "campaigns")
+                    else if (promotionsOnly) header("x-nrd-scope", "promotions")
                     if (apiKey.isNotBlank()) header("apikey", apiKey)
                     if (!deviceToken.isNullOrBlank()) header("x-device-session", deviceToken)
                     if (!token.isNullOrBlank()) header("x-firebase-token", token)
@@ -71,12 +76,12 @@ internal class AcpGatewayClient(
             val requestClient = if (promotionsOnly && payload.optString("operation").startsWith("promotion_"))
                 client.newBuilder().readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
             else client
-            requestJson(requestClient, request)
+            requestJson(requestClient, request, masterCampaigns)
         }
     }
 
     /** Release AcpApi's session queue as soon as a superseded search is cancelled. */
-    private suspend fun requestJson(requestClient: OkHttpClient, request: Request): JSONObject =
+    private suspend fun requestJson(requestClient: OkHttpClient, request: Request, masterCampaigns: Boolean): JSONObject =
         suspendCancellableCoroutine { continuation ->
             val call = requestClient.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
@@ -86,7 +91,7 @@ internal class AcpGatewayClient(
                 }
                 override fun onResponse(call: Call, response: Response) {
                     try {
-                        val result = parseResponse(response)
+                        val result = parseResponse(response, masterCampaigns)
                         if (continuation.isActive) continuation.resume(result)
                     } catch (failure: Exception) {
                         if (continuation.isActive) continuation.resumeWithException(failure)
@@ -95,10 +100,10 @@ internal class AcpGatewayClient(
             })
         }
 
-    private fun parseResponse(response: Response): JSONObject = response.use {
+    private fun parseResponse(response: Response, masterCampaigns: Boolean): JSONObject = response.use {
         when (response.code) {
             401 -> throw AcpUnauthorized()
-            403 -> throw AcpFailure(if (promotionsOnly) "Peça ao Mestre para liberar seu acesso às promoções." else "Peça ao Mestre para liberar seu acesso à consulta de preços.")
+            403 -> if (masterCampaigns) throw AcpUnauthorized() else throw AcpFailure(if (promotionsOnly) "Peça ao Mestre para liberar seu acesso às promoções." else "Peça ao Mestre para liberar seu acesso à consulta de preços.")
             429 -> throw AcpFailure("O serviço atingiu o limite temporário de consultas. Tente novamente mais tarde.")
             503 -> throw AcpFailure("O serviço de consulta está temporariamente indisponível. Tente novamente mais tarde.")
         }

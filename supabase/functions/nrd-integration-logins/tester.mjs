@@ -11,11 +11,13 @@ export function createLoginTester({ fetcher = fetch, acpTechConfig = {} } = {}) 
       if (!Number.isSafeInteger(preferred?.id) || preferred.id <= 0) throw new Error('LOGIN_TEST_FAILED');
       return;
     }
-    const tech = provider === 'acptech';
+    if (provider === 'acptech') {
+      const client = createAcpTechClient({fetcher,boundedJson,credentials:()=>candidate,config:acpTechConfig});
+      await client.testMasterCampaignAccess();
+      return;
+    }
     const handler = createHandler({ authorize: async () => ({ allowed: true, probe: true }),
-      credentials: () => candidate, fetcher, provider: tech ? 'acptech' : 'legacy',
-      providerSettings: async () => ({ legacyEnabled: !tech, acpTechEnabled: tech, primary: tech ? 'acptech' : 'legacy' }),
-      acpTechClient: tech ? createAcpTechClient({ fetcher, boundedJson, credentials: () => candidate, config: acpTechConfig }) : null });
+      credentials: () => candidate, fetcher, provider: 'legacy' });
     const response = await handler(new Request('https://nrd.internal/login-test', {
       method: 'POST', body: JSON.stringify({ operation: 'health' }) }));
     if (!response.ok || (await response.json())?.ok !== true) throw new Error('LOGIN_TEST_FAILED');

@@ -25,11 +25,11 @@ import kotlinx.coroutines.sync.withLock
 import java.security.SecureRandom
 import java.io.File
 
-data class RestrictedAccess(val loading: Boolean = false, val enabled: Boolean = false, val profile: Boolean = false, val promotions: Boolean = false, val flyers: Boolean = false, val prices: Boolean = false, val stores: Boolean = false, val publicAccess: Boolean = false, val publicLoading: Boolean = true, val avariaOwnerUid: String? = null)
+data class RestrictedAccess(val loading: Boolean = false, val enabled: Boolean = false, val profile: Boolean = false, val promotions: Boolean = false, val flyers: Boolean = false, val prices: Boolean = false, val stores: Boolean = false, val publicAccess: Boolean = false, val publicLoading: Boolean = true, val avariaOwnerUid: String? = null, val campaignsOwnerUid: String? = null)
 
-data class AccessAccount(val uid: String, val login: String, val enabled: Boolean, val profile: Boolean, val promotions: Boolean, val flyers: Boolean, val prices: Boolean, val stores: Boolean, val avaria: Boolean = false)
+data class AccessAccount(val uid: String, val login: String, val enabled: Boolean, val profile: Boolean, val promotions: Boolean, val flyers: Boolean, val prices: Boolean, val stores: Boolean, val avaria: Boolean = false, val campaigns: Boolean = false)
 data class TabAudience(val profile: String = "vip", val promotions: String = "vip", val flyers: String = "all", val prices: String = "vip", val stores: String = "all")
-data class AccessHistory(val loading: Boolean = true, val accounts: List<AccessAccount> = emptyList(), val error: String? = null)
+data class AccessHistory(val loading: Boolean = true, val accounts: List<AccessAccount> = emptyList(), val error: String? = null, val adminCampaigns: Boolean = false)
 
 object RestrictedAccessRepository {
     private val accountClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -103,20 +103,26 @@ object RestrictedAccessRepository {
     fun observeAccounts() = flow {
         while (true) {
             try {
-                val items = PromotionControlClient.request(JSONObject().put("operation", "list")).getJSONArray("items")
+                val result = PromotionControlClient.request(JSONObject().put("operation", "list"))
+                val items = result.getJSONArray("items")
                 emit(AccessHistory(loading = false, accounts = (0 until items.length()).map { index ->
                     val item = items.getJSONObject(index)
-                    AccessAccount(item.getString("uid"), item.optString("login"), item.optBoolean("enabled"), item.optBoolean("profile"), item.optBoolean("promotions"), item.optBoolean("flyers"), item.optBoolean("prices"), item.optBoolean("stores"), item.opt("avaria") == true)
-                }.sortedBy { it.login }))
+                    AccessAccount(item.getString("uid"), item.optString("login"), item.optBoolean("enabled"), item.optBoolean("profile"), item.optBoolean("promotions"), item.optBoolean("flyers"), item.optBoolean("prices"), item.optBoolean("stores"), item.opt("avaria") == true, item.opt("campaigns") == true)
+                }.sortedBy { it.login }, adminCampaigns = result.optJSONObject("adminFeatures")?.opt("campaigns") == true))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { emit(AccessHistory(loading = false, error = "Não foi possível carregar os cadastros. Verifique a conexão.")) }
             delay(30_000)
         }
     }
 
-    suspend fun updatePermissions(uid: String, profile: Boolean, promotions: Boolean, flyers: Boolean, prices: Boolean, stores: Boolean, avaria: Boolean = false) {
+    suspend fun updatePermissions(uid: String, profile: Boolean, promotions: Boolean, flyers: Boolean, prices: Boolean, stores: Boolean, avaria: Boolean = false, campaigns: Boolean = false) {
         check(FirebaseAuth.getInstance().currentUser?.email == "mestre@nrdlojas.com") { "Acesso exclusivo do Mestre." }
-        PromotionControlClient.write("restricted_access/$uid", mapOf("enabled" to (profile || promotions || flyers || prices || stores || avaria), "profile" to profile, "promotions" to promotions, "flyers" to flyers, "prices" to prices, "stores" to stores, "avaria" to avaria), merge = true)
+        PromotionControlClient.write("restricted_access/$uid", mapOf("enabled" to (profile || promotions || flyers || prices || stores || avaria || campaigns), "profile" to profile, "promotions" to promotions, "flyers" to flyers, "prices" to prices, "stores" to stores, "avaria" to avaria, "campaigns" to campaigns), merge = true)
+    }
+
+    suspend fun updateAdminCampaigns(enabled: Boolean) {
+        check(FirebaseAuth.getInstance().currentUser?.email == "mestre@nrdlojas.com") { "Acesso exclusivo do Mestre." }
+        PromotionControlClient.write("config/admin_feature_access", mapOf("campaigns" to enabled), merge = true)
     }
 
     suspend fun updateAccount(uid: String, login: String, password: String) {
@@ -195,6 +201,7 @@ object RestrictedAccessRepository {
             if (it.currentUser == null) verifiedSessionUid = null
             job?.cancel()
             job = launch {
+                if (isManagementAccount(auth.currentUser?.email)) trySend(managementAccess())
                 while (true) {
                     trySend(current())
                     delay(30_000)
@@ -224,23 +231,33 @@ object RestrictedAccessRepository {
         fun value(key: String) = if (tabs.has(key)) if (tabs.optString(key) == "all") "all" else "vip" else if (key == "flyers") "all" else "vip"
         return TabAudience(value("profile"), value("promotions"), value("flyers"), value("prices"), if (tabs.has("stores")) value("stores") else "all")
     }
+    private fun managementAccess() = RestrictedAccess(
+        enabled = true, profile = true, promotions = true, flyers = true, prices = true, stores = true
+    )
+
     suspend fun current(): RestrictedAccess {
-        if (isManagementAccount(FirebaseAuth.getInstance().currentUser?.email)) return RestrictedAccess(enabled = true, profile = true, promotions = true, flyers = true, prices = true, stores = true)
+        val auth = FirebaseAuth.getInstance()
+        val user = auth.currentUser
+        val roleEmail = user?.email?.trim()?.lowercase(Locale.ROOT)
+        val admin = roleEmail == "admin@nrdlojas.com"
+        if (isManagementAccount(roleEmail) && !admin) return managementAccess()
         return try {
             val data = PromotionControlClient.request(JSONObject().put("operation", "access"))
-            RestrictedAccess(enabled = data.optBoolean("enabled"), profile = data.optBoolean("profile"), promotions = data.optBoolean("promotions"), flyers = data.optBoolean("flyers"), prices = data.optBoolean("prices"), stores = data.optBoolean("stores"), publicAccess = data.optBoolean("publicAccess"), publicLoading = false,
-                avariaOwnerUid = data.optString("avariaOwnerUid", "").takeIf {
-                    data.opt("avaria") == true && it.isNotBlank() && FirebaseAuth.getInstance().currentUser?.uid == it
-                })
+            fun owner(field: String): String? = data.optString("${field}OwnerUid", "").takeIf {
+                data.opt(field) == true && it.isNotBlank() && user?.uid == it && auth.currentUser?.uid == it
+            }
+            if (admin) managementAccess().copy(campaignsOwnerUid = owner("campaigns"))
+            else RestrictedAccess(enabled = data.optBoolean("enabled"), profile = data.optBoolean("profile"), promotions = data.optBoolean("promotions"), flyers = data.optBoolean("flyers"), prices = data.optBoolean("prices"), stores = data.optBoolean("stores"), publicAccess = data.optBoolean("publicAccess"), publicLoading = false,
+                avariaOwnerUid = owner("avaria"), campaignsOwnerUid = owner("campaigns"))
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { RestrictedAccess(publicLoading = false) }
+        catch (_: Exception) { if (admin) managementAccess() else RestrictedAccess(publicLoading = false) }
     }
-    suspend fun create(login: String, password: String, profile: Boolean, promotions: Boolean, flyers: Boolean, prices: Boolean, stores: Boolean, avaria: Boolean = false) {
+    suspend fun create(login: String, password: String, profile: Boolean, promotions: Boolean, flyers: Boolean, prices: Boolean, stores: Boolean, avaria: Boolean = false, campaigns: Boolean = false) {
         check(FirebaseAuth.getInstance().currentUser?.email == "mestre@nrdlojas.com") { "Acesso exclusivo do Mestre." }
         val email = loginEmail(login)
         require(!email.endsWith("@nrdlojas.com")) { "Esse login está reservado." }
         require(password.length >= 8) { "A senha deve ter pelo menos 8 caracteres." }
-        require(profile || promotions || flyers || prices || stores || avaria) { "Selecione pelo menos uma aba." }
+        require(profile || promotions || flyers || prices || stores || avaria || campaigns) { "Selecione pelo menos uma aba." }
         val base = FirebaseApp.getInstance()
         val secondary = FirebaseApp.initializeApp(base.applicationContext, base.options, "account-${UUID.randomUUID()}")
         val auth = FirebaseAuth.getInstance(secondary)
@@ -249,7 +266,7 @@ object RestrictedAccessRepository {
             try {
                 PromotionControlClient.write("restricted_access/${user.uid}", mapOf(
                     "login" to login.trim().lowercase(Locale.ROOT), "enabled" to true,
-                    "profile" to profile, "promotions" to promotions, "flyers" to flyers, "prices" to prices, "stores" to stores, "avaria" to avaria
+                    "profile" to profile, "promotions" to promotions, "flyers" to flyers, "prices" to prices, "stores" to stores, "avaria" to avaria, "campaigns" to campaigns
                 ))
             } catch (error: Exception) { runCatching { user.delete().await() }; throw error }
         } finally { auth.signOut(); secondary.delete() }

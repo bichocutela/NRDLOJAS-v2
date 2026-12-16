@@ -97,6 +97,7 @@ private data class PendingDefaultBannerChange(
 private enum class MestrePanelPage(val title: String) {
     DASHBOARD("Painel Mestre"),
     SUGGESTIONS("Pendências"),
+    CAMPAIGNS("Campanhas"),
     CONTENT("Conteúdo e catálogo"),
     CATEGORIES("Categorias"),
     SETTINGS("Configuração do aplicativo"),
@@ -525,7 +526,9 @@ fun MestreScreen(
             )
         }
     ) { innerPadding ->
-        Column(
+        if (currentPage == MestrePanelPage.CAMPAIGNS) {
+            MestreCampaignsScreen(Modifier.padding(innerPadding).fillMaxSize())
+        } else Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
@@ -541,6 +544,11 @@ fun MestreScreen(
                 Spacer(Modifier.height(12.dp))
             }
             if (currentPage == MestrePanelPage.DASHBOARD) {
+                FilledTonalButton(
+                    onClick = { openPage(MestrePanelPage.CAMPAIGNS) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Campanhas") }
+                Spacer(Modifier.height(12.dp))
                 MestreDashboardOverview(
                     pendingSuggestions = suggestions.count { it.status == com.example.data.ProductSuggestion.STATUS_PENDING },
                     productCount = allProducts.size,

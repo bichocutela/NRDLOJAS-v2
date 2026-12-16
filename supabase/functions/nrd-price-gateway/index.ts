@@ -10,6 +10,7 @@ import { ReadCache } from './read-cache.mjs';
 import { createCategorizer } from './categories.mjs';
 import { createAuthorizer } from './access.mjs';
 import { createLiveCatalogLookup } from './catalog-live.mjs';
+import { createMasterCampaigns } from './master-campaigns.mjs';
 import { createAcpTechClient } from './acptech-client.mjs';
 import { createIntegrationLogins } from '../_shared/integration-logins.mjs';
 const project = 'appcodigo-7f245';
@@ -140,6 +141,7 @@ const handler = createHandler({
   credentials: providerCredentials,
   provider,
   providerSettings: getProviderSettings,
-  acpTechClient
+  acpTechClient,
+  masterCampaigns: createMasterCampaigns({cache:serverCache,load:() => acpTechClient.masterCampaigns()})
 });
 Deno.serve(withBrowserCors(handler));
