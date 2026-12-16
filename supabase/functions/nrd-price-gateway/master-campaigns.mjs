@@ -33,7 +33,7 @@ export function shapeCampaigns(campaignRows, itemRows) {
     byId.set(id, {id, sourceCode:text(row.code,50), name,
       status:text(row.status,60), active:typeof row.active === 'boolean' ? row.active : null,
       startDate, endDate, dateWarning:dateTitleConflict(name,startDate,endDate),
-      archived:false, items:[]});
+      archived:row.archived===true, items:[]});
   }
   const seen = new Set();
   for (const row of itemRows) {
@@ -99,6 +99,8 @@ export function createMasterCampaigns({cache, load, now = Date.now}) {
         const nowMs = now();
         const previous = isSnapshot(claim.payload) ? claim.payload : null;
         const source = await load();
+        const previousById = new Map((previous?.campaigns ?? []).map(c=>[c.id,c]));
+        for (const c of source) if (c.archived && !c.items.length && previousById.get(c.id)?.items.length) c.items = previousById.get(c.id).items;
         const existing = new Set(source.map(c => c.id));
         const diff = changes(previous?.campaigns ?? null,source);
         // An expired campaign can be removed by the source's auto-delete.

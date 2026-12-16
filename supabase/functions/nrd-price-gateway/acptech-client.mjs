@@ -176,14 +176,47 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
     throw Error('ACPTECH_INCOMPLETE_RESULT');
   }
 
+  // Only Campanhas uses the current portal sign-in contract. The existing price
+  // and promotions provider continues unchanged. Do not copy browser sessions.
+  async function masterCampaignSession() {
+    const secret = await credentials();
+    if (!secret?.login || !secret?.password) throw Error('ACPTECH_CAMPAIGN_CREDENTIALS_MISSING');
+    const campaignStoreSlug = String(config.campaignStoreSlug || 'nordestao-12');
+    const authenticate = async (action, body, token) => {
+      const response = await fetcher(`${supabaseUrl}/functions/v1/store-auth`,{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{...headers(token),'Content-Type':'application/json'},
+        body:JSON.stringify({action,storeSlug:campaignStoreSlug,...body})
+      });
+      const data = await boundedJson(response);
+      if (!response.ok || data?.error) {
+        console.warn('ACPTECH_CAMPAIGNS_AUTH',action,response.status);
+        throw Error(response.status >= 500 || response.status === 429 ? 'ACPTECH_CAMPAIGN_AUTH_UNAVAILABLE' : 'ACPTECH_CAMPAIGN_ACCESS_REJECTED');
+      }
+      return data;
+    };
+    const login = await authenticate('login',{username:secret.login,password:secret.password});
+    const token = login?.session?.access_token;
+    if (typeof token !== 'string' || !token) throw Error('ACPTECH_CAMPAIGN_ACCESS_REJECTED');
+    const boot = await authenticate('bootstrap',{sessionId:null},token);
+    if (boot?.user?.profile_id === 'device-pending') throw Error('ACPTECH_CAMPAIGN_DEVICE_PENDING');
+    const storeId = boot?.user?.store_id;
+    if (!storeId) throw Error('ACPTECH_STORE_NOT_FOUND');
+    return {storeId, token};
+  }
+
   async function masterCampaignRows(auth) {
-    const campaigns = await strictCampaignRows('campaigns',{
-      select:'id,code,name,start_date,end_date,active,store_id,chain_id',
-      deleted_at:'is.null', order:'id.asc',
-      or:`(store_id.eq.${auth.storeId},and(store_id.is.null,chain_id.eq.${auth.chainId}))`
+    const query = {select:'id,code,name,start_date,end_date,active,store_id',store_id:`eq.${auth.storeId}`,order:'id.asc'};
+    const campaigns = await strictCampaignRows('campaigns',{...query,deleted_at:'is.null'},auth.token);
+    // Same store-only filters as the portal. Limit archived records solely by
+    // end date; a deleted future campaign is not an offer.
+    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit'});
+    const archive = await strictCampaignRows('campaigns',{
+      ...query,deleted_at:'not.is.null',
+      and:`(end_date.gte.${today.format(now()-90*86400000)},end_date.lt.${today.format(now())})`
     },auth.token);
-    if (campaigns.some(c => c.store_id !== auth.storeId && !(c.store_id == null && c.chain_id === auth.chainId)))
-      throw Error('ACPTECH_INVALID_CAMPAIGN_SCOPE');
+    campaigns.push(...archive.map(c=>({...c,archived:true})));
+    if (campaigns.some(c => c.store_id !== auth.storeId)) throw Error('ACPTECH_INVALID_CAMPAIGN_SCOPE');
     const items = [];
     for (let offset = 0; offset < campaigns.length; offset += 50) {
       items.push(...await strictCampaignRows('campaign_items',{
@@ -618,12 +651,7 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
 
   return {
     async masterCampaigns() {
-      try { return await masterCampaignRows(await signIn()); }
-      catch (error) {
-        if (!/LOGIN|SESSION|UPSTREAM/.test(String(error?.message))) throw error;
-        session = null;
-        return await masterCampaignRows(await signIn());
-      }
+      return masterCampaignRows(await masterCampaignSession());
     },
     async consult(input) {
       for (let attempt = 0; attempt < 2; attempt++) {

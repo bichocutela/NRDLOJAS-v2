@@ -1,7 +1,7 @@
 # Campanhas ACPtech (NRD)
 
 Read-only calendar for the configured ACPtech store (Nordestão 12 in the pilot)
-and campaigns from its chain addressed to that store. Access stays separate
+using the same store-only campaign selection as the ACPtech portal. Access stays separate
 from Consultar Preços and ordinary Promoções. Mestre may see changes; granted
 users see campaign records without administrative change logs.
 

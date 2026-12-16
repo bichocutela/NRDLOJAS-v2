@@ -64,16 +64,20 @@ test('restricts campaign scope and the scheduler, and shows detailed change logs
   assert.equal((await (await req('master','master_campaigns_snapshot')).json()).changes.removed,5);
   assert.equal(ticks,1);assert.equal(reads,2);
 });
-test('ACP reader scopes store and chain, and refuses a drifting source count', async () => {
+test('ACP reader uses current store sign-in, scopes reads, and refuses a drifting count', async () => {
   let drift=false, calls=0;
   const client=createAcpTechClient({credentials:async()=>({login:'fixture',password:'fixture'}),boundedJson:r=>r.json(),
     fetcher:async(url,options)=>{
       const u=new URL(url);
-      if (u.pathname.endsWith('/store-auth')) return Response.json(JSON.parse(options.body).action==='resolve_email'
-        ? {email:'fake@example.invalid'} : {user:{store_id:'store12',chain_id:'chain'}});
-      if (u.pathname.endsWith('/token')) return Response.json({access_token:'mock'});
+      if (u.pathname.endsWith('/store-auth')) {
+        const body = JSON.parse(options.body);
+        assert.equal(body.storeSlug,'nordestao-12');
+        return Response.json(body.action==='login'
+          ? {session:{access_token:'mock'}} : {user:{store_id:'store12'}});
+      }
       if (u.pathname.endsWith('/campaigns')) {
-        assert.equal(u.searchParams.get('or'),'(store_id.eq.store12,and(store_id.is.null,chain_id.eq.chain))');
+        assert.equal(u.searchParams.get('store_id'),'eq.store12');
+        if (u.searchParams.get('deleted_at')==='not.is.null') return Response.json([],{headers:{'content-range':'*/0'}});
         assert.equal(u.searchParams.has('active'),false);
         return Response.json([{...dated,active:false,store_id:'store12',chain_id:'chain'}],{headers:{'content-range':'0-0/1'}});
       }
