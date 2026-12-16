@@ -1,3 +1,4 @@
+import {shapeCampaigns} from './master-campaigns.mjs';
 import {mergeCommercial, normalizeCommercial, notExpired} from './commercial.mjs';
 
 const DEFAULT_URL = 'https://lolnlmlnvspipzxatgvj.supabase.co';
@@ -120,7 +121,7 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
     return json(url, {token});
   }
 
-  async function tablePage(name, query, token, count = 'planned') {
+  async function tablePage(name, query, token, count = 'planned', strict = false) {
     const url = new URL(`${supabaseUrl}/rest/v1/${name}`);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
     const response = await fetcher(url, {
@@ -129,7 +130,7 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
       headers: {...headers(token), Prefer: `count=${count}`}
     });
     const body = await boundedJson(response);
-    if (!response.ok && response.status === 416) {
+    if (!strict && !response.ok && response.status === 416) {
       const available = typeof body?.details === 'string' ? body.details.match(/only (\d+) rows/) : null;
       return {rows: [], total: available ? Number(available[1]) : 0};
     }
@@ -140,6 +141,7 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
     }
     const range = response.headers?.get?.('content-range') || '';
     const match = range.match(/\/([0-9]+|\*)$/);
+    if (strict && (!Array.isArray(body) || !match || match[1] === '*')) throw Error('ACPTECH_INCOMPLETE_RESULT');
     return {rows: Array.isArray(body) ? body : [], hasRange: Boolean(range), total: match && match[1] !== '*' ? Number(match[1]) : null};
   }
 
@@ -153,6 +155,43 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
           (!result.hasRange && result.rows.length < 250)) return rows;
     }
     throw Error('ACPTECH_INCOMPLETE_RESULT');
+  }
+
+  async function strictCampaignRows(name, query, token) {
+    const rows = [], keys = new Set();
+    let total = null;
+    for (let page = 0; page < 100; page++) {
+      const result = await tablePage(name,{...query,limit:'250',offset:String(rows.length)},token,'exact',true);
+      if (result.total > 10000) throw Error('ACPTECH_RESULT_TOO_LARGE');
+      if (total === null) total = result.total;
+      if (total !== result.total || rows.length+result.rows.length > total) throw Error('ACPTECH_INCOMPLETE_RESULT');
+      for (const row of result.rows) {
+        const id = row?.id == null ? '' : String(row.id);
+        if (!id || keys.has(id)) throw Error('ACPTECH_INCOMPLETE_RESULT');
+        keys.add(id); rows.push(row);
+      }
+      if (rows.length === total) return rows;
+      if (!result.rows.length) throw Error('ACPTECH_INCOMPLETE_RESULT');
+    }
+    throw Error('ACPTECH_INCOMPLETE_RESULT');
+  }
+
+  async function masterCampaignRows(auth) {
+    const campaigns = await strictCampaignRows('campaigns',{
+      select:'id,code,name,start_date,end_date,active,store_id,chain_id',
+      deleted_at:'is.null', order:'id.asc',
+      or:`(store_id.eq.${auth.storeId},and(store_id.is.null,chain_id.eq.${auth.chainId}))`
+    },auth.token);
+    if (campaigns.some(c => c.store_id !== auth.storeId && !(c.store_id == null && c.chain_id === auth.chainId)))
+      throw Error('ACPTECH_INVALID_CAMPAIGN_SCOPE');
+    const items = [];
+    for (let offset = 0; offset < campaigns.length; offset += 50) {
+      items.push(...await strictCampaignRows('campaign_items',{
+        select:'*',campaign_id:`in.${encodeIn(campaigns.slice(offset,offset+50).map(c=>c.id))}`, order:'id.asc'
+      },auth.token));
+      if (items.length > 10000) throw Error('ACPTECH_RESULT_TOO_LARGE');
+    }
+    return shapeCampaigns(campaigns,items);
   }
 
   async function rpcPage(name, body, token) {
@@ -578,6 +617,14 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
   }
 
   return {
+    async masterCampaigns() {
+      try { return await masterCampaignRows(await signIn()); }
+      catch (error) {
+        if (!/LOGIN|SESSION|UPSTREAM/.test(String(error?.message))) throw error;
+        session = null;
+        return await masterCampaignRows(await signIn());
+      }
+    },
     async consult(input) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {

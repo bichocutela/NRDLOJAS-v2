@@ -1,0 +1,57 @@
+package com.example.data.acp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MasterCampaignPolicyTest {
+    @Test fun activeCampaignMayStillBeUpcoming() {
+        assertEquals(
+            MasterCampaignPeriod.UPCOMING,
+            campaignPeriod("2026-12-18", "2026-12-20", "2026-12-16", active = true)
+        )
+    }
+
+    @Test fun campaignIncludesLastDayInNatal() {
+        assertEquals("2026-12-20", natalCampaignDate(1797821999000L))
+        assertEquals("2026-12-21", natalCampaignDate(1797822000000L))
+        assertEquals(
+            MasterCampaignPeriod.CURRENT,
+            campaignPeriod("2026-12-18", "2026-12-20", natalCampaignDate(1797821999000L))
+        )
+        assertEquals(
+            MasterCampaignPeriod.CLOSED,
+            campaignPeriod("2026-12-18", "2026-12-20", natalCampaignDate(1797822000000L))
+        )
+    }
+
+    @Test fun compromisedDatesDoNotBecomeCurrent() {
+        assertEquals(MasterCampaignPeriod.REVIEW, campaignPeriod("2026-02-31", "2026-12-20", "2026-12-16"))
+        assertEquals(MasterCampaignPeriod.REVIEW, campaignPeriod("2026-12-18", null, "2026-12-16"))
+        assertEquals(MasterCampaignPeriod.REVIEW, campaignPeriod("2026-12-20", "2026-12-18", "2026-12-16"))
+        assertEquals(MasterCampaignPeriod.REVIEW, campaignPeriod("2026-12-12", "2026-12-18", "2026-12-16", active = false))
+        assertNull(verifiedCampaignDate("2026-12-01T00:00:00Z"))
+    }
+
+    @Test fun archiveDoesNotBecomeCurrentDuringItsOldDates() {
+        assertEquals(
+            MasterCampaignPeriod.CLOSED,
+            campaignPeriod("2026-12-14", "2026-12-25", "2026-12-16", archived = true)
+        )
+    }
+
+    @Test fun warningDoesNotMistakeTitleForStructuredDates() {
+        assertTrue(campaignTitleDateMismatch("Campanha 23/12 A 24/12", "2026-12-21", "2026-12-22"))
+        assertFalse(campaignTitleDateMismatch("Campanha 23/12 A 24/12", "2026-12-23", "2026-12-24"))
+        assertFalse(campaignTitleDateMismatch("Campanha Especial", "2026-12-21", "2026-12-22"))
+    }
+
+    @Test fun onlyExactMestreCanEnterMasterPanelWrapper() {
+        assertEquals("owner", exactMasterCampaignUid(" Mestre@nrdlojas.com ", "owner"))
+        assertNull(exactMasterCampaignUid("mestre@usuarios.nrdlojas.com", "owner"))
+        assertNull(exactMasterCampaignUid("admin@nrdlojas.com", "owner"))
+        assertNull(exactMasterCampaignUid("mestre@nrdlojas.com", ""))
+    }
+}

@@ -6,7 +6,7 @@ export class ControlDocuments {
     this.now=now;this.configCacheMs=configCacheMs;this.localConfig=new Map();this.pendingConfig=new Map();this.generations=new Map();
   }
   valid(path) {
-    if(!/^(?:config\/(?:restricted_access|promotion_stores|acpOfferValidity|acpProvider|promotion_[a-zA-Z0-9_-]+)|(?:restricted_access|access_sessions)\/[a-zA-Z0-9_-]{1,128})$/.test(path))throw Error('INVALID_DOCUMENT');
+    if(!/^(?:config\/(?:restricted_access|admin_feature_access|promotion_stores|acpOfferValidity|acpProvider|promotion_[a-zA-Z0-9_-]+)|(?:restricted_access|access_sessions)\/[a-zA-Z0-9_-]{1,128})$/.test(path))throw Error('INVALID_DOCUMENT');
     return path;
   }
   async request(path,options={}) {

@@ -1,10 +1,28 @@
 export function createAuthorizer({verify, document, hash}) {
   return async req => {
-    const promotionsOnly = req.headers.get('x-nrd-scope') === 'promotions';
+    const scope = req.headers.get('x-nrd-scope');
+    const promotionsOnly = scope === 'promotions';
+    const campaignsOnly = scope === 'campaigns';
     const result = (allowed, master) => ({allowed, master, ...(promotionsOnly ? {promotionsOnly:true} : {})});
     const token = req.headers.get('x-firebase-token');
     let identity = null;
     if (token) identity = await verify(token);
+    if (campaignsOnly) {
+      const decision = (campaigns, master = false) => ({allowed: campaigns, master, campaigns, campaignsOnly: true});
+      if (identity?.email === 'mestre@nrdlojas.com') return decision(true,true);
+      if (identity?.email === 'admin@nrdlojas.com') {
+        const grant = await document('config/admin_feature_access', identity.token);
+        return decision(grant.campaigns?.booleanValue === true);
+      }
+      if (!identity?.uid || !identity.email?.endsWith('@usuarios.nrdlojas.com')) return decision(false);
+      const deviceToken = req.headers.get('x-device-session');
+      if (!deviceToken || !/^[a-f0-9]{64}$/.test(deviceToken)) return decision(false);
+      const session = await document('access_sessions/'+encodeURIComponent(identity.uid));
+      if (session.deviceHash?.stringValue !== await hash(deviceToken) || Number(session.authTime?.integerValue) !== identity.authTime)
+        return decision(false);
+      const grant = await document('restricted_access/'+encodeURIComponent(identity.uid),identity.token);
+      return decision(grant.enabled?.booleanValue === true && grant.campaigns?.booleanValue === true);
+    }
     if (identity?.email === 'mestre@nrdlojas.com') return result(true,true);
     if (identity?.email === 'admin@nrdlojas.com') return result(true,false);
     if (identity?.email?.endsWith('@usuarios.nrdlojas.com')) {
