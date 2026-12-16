@@ -60,3 +60,19 @@ internal fun campaignTitleDateMismatch(title: String, start: String?, end: Strin
     fun dayAndMonth(iso: String) = "${iso.substring(8)}/${iso.substring(5, 7)}"
     return range.groupValues[1] != dayAndMonth(startDate) || range.groupValues[2] != dayAndMonth(endDate)
 }
+
+internal enum class MasterCampaignSort(val label: String) {
+    RECENT("Recentes primeiro"), OLD("Antigas primeiro"), FUTURE("Futuras: próximas primeiro")
+}
+
+internal fun compareCampaignDates(left: String?, right: String?, order: MasterCampaignSort): Int {
+    val a = verifiedCampaignDate(left)
+    val b = verifiedCampaignDate(right)
+    return when {
+        a == b -> 0
+        a == null -> 1
+        b == null -> -1
+        order == MasterCampaignSort.RECENT -> b.compareTo(a)
+        else -> a.compareTo(b)
+    }
+}
