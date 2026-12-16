@@ -1,5 +1,6 @@
 package com.example.data.acp
 
+import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,4 +76,13 @@ internal fun compareCampaignDates(left: String?, right: String?, order: MasterCa
         order == MasterCampaignSort.RECENT -> b.compareTo(a)
         else -> a.compareTo(b)
     }
+}
+
+/** Brazilian Portuguese collation groups accent and case variants under the same base letter. */
+internal fun <T> sortCampaignProductsByName(rows: Iterable<T>, name: (T) -> String): List<T> {
+    val collator = Collator.getInstance(Locale.forLanguageTag("pt-BR")).apply {
+        strength = Collator.PRIMARY
+        decomposition = Collator.CANONICAL_DECOMPOSITION
+    }
+    return rows.sortedWith { a, b -> collator.compare(name(a), name(b)) }
 }

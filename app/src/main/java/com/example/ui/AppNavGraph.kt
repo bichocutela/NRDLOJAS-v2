@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MenuBook
@@ -63,6 +64,9 @@ import com.example.data.avaria.avariaOwnerForSession
 import com.example.data.acp.campaignsOwnerForSession
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.example.entrypoints.NrdQuickAction
+import com.example.util.CampaignNotificationRequest
+import com.example.util.CampaignNotifications
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ADMIN_LOGIN_TIMEOUT_MS = 45_000L
 private const val ADMIN_LOGIN_TAG = "AdminLogin"
@@ -80,6 +84,8 @@ fun AppNavGraph(
     profileSectionFromNotification: String? = null,
     profileNotificationNavigationKey: Long = 0L,
     productCodeFromNotification: String? = null,
+    campaignNotificationRequest: CampaignNotificationRequest? = null,
+    onCampaignNotificationConsumed: () -> Unit = {},
     quickAction: NrdQuickAction? = null,
     onQuickActionConsumed: () -> Unit = {},
     sharedOrderPdfUri: String? = null,
@@ -140,6 +146,21 @@ fun AppNavGraph(
         return campaignsOwnerForSession(isLoggedIn, user?.email, user?.uid, access.campaignsOwnerUid)
     }
     val campaignsOwnerUid = currentCampaignsOwnerUid()
+    val latestCampaignsOwnerUid by rememberUpdatedState(campaignsOwnerUid)
+    var pendingCampaignRequest by remember { mutableStateOf<CampaignNotificationRequest?>(null) }
+    LaunchedEffect(campaignNotificationRequest) {
+        val request = campaignNotificationRequest ?: return@LaunchedEffect
+        val allowed = CampaignNotifications.matchesCurrentAccount(context, request) && withTimeoutOrNull(15_000) {
+            snapshotFlow { latestCampaignsOwnerUid }.first { it != null }
+        } != null
+        if (allowed && CampaignNotifications.matchesCurrentAccount(context, request)) {
+            pendingCampaignRequest = request
+            navController.navigate("acp_campaigns") { launchSingleTop = true }
+        } else {
+            android.widget.Toast.makeText(context, "Este aviso não está disponível para esta conta.", android.widget.Toast.LENGTH_LONG).show()
+        }
+        onCampaignNotificationConsumed()
+    }
     val glassSoftStyle = LocalGlassSoftStyle.current
     val expressiveStyle = LocalExpressiveStyle.current
     val screenProfile = rememberNrdScreenProfile()
@@ -436,6 +457,7 @@ fun AppNavGraph(
                 }
                 composable("acp_campaigns") {
                     RestrictedRoute(access.loading && campaignsOwnerUid == null, campaignsOwnerUid != null, {
+                        pendingCampaignRequest = null
                         navController.navigateToSearch()
                     }) {
                         campaignsOwnerUid?.let { ownerUid ->
@@ -444,7 +466,11 @@ fun AppNavGraph(
                                     uid = ownerUid,
                                     mayAccess = { currentCampaignsOwnerUid() == ownerUid },
                                     showDiagnostics = managementRoleForEmail(firebaseAuth.currentUser?.email) == "mestre",
-                                    onBack = { navController.popBackStack() }
+                                    requestedCampaignId = pendingCampaignRequest?.takeIf {
+                                        CampaignNotifications.matchesCurrentAccount(context, it)
+                                    }?.campaignId,
+                                    onRequestedCampaignConsumed = { pendingCampaignRequest = null },
+                                    onBack = { pendingCampaignRequest = null; navController.popBackStack() }
                                 )
                             }
                         }
@@ -1303,7 +1329,7 @@ fun LoginDrawerContent(
         )
         Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         if (isLoggedIn && onGoToCampaigns != null) {
-            DrawerActionButton(label = "Campanhas", icon = Icons.Default.LocalOffer, onClick = onGoToCampaigns)
+            DrawerActionButton(label = "Campanhas", icon = Icons.Default.DateRange, onClick = onGoToCampaigns)
             Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         }
         if (showFlyers) DrawerActionButton(label = "Encartes", icon = Icons.Default.MenuBook, onClick = onGoToEncartes)
@@ -1579,13 +1605,17 @@ private fun RestrictedRoute(loading: Boolean, allowed: Boolean, onDenied: () -> 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AcpCampaignsDrawerDestination(
-    uid: String, mayAccess: () -> Boolean, showDiagnostics: Boolean, onBack: () -> Unit
+    uid: String, mayAccess: () -> Boolean, showDiagnostics: Boolean,
+    requestedCampaignId: String?, onRequestedCampaignConsumed: () -> Unit, onBack: () -> Unit
 ) {
     Scaffold(topBar = {
         TopAppBar(title = { Text("Campanhas") }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
         })
     }) { padding ->
-        AcpCampaignsPage(uid, mayAccess, showDiagnostics, Modifier.padding(padding).fillMaxSize())
+        AcpCampaignsPage(
+            uid, mayAccess, showDiagnostics, Modifier.padding(padding).fillMaxSize(),
+            requestedCampaignId, onRequestedCampaignConsumed
+        )
     }
 }

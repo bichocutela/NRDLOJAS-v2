@@ -66,6 +66,9 @@ import com.example.ui.theme.LocalCardThemeKey
 import com.example.ui.theme.LocalExpressiveStyle
 
 import com.example.util.FcmTopicSubscription
+import com.example.util.CampaignNotificationRequest
+import com.example.util.CampaignNotifications
+import com.google.firebase.auth.FirebaseAuth
 import com.example.util.NotificationHelper
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
@@ -99,6 +102,10 @@ class MainActivity : ComponentActivity() {
     private var profileNotificationNavigationKey by mutableStateOf(0L)
     private var productCodeFromNotification: String? = null
     private var productNotificationNavigationKey by mutableStateOf(0L)
+    private var campaignNotificationRequest by mutableStateOf<CampaignNotificationRequest?>(null)
+    private val campaignNotificationIdentity = FirebaseAuth.AuthStateListener {
+        runCatching { CampaignNotifications.reconcileIdentity(applicationContext, it.currentUser?.uid) }
+    }
     private var quickAction by mutableStateOf<NrdQuickAction?>(null)
     private var sharedOrderPdfUri by mutableStateOf<String?>(null)
     private var sharedOrderPdfRequestKey by mutableStateOf(0L)
@@ -129,6 +136,8 @@ class MainActivity : ComponentActivity() {
         }
         
         com.example.data.FirebaseService.initialize(this)
+        campaignNotificationRequest = CampaignNotifications.consumeOpenRequest(intent)
+        FirebaseAuth.getInstance().addAuthStateListener(campaignNotificationIdentity)
         productCodeFromNotification?.let(viewModel::updateSearchQuery)
 
         lifecycleScope.launch {
@@ -342,6 +351,8 @@ class MainActivity : ComponentActivity() {
                                 profileSectionFromNotification = profileSectionFromNotification,
                                 profileNotificationNavigationKey = profileNotificationNavigationKey,
                                 productCodeFromNotification = productCodeFromNotification,
+                                campaignNotificationRequest = campaignNotificationRequest,
+                                onCampaignNotificationConsumed = { campaignNotificationRequest = null },
                                 quickAction = quickAction,
                                 onQuickActionConsumed = { quickAction = null },
                                 sharedOrderPdfUri = sharedOrderPdfUri,
@@ -376,9 +387,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        runCatching { FirebaseAuth.getInstance().removeAuthStateListener(campaignNotificationIdentity) }
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        CampaignNotifications.consumeOpenRequest(intent)?.let { campaignNotificationRequest = it }
         captureNrdQuickAction(intent)
         if (intent.getBooleanExtra(EXTRA_INSTALL_READY_UPDATE, false)) {
             intent.removeExtra(EXTRA_INSTALL_READY_UPDATE)

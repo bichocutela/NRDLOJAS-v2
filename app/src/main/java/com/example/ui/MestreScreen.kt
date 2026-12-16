@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -547,7 +548,11 @@ fun MestreScreen(
                 FilledTonalButton(
                     onClick = { openPage(MestrePanelPage.CAMPAIGNS) },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Campanhas") }
+                ) {
+                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Campanhas")
+                }
                 Spacer(Modifier.height(12.dp))
                 MestreDashboardOverview(
                     pendingSuggestions = suggestions.count { it.status == com.example.data.ProductSuggestion.STATUS_PENDING },
