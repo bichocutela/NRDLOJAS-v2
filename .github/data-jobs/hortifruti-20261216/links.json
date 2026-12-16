@@ -1,0 +1,85 @@
+{
+  "commit": "b55b8cda4b8a0977ff7c46e2d1647b8266c1b610",
+  "assets": [
+    {
+      "variant": "regular",
+      "theme": "glass",
+      "sha256": "427f93b1335536eb1ec17a589299a1075d3604f073834a86690f0b52c29d26a7"
+    },
+    {
+      "variant": "regular",
+      "theme": "gold",
+      "sha256": "0f5d22ecadee9dd906456da31fd03a91a41b648df66468cd04164529be54c5ff"
+    },
+    {
+      "variant": "regular",
+      "theme": "expressive",
+      "sha256": "972952e2549464096a2bd6d19637f2cbe070bd05fa27708e4bd4fb0dd409e5c2"
+    },
+    {
+      "variant": "regular",
+      "theme": "blue",
+      "sha256": "fa03608ccb2e080f644c4a510bb1f80fc8c45e4f6d52db838354a1559a2cbd32"
+    },
+    {
+      "variant": "regular",
+      "theme": "orange",
+      "sha256": "6b16e8f69faffb95b871dc75d655886a18fc7c100c60b329d01857877d2de566"
+    },
+    {
+      "variant": "regular",
+      "theme": "red",
+      "sha256": "1f76dde354d62b67bba99e05a4d5846bdbbb5a5e52ac47845713a350c15d1689"
+    },
+    {
+      "variant": "regular",
+      "theme": "green",
+      "sha256": "b6e8a652b5f0bd35a710b5cb50ab1e834383a6297f739780b3a75632b61f15cc"
+    },
+    {
+      "variant": "regular",
+      "theme": "multicolor",
+      "sha256": "78ccbb33214dc0c98eb15674c0859c1573c7ead6f03d4b2cf1f2b928582bb137"
+    },
+    {
+      "variant": "natal",
+      "theme": "green",
+      "sha256": "b4081a4282158554d65f63757ed79429a93c9867f619682f971aef0215acea09"
+    },
+    {
+      "variant": "natal",
+      "theme": "red",
+      "sha256": "ce1e05b77afaaa0fe5709db6f4f809dc6deef2c27cd40ace6c2c2e012c03a529"
+    },
+    {
+      "variant": "natal",
+      "theme": "multicolor",
+      "sha256": "660745eebc690b022042b07ec5720a376f27638bb50625c1c715da5ec5007936"
+    },
+    {
+      "variant": "natal",
+      "theme": "gold",
+      "sha256": "58f2496173552119963ef8bff2755ff60c3e4d9a4b190b431b7aed582d9a9346"
+    },
+    {
+      "variant": "natal",
+      "theme": "blue",
+      "sha256": "55703da3ed3f053c0909533ff3add9c166d4128a9b73f4864a0987abe7e771f1"
+    },
+    {
+      "variant": "natal",
+      "theme": "glass",
+      "sha256": "ae3b8eb761d3c63926c9c95339e8cb416f71c00fa524ec239ab3d67f75dd3342"
+    },
+    {
+      "variant": "natal",
+      "theme": "expressive",
+      "sha256": "de16cb51a786179efb8196dfd61fa354380b5174601b8c28058b00ba4c1474c6"
+    },
+    {
+      "variant": "natal",
+      "theme": "orange",
+      "sha256": "b611925c40b4fc6fc91f50a96666c4b40a110b697582b0184c9a0f66feee60c3"
+    }
+  ]
+}
