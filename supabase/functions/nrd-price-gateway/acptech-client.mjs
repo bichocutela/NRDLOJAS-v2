@@ -650,6 +650,11 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
   }
 
   return {
+    async testMasterCampaignAccess() {
+      const auth=await masterCampaignSession();
+      const result=await tablePage('campaigns',{select:'id,store_id',store_id:`eq.${auth.storeId}`,deleted_at:'is.null',limit:'1',order:'id.asc'},auth.token,'exact',true);
+      if (result.rows.some(c=>c.store_id!==auth.storeId)) throw Error('ACPTECH_INVALID_CAMPAIGN_SCOPE');
+    },
     async masterCampaigns() {
       return masterCampaignRows(await masterCampaignSession());
     },
