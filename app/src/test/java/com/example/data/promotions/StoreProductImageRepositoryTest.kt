@@ -351,4 +351,70 @@ class StoreProductImageRepositoryTest {
         assertEquals("96385074", strictImageEan("96385074"))
         assertEquals("7896004009025", strictImageEan(" 7896004009025 "))
     }
+
+    @Test fun campaignPhotoResolvesAPlaceholderViaUniqueExactErpMatchEvenWithoutAStoreImage() = runBlocking {
+        val gtin = "7896004009025"
+        val code = "2021000"
+        val terms = mutableListOf<String>()
+        val repository = StoreProductImageRepository(client { request ->
+            if (request.method == "POST") 200 to """{"data":"$session"}"""
+            else {
+                terms += request.url.pathSegments[request.url.pathSegments.lastIndex - 1]
+                200 to catalog(
+                    """{"codigo_erp":"12021000","codigo_barras":"7891910000197","imagem":"other.jpg"},
+                        {"codigo_erp":"$code","codigo_barras":"$gtin","imagem":""}"""
+                )
+            }
+        })
+        repeat(2) {
+            val result = repository.lookupCampaignPhoto("123", code)
+            assertEquals(gtin, result.ean)
+            assertNull(result.url)
+        }
+        assertEquals(listOf(code), terms)
+    }
+
+    @Test fun campaignPhotoNeverReplacesAValidCaseGtinWithTheRetailItem() = runBlocking {
+        val caseGtin = "17891910000194"
+        val terms = mutableListOf<String>()
+        val repository = StoreProductImageRepository(client { request ->
+            if (request.method == "POST") 200 to """{"data":"$session"}"""
+            else {
+                terms += request.url.pathSegments[request.url.pathSegments.lastIndex - 1]
+                200 to catalog("""{"codigo_erp":"2021000","codigo_barras":"7891910000197","imagem":"$photo"}""")
+            }
+        })
+        val result = repository.lookupCampaignPhoto(caseGtin, "2021000")
+        assertEquals(caseGtin, result.ean)
+        assertNull(result.url)
+        assertEquals(listOf(caseGtin), terms)
+    }
+
+    @Test fun campaignPhotoDoesNotTrustNonmatchingErpDuplicateRowsOrBadBarcode() = runBlocking {
+        val good = """{"codigo_erp":"2021000","codigo_barras":"7896004009025","imagem":"$photo"}"""
+        for (rows in listOf(
+            good.replace("2021000", "2021001"),
+            "$good,$good",
+            good.replace("7896004009025", "7896004009024")
+        )) {
+            val repository = StoreProductImageRepository(client { request ->
+                200 to if (request.method == "POST") """{"data":"$session"}""" else catalog(rows)
+            })
+            val result = repository.lookupCampaignPhoto(null, "2021000")
+            assertNull(result.ean)
+            assertNull(result.url)
+        }
+    }
+
+    @Test fun campaignPhotoAllowsOnlyStandardCheckedBarcodeFormatsOrExplicitCode() = runBlocking {
+        val repository = StoreProductImageRepository(client { error("No request expected") })
+        assertEquals("036000291452", strictCampaignPhotoGtin("036000291452"))
+        assertEquals("07896004009025", strictCampaignPhotoGtin("07896004009025"))
+        assertEquals("17891910000194", strictCampaignPhotoGtin("17891910000194"))
+        assertNull(strictCampaignPhotoGtin("85156875009"))
+        assertNull(strictCampaignPhotoGtin("7896004009024"))
+        assertNull(strictCampaignPhotoGtin("00000000000000"))
+        assertEquals(StoreProductImageRepository.Lookup(null), repository.lookupCampaignPhoto("123", null))
+        assertEquals(StoreProductImageRepository.Lookup(null), repository.lookupCampaignPhoto(null, "000"))
+    }
 }

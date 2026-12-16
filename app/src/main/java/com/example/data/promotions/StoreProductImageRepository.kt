@@ -32,8 +32,9 @@ internal class StoreProductImageRepository(
         val code: String,
         val description: String,
         val barcode: String,
-        val exactEanOnly: Boolean = false
+        val mode: LookupMode = LookupMode.FLEXIBLE
     )
+    private enum class LookupMode { FLEXIBLE, EXACT_EAN, CAMPAIGN_GTIN, CAMPAIGN_ERP }
     private val entries = linkedMapOf<Identity, Entry>()
     private val indexGate = Mutex()
     private val authenticationGate = Mutex()
@@ -53,7 +54,18 @@ internal class StoreProductImageRepository(
     suspend fun findExactEan(barcode: String?): String? {
         val ean = strictImageEan(barcode) ?: return null
         // Separate cache identity: a photo obtained by the flexible resolver cannot count as proof.
-        return lookup(Identity("", "", ean, exactEanOnly = true)).url
+        return lookup(Identity("", "", ean, LookupMode.EXACT_EAN)).url
+    }
+
+    /** Catalog-only identity: send a valid standard GTIN, or only the explicit campaign ERP code.
+     * A valid package GTIN is never replaced with a different consumer or case GTIN. */
+    suspend fun lookupCampaignPhoto(barcode: String?, internalCode: String?): Lookup {
+        val gtin = strictCampaignPhotoGtin(barcode)
+        if (gtin != null) return lookup(Identity("", "", gtin, LookupMode.CAMPAIGN_GTIN))
+        val code = internalCode?.trim()?.takeIf {
+            it.matches(Regex("[0-9]{1,30}")) && it.any { digit -> digit in '1'..'9' }
+        } ?: return Lookup(null)
+        return lookup(Identity(code, "", "", LookupMode.CAMPAIGN_ERP))
     }
 
     private suspend fun lookup(key: Identity): Lookup = withContext(Dispatchers.IO) {
@@ -111,10 +123,24 @@ internal class StoreProductImageRepository(
         .header("Accept", "application/json").header("DomainKey", DOMAIN).header("OrganizationId", "52")
 
     private suspend fun resolve(identity: Identity): Lookup {
-        if (identity.exactEanOnly) {
-            val ean = identity.barcode
-            val matches = search(ean).filter { it.optString("codigo_barras").trim() == ean }
-            return Lookup(photo(matches), ean = ean.takeIf { matches.size == 1 })
+        when (identity.mode) {
+            LookupMode.EXACT_EAN -> {
+                val ean = identity.barcode
+                val matches = search(ean).filter { it.optString("codigo_barras").trim() == ean }
+                return Lookup(photo(matches), ean = ean.takeIf { matches.size == 1 })
+            }
+            LookupMode.CAMPAIGN_GTIN -> {
+                val gtin = identity.barcode
+                val matches = search(gtin).filter { it.optString("codigo_barras").trim() == gtin }
+                return Lookup(photo(matches), ean = gtin)
+            }
+            LookupMode.CAMPAIGN_ERP -> {
+                val matches = search(identity.code).filter { it.optString("codigo_erp").trim() == identity.code }
+                val gtin = strictCampaignPhotoGtin(matches.singleOrNull()?.optString("codigo_barras"))
+                    ?: return Lookup(null)
+                return Lookup(photo(matches), ean = gtin)
+            }
+            LookupMode.FLEXIBLE -> Unit
         }
         val records = mutableListOf<JSONObject>()
         var verifiedEan: String? = null
@@ -241,4 +267,9 @@ internal class StoreProductImageRepository(
 /** Only genuine EAN-8/EAN-13 input. Never repair a checksum or derive a code from another field. */
 internal fun strictImageEan(barcode: String?): String? = barcode?.trim()?.takeIf {
     it.length in setOf(8, 13) && it.any { digit -> digit in '1'..'9' } && Gtin.valid(it)
+}
+
+/** Checks standard barcode lengths and checksum without altering any digit or package indicator. */
+internal fun strictCampaignPhotoGtin(barcode: String?): String? = barcode?.trim()?.takeIf {
+    it.any { digit -> digit in '1'..'9' } && Gtin.valid(it)
 }

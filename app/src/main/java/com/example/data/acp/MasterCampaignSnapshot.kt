@@ -56,6 +56,7 @@ internal class MasterCampaignItem(private val source: JSONObject) {
     val unit = source.text("unit")
     val condition = source.text("condition")
     val installments = source.text("installments")
+    val reportedStock = source.text("stock")
     val startDate = source.text("startDate")
     val endDate = source.text("endDate")
     fun amount(key: String) = source.optDouble(key).takeIf { it.isFinite() && it >= 0.0 }

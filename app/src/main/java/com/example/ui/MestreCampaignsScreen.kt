@@ -2,6 +2,8 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,11 +12,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -22,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,12 +44,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.RestrictedAccessRepository
 import com.example.data.acp.AcpGatewayClient
+import com.example.data.acp.campaignPageAfterSwipe
+import com.example.data.acp.campaignProductPage
 import com.example.data.acp.AcpUnauthorized
 import com.example.data.acp.MasterCampaign
 import com.example.data.acp.MasterCampaignItem
@@ -52,12 +73,15 @@ import com.example.data.acp.campaignTitleDateMismatch
 import com.example.data.acp.exactMasterCampaignUid
 import com.example.data.acp.natalCampaignDate
 import com.example.data.acp.natalCampaignZone
+import com.example.data.acp.sortCampaignProductsByName
 import com.example.data.acp.verifiedCampaignDate
 import com.example.data.promotions.strictImageEan
+import com.example.util.CampaignNotifications
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
@@ -89,14 +113,16 @@ internal fun AcpCampaignsPage(
     allowedUid: String?,
     mayAccess: () -> Boolean,
     showDiagnostics: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    requestedCampaignId: String? = null,
+    onRequestedCampaignConsumed: () -> Unit = {}
 ) {
     if (allowedUid == null || !mayAccess()) {
         Text("Esta conta não tem acesso às campanhas.", modifier.padding(16.dp))
         return
     }
     key(allowedUid, showDiagnostics) {
-        AuthorizedAcpCampaignsPage(allowedUid, mayAccess, showDiagnostics, modifier)
+        AuthorizedAcpCampaignsPage(allowedUid, mayAccess, showDiagnostics, modifier, requestedCampaignId, onRequestedCampaignConsumed)
     }
 }
 
@@ -105,8 +131,11 @@ private fun AuthorizedAcpCampaignsPage(
     ownerUid: String,
     mayAccess: () -> Boolean,
     showDiagnostics: Boolean,
-    modifier: Modifier
+    modifier: Modifier,
+    requestedCampaignId: String?,
+    onRequestedCampaignConsumed: () -> Unit
 ) {
+    val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val accessCheck by rememberUpdatedState(mayAccess)
     val client = remember(auth, ownerUid) {
@@ -131,7 +160,10 @@ private fun AuthorizedAcpCampaignsPage(
     var orderMenu by remember { mutableStateOf(false) }
     var campaignQuery by remember { mutableStateOf("") }
     var productQuery by remember { mutableStateOf("") }
+    var productPageIndex by remember { mutableIntStateOf(0) }
     var selectedCampaign by remember { mutableStateOf<MasterCampaign?>(null) }
+    var selectedOffer by remember { mutableStateOf<MasterCampaignItem?>(null) }
+    var unavailableNotice by remember { mutableStateOf(false) }
     var showChanges by remember { mutableStateOf(false) }
     val today by produceState(natalCampaignDate()) {
         while (true) {
@@ -141,11 +173,17 @@ private fun AuthorizedAcpCampaignsPage(
     }
 
     fun closeDetail() {
+        selectedOffer = null
         selectedCampaign = null
         productQuery = ""
+        productPageIndex = 0
     }
 
     BackHandler(selectedCampaign != null) { closeDetail() }
+    val latestRequestedCampaignId by rememberUpdatedState(requestedCampaignId)
+    LaunchedEffect(requestedCampaignId) {
+        if (requestedCampaignId != null && !loading) request++
+    }
     LaunchedEffect(client, request) {
         loading = true
         unavailable = false
@@ -154,13 +192,33 @@ private fun AuthorizedAcpCampaignsPage(
             val result = withContext(Dispatchers.Default) { MasterCampaignSnapshot.parse(raw) }
             if (!accessCheck() || auth.currentUser?.uid != ownerUid) throw AcpUnauthorized()
             data = result
-            selectedCampaign = selectedCampaign?.let { previous ->
-                result.campaigns.singleOrNull { previous.id != null && it.id == previous.id }
+            selectedOffer = null
+            val target = latestRequestedCampaignId
+            if (target != null) {
+                val destination = result.campaigns.singleOrNull {
+                    it.id == target && it.period(natalCampaignDate()) == MasterCampaignPeriod.CURRENT
+                }.takeUnless { result.stale }
+                selectedCampaign = destination
+                productQuery = ""
+                productPageIndex = 0
+                filter = MasterCampaignPeriod.CURRENT
+                unavailableNotice = destination == null
+                onRequestedCampaignConsumed()
+            } else {
+                selectedCampaign = selectedCampaign?.let { previous ->
+                    result.campaigns.singleOrNull { previous.id != null && it.id == previous.id }
+                }
             }
             denied = false
+            try {
+                CampaignNotifications.consumeSnapshot(context, ownerUid, result)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* The campaign view stays usable if local notifications fail. */ }
         } catch (e: CancellationException) {
             throw e
         } catch (_: AcpUnauthorized) {
+            runCatching { CampaignNotifications.revoke(context, ownerUid) }
+            if (latestRequestedCampaignId != null) onRequestedCampaignConsumed()
             data = null
             closeDetail()
             denied = true
@@ -194,20 +252,46 @@ private fun AuthorizedAcpCampaignsPage(
     }
     val visibleProducts = remember(campaign, productQuery) {
         val terms = campaignSearchTerms(productQuery)
-        campaign?.items.orEmpty().filter { it.matches(terms) }
+        sortCampaignProductsByName(campaign?.items.orEmpty().filter { it.matches(terms) }, MasterCampaignItem::name)
     }
 
+    val productPage = remember(visibleProducts, productPageIndex) {
+        campaignProductPage(visibleProducts, productPageIndex)
+    }
+    val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     val campaignListState = rememberLazyListState()
     val productListState = key(campaign) { rememberLazyListState() }
+    LaunchedEffect(campaign, productPage.index, productQuery) {
+        if (productPageIndex != productPage.index) productPageIndex = productPage.index
+        if (campaign != null) productListState.scrollToItem(0)
+    }
+    val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
+    val swipeModifier = if (campaign != null && productPage.pageCount > 1) {
+        Modifier.pointerInput(campaign, productPage.index, productPage.pageCount, swipeThresholdPx) {
+            var horizontalPx = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { horizontalPx = 0f },
+                onDragEnd = {
+                    productPageIndex = campaignPageAfterSwipe(
+                        productPage.index, productPage.pageCount, horizontalPx, swipeThresholdPx
+                    )
+                }
+            ) { change, dx ->
+                change.consume()
+                horizontalPx += dx
+            }
+        }
+    } else Modifier
     LazyColumn(
-        modifier = modifier,
+        modifier = modifier.then(swipeModifier),
         state = if (campaign == null) campaignListState else productListState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("ACPtech • Nordestão 12", style = MaterialTheme.typography.titleMedium)
+                Text("Nordestão 12", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Consulta sem edição. Verificação diária às 4h, horário de Natal.",
                     style = MaterialTheme.typography.bodySmall
@@ -223,8 +307,15 @@ private fun AuthorizedAcpCampaignsPage(
                     )
                 }
                 if (denied) Text("Acesso não confirmado. Entre novamente ou confira a permissão com o Mestre.")
+                if (unavailableNotice) Text(
+                    "A campanha deste aviso não está mais vigente ou não pôde ser confirmada.",
+                    color = MaterialTheme.colorScheme.error
+                )
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { request++ }, enabled = !loading) { Text("Recarregar") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { request++ }, enabled = !loading) { Text("Recarregar") }
+                    if (!denied) CampaignNotificationBell(ownerUid, snapshot, mayAccess)
+                }
             }
         }
         if (snapshot != null && campaign == null && showDiagnostics) {
@@ -298,6 +389,7 @@ private fun AuthorizedAcpCampaignsPage(
             items(visibleCampaigns) { row ->
                 OutlinedCard(Modifier.fillMaxWidth().clickable {
                     productQuery = ""
+                    productPageIndex = 0
                     selectedCampaign = row
                 }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -316,16 +408,63 @@ private fun AuthorizedAcpCampaignsPage(
                     CampaignMetadata(campaign, today, showDiagnostics)
                     OutlinedTextField(
                         value = productQuery,
-                        onValueChange = { productQuery = it },
+                        onValueChange = { productQuery = it; productPageIndex = 0 },
                         label = { Text("Buscar produto, código ou EAN") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("${visibleProducts.size} de ${campaign.items.size} itens", style = MaterialTheme.typography.bodySmall)
+                    Text("${productPage.total} de ${campaign.items.size} itens • A a Z", style = MaterialTheme.typography.bodySmall)
+                    if (productPage.total > 0) {
+                        Text(
+                            "Página ${productPage.index + 1} de ${productPage.pageCount} • ${productPage.first} a ${productPage.last} de ${productPage.total}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (productPage.pageCount > 1) Text(
+                            "Deslize para o lado ou use os botões no fim da página.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
             if (visibleProducts.isEmpty()) item { Text("Nenhum item encontrado.") }
-            items(visibleProducts) { ProductOfferCard(it) }
+            items(productPage.rows) { offer ->
+                ProductOfferCard(offer, onOpen = {
+                    focus.clearFocus()
+                    selectedOffer = offer
+                })
+            }
+            if (productPage.total > 0) item {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (productPage.pageCount > 1) {
+                        Text("Página ${productPage.index + 1} de ${productPage.pageCount}", style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { productPageIndex = productPage.index - 1 },
+                                enabled = productPage.index > 0,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Anterior") }
+                            OutlinedButton(
+                                onClick = { productPageIndex = productPage.index + 1 },
+                                enabled = productPage.index + 1 < productPage.pageCount,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Próxima") }
+                        }
+                    }
+                    TextButton(onClick = { scope.launch { productListState.animateScrollToItem(0) } }) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null)
+                        Text("Voltar ao topo")
+                    }
+                }
+            }
+        }
+    }
+    if (campaign != null) {
+        selectedOffer?.let { offer ->
+            CampaignOfferDetails(offer, campaign, onClose = { selectedOffer = null })
         }
     }
 }
@@ -341,7 +480,7 @@ private fun CampaignMetadata(campaign: MasterCampaign, today: String, showDiagno
     if (showDiagnostics) {
         campaign.status?.let { Text("Situação na fonte: $it", style = MaterialTheme.typography.bodySmall) }
         if (campaign.dateWarning || campaignTitleDateMismatch(campaign.name, campaign.startDate, campaign.endDate)) {
-            Text("As datas do título divergem do período registrado no ACP.", color = MaterialTheme.colorScheme.error)
+            Text("As datas do título divergem do período registrado na fonte.", color = MaterialTheme.colorScheme.error)
         }
         if (period == MasterCampaignPeriod.REVIEW) {
             Text("Não trate esta campanha como uma oferta vigente.", color = MaterialTheme.colorScheme.error)
@@ -350,12 +489,33 @@ private fun CampaignMetadata(campaign: MasterCampaign, today: String, showDiagno
 }
 
 @Composable
-private fun ProductOfferCard(offer: MasterCampaignItem) {
-    val currency = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
-    val number = NumberFormat.getNumberInstance(Locale("pt", "BR"))
-    val identity = listOfNotNull(
-        offer.code?.let { "Código: $it" }, offer.ean?.let { if (strictImageEan(it) != null) "EAN: $it" else "Barras no ACP: $it" }, offer.unit?.let { "Unidade: $it" }
-    )
+private fun ProductOfferCard(offer: MasterCampaignItem, onOpen: () -> Unit) {
+    val currency = remember { NumberFormat.getCurrencyInstance(brazil) }
+    OutlinedCard(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CampaignProductPhoto(ean = offer.ean, internalCode = offer.code)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(offer.name, style = MaterialTheme.typography.titleMedium)
+                val reference = offer.code?.let { "Código: $it" } ?: offer.ean?.let(::formatCampaignBarcode)
+                if (reference != null) Text(reference, style = MaterialTheme.typography.bodySmall)
+                offer.price?.let { Text(currency.format(it), fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CampaignOfferDetails(
+    offer: MasterCampaignItem,
+    campaign: MasterCampaign,
+    onClose: () -> Unit
+) {
+    val currency = remember { NumberFormat.getCurrencyInstance(brazil) }
+    val number = remember { NumberFormat.getNumberInstance(brazil) }
     val benefits = buildList {
         offer.positiveAmount("clubPrice")?.let { add("Clube: ${currency.format(it)}") }
         offer.positiveAmount("nordcardPrice")?.let { add("NordCard: ${currency.format(it)}") }
@@ -371,28 +531,61 @@ private fun ProductOfferCard(offer: MasterCampaignItem) {
         offer.positiveAmount("cashbackPercent")?.let { add("Cashback: ${number.format(it)}%") }
         offer.positiveAmount("cashbackValue")?.let { add("Crédito de cashback: ${currency.format(it)}") }
         offer.installments?.takeUnless { it == "0" }?.let { add("Parcelamento: $it") }
-        offer.amount("stock")?.let { add("Estoque informado pelo ACP: ${number.format(it)}") }
         offer.condition?.let { add(it) }
     }
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CampaignProductPhoto(ean = offer.ean)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(offer.name, style = MaterialTheme.typography.titleSmall)
-                    if (identity.isNotEmpty()) Text(identity.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
-                    offer.characteristic?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    Dialog(onDismissRequest = onClose) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Detalhes do produto",
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = "Fechar detalhes do produto")
+                    }
+                }
+                Column(
+                    Modifier.weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CampaignProductPhoto(
+                        ean = offer.ean,
+                        internalCode = offer.code,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).size(184.dp)
+                    )
+                    Text(offer.name, style = MaterialTheme.typography.headlineSmall)
+                    offer.characteristic?.let { Text(it) }
+                    offer.code?.let { Text("Código: $it", style = MaterialTheme.typography.bodySmall) }
+                    offer.ean?.let { Text(formatCampaignBarcode(it), style = MaterialTheme.typography.bodySmall) }
+                    offer.unit?.let { Text("Unidade: $it", style = MaterialTheme.typography.bodySmall) }
+                    HorizontalDivider()
+                    Text(
+                        offer.price?.let { "Preço nesta campanha: ${currency.format(it)}" }
+                            ?: "Preço nesta campanha não informado",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    offer.previousPrice?.let { Text("Preço anterior: ${currency.format(it)}") }
+                    Text("Vigência da campanha: ${formatCampaignPeriod(campaign.startDate, campaign.endDate)}")
+                    if (offer.startDate != null || offer.endDate != null) {
+                        Text("Data do item: ${formatCampaignPeriod(offer.startDate, offer.endDate)}")
+                    }
+                    benefits.forEach { Text(it) }
+                    offer.reportedStock?.let { Text("Estoque informado: $it") }
                 }
             }
-            offer.price?.let { Text("Preço nesta campanha: ${currency.format(it)}", fontWeight = FontWeight.SemiBold) }
-            offer.previousPrice?.let { Text("Preço anterior: ${currency.format(it)}", style = MaterialTheme.typography.bodySmall) }
-            if (offer.startDate != null || offer.endDate != null) {
-                Text("Data do item: ${formatCampaignPeriod(offer.startDate, offer.endDate)}", style = MaterialTheme.typography.bodySmall)
-            }
-            benefits.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
+
+private fun formatCampaignBarcode(value: String): String =
+    if (strictImageEan(value) != null) "EAN: $value" else "Código de barras: $value"
 
 private fun formatCampaignDate(value: String?) =
     verifiedCampaignDate(value)?.split("-")?.asReversed()?.joinToString("/")

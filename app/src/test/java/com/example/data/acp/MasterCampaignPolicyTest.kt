@@ -58,6 +58,19 @@ class MasterCampaignPolicyTest {
             dates.sortedWith { a,b -> compareCampaignDates(a,b,MasterCampaignSort.RECENT) })
     }
 
+    @Test fun productNamesSortAZInBrazilianPortugueseIncludingAccentsAndMixedCase() {
+        val names = listOf("Zimbro", "feijão", "Éclair", "Água de coco", "abacaxi", "açúcar", "Bolo")
+        assertEquals(
+            listOf("abacaxi", "açúcar", "Água de coco", "Bolo", "Éclair", "feijão", "Zimbro"),
+            sortCampaignProductsByName(names) { it }
+        )
+    }
+
+    @Test fun equivalentNamesKeepTheirSourceOrder() {
+        val input = listOf("ÁGUA" to "001", "Bolo" to "002", "agua" to "003")
+        assertEquals(listOf("001", "003", "002"), sortCampaignProductsByName(input) { it.first }.map { it.second })
+    }
+
     @Test fun onlyExactMestreCanEnterMasterPanelWrapper() {
         assertEquals("owner", exactMasterCampaignUid(" Mestre@nrdlojas.com ", "owner"))
         assertNull(exactMasterCampaignUid("mestre@usuarios.nrdlojas.com", "owner"))

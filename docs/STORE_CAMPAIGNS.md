@@ -1,7 +1,7 @@
-# Campanhas ACPtech (NRD)
+# Campanhas da loja no NRD
 
-Read-only calendar for the configured ACPtech store (Nordestão 12 in the pilot)
-using the same store-only campaign selection as the ACPtech portal. Access stays separate
+Read-only calendar for the configured store (Nordestão 12 in the pilot),
+limited to the campaigns available for that store. Access stays separate
 from Consultar Preços and ordinary Promoções. Mestre may see changes; granted
 users see campaign records without administrative change logs.
 
@@ -18,11 +18,16 @@ remain visible. Exceeding the supported complete snapshot volume fails closed.
 Classification uses the typed date fields in Natal, with an inclusive end
 date. A date embedded in the title is solely a discrepancy warning. Campaign
 dates and item-specific dates stay separate, as do different promotional
-conditions. This does not publish offers, modify ACPtech, or send push alerts.
+conditions. Product cards are ordered A–Z using Brazilian Portuguese collation and shown
+in pages of up to 40 results; search covers the entire selected campaign. Each
+card opens a detailed dialog with the offer conditions and an exact-EAN photo
+when available. This does not publish offers or modify records. The optional bell creates local
+Android alerts for newly current campaigns, not public push broadcasts; the first
+read sets a baseline, and a tap revalidates access before opening the exact campaign.
 
 Deploy the scoped Edge Function changes without replacing unrelated live
 modules. Verify deny-by-default, then apply `campaign-scheduler.sql`, which uses
 the existing NRD scheduler capability. Seed once with the same authorized job
 body, inspect only counts and timestamps, and verify the first scheduled run
 before reporting the 04:00 cadence as observed. Do not log credentials or
-campaign payloads. To pause, unschedule only `nrd-acptech-campaigns-daily`.
+campaign payloads. To pause, unschedule only the campaigns daily job defined in that SQL file.
