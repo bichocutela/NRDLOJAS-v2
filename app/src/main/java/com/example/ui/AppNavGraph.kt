@@ -706,6 +706,7 @@ fun AppNavGraph(
                             api = nossaGenteApi,
                             focusSection = requestedProfileSection,
                             focusRequestKey = profileFocusRequestKey,
+                            walletPilotMestre = managementRoleForEmail(signedInEmail) == "mestre",
                             onNavigateBack = { navController.popBackStack() },
                             onSignOut = {
                                 if (firebaseAuth.currentUser?.email?.endsWith("@usuarios.nrdlojas.com") == true) {
