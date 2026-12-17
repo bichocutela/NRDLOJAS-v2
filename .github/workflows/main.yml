@@ -282,6 +282,8 @@ jobs:
       NEXT_TAG: ${{ needs.package.outputs.tag }}
     steps:
     - uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
     - name: Require successful validation and packaging
       env:
         SCOPE_RESULT: ${{ needs.scope.result }}
@@ -359,6 +361,19 @@ jobs:
         fi
 
         echo "Firestore rules published successfully: $RULESET_NAME"
+    - name: Prepare the debut notes for Foco
+      id: release-notes
+      if: needs.scope.outputs.android == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      run: |
+        set -euo pipefail
+        notes=docs/releases/foco-fosco.md
+        if [[ -f "$notes" ]] && git rev-parse --verify HEAD^ >/dev/null 2>&1 && ! git cat-file -e "HEAD^:$notes" 2>/dev/null; then
+          {
+            echo 'body<<NRD_RELEASE_NOTES_END'
+            sed "s/@COMMIT@/$GITHUB_SHA/g" "$notes"
+            echo 'NRD_RELEASE_NOTES_END'
+          } >> "$GITHUB_OUTPUT"
+        fi
     - name: Create GitHub Release
       if: needs.scope.outputs.android == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
       uses: softprops/action-gh-release@v2
@@ -366,6 +381,7 @@ jobs:
         tag_name: ${{ env.NEXT_TAG }}
         target_commitish: ${{ github.sha }}
         name: NRDCodigos ${{ env.NEXT_TAG }}
+        body: ${{ steps.release-notes.outputs.body }}
         files: app/build/outputs/apk/release/app-release.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

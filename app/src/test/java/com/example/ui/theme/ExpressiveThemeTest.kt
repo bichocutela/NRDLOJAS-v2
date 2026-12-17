@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import com.example.data.AppearanceSettings
+import com.example.data.focoDateInNatal
 import com.example.data.SupportedThemeKeys
 import com.example.data.ThemeBackground
 import org.junit.Assert.assertEquals
@@ -47,9 +48,48 @@ class ExpressiveThemeTest {
     }
 
     @Test
-    fun `expressive is the eighth supported theme`() {
-        assertEquals(8, SupportedThemeKeys.distinct().size)
-        assertTrue("expressive" in SupportedThemeKeys)
+    fun `foco is added without replacing the existing eight themes`() {
+        assertEquals(
+            listOf("multicolor", "red", "gold", "green", "blue", "orange", "glass", "expressive", "foco"),
+            SupportedThemeKeys
+        )
+    }
+
+    @Test
+    fun `foco contrast is readable in light and dark mode`() {
+        for (dark in listOf(false, true)) {
+            val scheme = focoColorScheme(dark)
+            listOf(
+                scheme.background to scheme.onBackground,
+                scheme.surface to scheme.onSurface,
+                scheme.primary to scheme.onPrimary,
+                scheme.primaryContainer to scheme.onPrimaryContainer,
+                scheme.secondary to scheme.onSecondary
+            ).forEach { (bg, text) -> assertTrue(contrastRatio(bg, text) >= 4.5f) }
+        }
+    }
+
+    @Test
+    fun `foco campaign switches dates in Natal and does not affect existing themes`() {
+        val horti = ThemeBackground(
+            id = "horti-foco", label = "Hortifruti", url = "https://example.com/horti.webp",
+            isActive = true, startDate = "2026-12-17", endDate = "2026-12-17"
+        )
+        val bbq = horti.copy(id = "bbq-foco", label = "Churrasco", startDate = "2026-12-18", endDate = "2026-12-20")
+        val default = horti.copy(id = "foco-default", label = "Foco")
+        val settings = AppearanceSettings(
+            themeBackgrounds = mapOf("foco" to listOf(horti, bbq)),
+            defaultThemeBackgrounds = mapOf("foco" to default)
+        )
+        assertEquals(horti, settings.activeBackgroundFor("foco", "2026-12-17"))
+        for (date in listOf("2026-12-18", "2026-12-19", "2026-12-20")) {
+            assertEquals(bbq, settings.activeBackgroundFor(" Foco ", date))
+            assertEquals(null, settings.activeBackgroundFor("multicolor", date))
+        }
+        assertEquals(default, settings.activeBackgroundFor("foco", "2026-12-21"))
+        val midnightNatal = java.time.Instant.parse("2026-12-18T03:00:00Z").toEpochMilli()
+        assertEquals("2026-12-17", focoDateInNatal(java.util.Date(midnightNatal - 1)))
+        assertEquals("2026-12-18", focoDateInNatal(java.util.Date(midnightNatal)))
     }
 
     @Test

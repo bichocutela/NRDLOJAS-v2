@@ -1,0 +1,32 @@
+name: Publicar fundos do Foco em dezembro
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nrd-foco-202612.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nrd-appearance-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Testar preservação da agenda
+        run: node --test .github/data-jobs/nrd-foco-202612/publish.test.mjs
+      - name: Validar e agendar somente os fundos do Foco
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          export ASSET_SHA="$(git log -1 --format=%H -- .github/data-jobs/nrd-foco-202612/assets)"
+          node .github/data-jobs/nrd-foco-202612/publish.mjs publish

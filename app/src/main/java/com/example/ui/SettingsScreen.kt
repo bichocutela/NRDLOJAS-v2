@@ -263,7 +263,8 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                 "blue" to "Azul",
                 "orange" to "Laranja",
                 "glass" to "Glass Soft",
-                "expressive" to "Expressivo"
+                "expressive" to "Expressivo",
+                "foco" to "Foco (Fosco)"
             )
             
             Box(modifier = Modifier.fillMaxWidth()) {
