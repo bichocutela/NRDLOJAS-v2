@@ -52,7 +52,7 @@ A arquitetura mantém a interface separada das camadas de dados e integra recurs
 
 ## Visual e temas
 
-Uma galeria dos banners do NRD Códigos, organizada por paleta e estilo. As oito imagens WebP preservam a proporção original de **3:1**, sem recorte ou deformação.
+Uma galeria dos banners do NRD Códigos, organizada por paleta e estilo. As nove imagens WebP preservam a proporção original de **3:1**, sem recorte ou deformação.
 
 ### Temas por cor
 
@@ -76,6 +76,12 @@ Uma galeria dos banners do NRD Códigos, organizada por paleta e estilo. As oito
 
 O **Glass Expressivo** destaca superfícies líquidas, reflexos e formas de vidro. O **Glass Soft** apresenta uma composição translúcida mais suave. Os banners são imagens de apresentação; os efeitos dos temas são aplicados dinamicamente no aplicativo.
 
+### Foco (Fosco)
+
+![Banner do tema Foco (Fosco)](app/src/main/res/drawable-nodpi/home_banner_foco.webp)
+
+O **Foco (Fosco)** é o nono tema: cartões opacos, contraste alto e códigos em destaque, com a marca NRD multicolorida. Ative em **Configurações → Tema do Aplicativo**. Os fundos podem ser agendados em **Painel Mestre → Fundos por tema**.
+
 ---
 
 ## Recursos
@@ -89,7 +95,7 @@ O **Glass Expressivo** destaca superfícies líquidas, reflexos e formas de vidr
 | **Abas e categorias** | Abas dinâmicas e categorias gerenciáveis dentro do aplicativo. |
 | **Notificações** | Firebase Cloud Messaging, notificações de produtos, alterações e atualizações do aplicativo. |
 | **Atualizações** | Verificação de novas versões e distribuição de APKs por GitHub Releases. |
-| **Aparência** | Temas por cor, fundos personalizados, modo escuro, Glass Soft e Glass Expressivo. |
+| **Aparência** | Temas por cor, fundos personalizados, modo escuro, Glass Soft, Glass Expressivo e Foco (Fosco). |
 | **Painel administrativo** | Áreas protegidas para administração, gerenciamento de produtos e configurações operacionais. |
 | **Painel Mestre** | Gestão avançada de catálogo, abas, aparência global, sugestões e recursos administrativos. |
 | **Banners** | Recursos para envio, validação, pré-visualização e aplicação de banners temáticos. |

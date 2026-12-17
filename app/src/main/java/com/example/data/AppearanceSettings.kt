@@ -55,7 +55,7 @@ class AppearanceSettings(
      */
     fun activeBackgroundFor(
         themeKey: String,
-        date: String = ThemeBackground.todayIsoDate()
+        date: String = if (normalizeThemeKey(themeKey) == FOCO_THEME_KEY) focoDateInNatal() else ThemeBackground.todayIsoDate()
     ): ThemeBackground? {
         val normalizedTheme = normalizeThemeKey(themeKey)
         return themeBackgrounds[normalizedTheme]
@@ -220,6 +220,7 @@ class AppearanceSettings(
         "orange" -> "orange"
         "glass" -> "glass"
         "expressive" -> "expressive"
+        FOCO_THEME_KEY -> FOCO_THEME_KEY
         else -> "multicolor"
     }
 }

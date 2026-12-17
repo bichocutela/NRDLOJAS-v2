@@ -4,6 +4,7 @@ import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 data class ThemeBackground(
     val id: String,
@@ -58,7 +59,14 @@ data class ThemeBackground(
     }
 }
 
-val SupportedThemeKeys = listOf("multicolor", "red", "gold", "green", "blue", "orange", "glass", "expressive")
+const val FOCO_THEME_KEY = "foco"
+
+fun focoDateInNatal(now: Date = Date()): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("America/Fortaleza")
+    }.format(now)
+
+val SupportedThemeKeys = listOf("multicolor", "red", "gold", "green", "blue", "orange", "glass", "expressive", FOCO_THEME_KEY)
 
 const val OFFER_BANNER_STANDARD = "standard"
 const val OFFER_BANNER_CLUB = "club"

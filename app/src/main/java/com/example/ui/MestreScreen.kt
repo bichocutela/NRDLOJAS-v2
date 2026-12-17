@@ -343,7 +343,8 @@ fun MestreScreen(
         "blue" to "Azul",
         "orange" to "Laranja",
         "glass" to "Glass Soft",
-        "expressive" to "Expressivo"
+        "expressive" to "Expressivo",
+        "foco" to "Foco (Fosco)"
     )
     val appearanceModeOptions = listOf(
         "system" to "Seguir sistema",
@@ -1603,7 +1604,8 @@ fun MestreScreen(
                 val cardThemeLabels = mapOf(
                     "multicolor" to "Multicolorido", "red" to "Vermelho", "gold" to "Dourado",
                     "green" to "Verde", "blue" to "Azul", "orange" to "Laranja",
-                    "glass" to "Glass Soft", "expressive" to "Glass Expressivo"
+                    "glass" to "Glass Soft", "expressive" to "Glass Expressivo",
+                    "foco" to "Foco (Fosco)"
                 )
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

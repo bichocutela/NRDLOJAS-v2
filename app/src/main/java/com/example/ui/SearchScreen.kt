@@ -99,6 +99,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import com.example.ui.theme.getDynamicThemeColor
+import com.example.ui.theme.LocalFocoTheme
 import com.example.ui.theme.LocalGlassSoftStyle
 import com.example.ui.theme.LocalExpressiveStyle
 import com.example.ui.theme.LocalExpressiveGlassStyle
@@ -161,6 +162,7 @@ import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.example.data.AppearanceSettings
+import com.example.data.focoDateInNatal
 import com.example.data.FirebaseService
 import com.example.data.Product
 import com.example.data.ProductStandards
@@ -409,7 +411,13 @@ fun SearchScreen(
     val isGlassSoftTheme = glassStyle.enabled
     val isExpressiveGlassTheme = expressiveGlassStyle.enabled
     val isStandaloneGlassTheme = isGlassSoftTheme
-    val appTheme = if (isStandaloneGlassTheme) "glass" else localAppTheme
+    val isFocoTheme = LocalFocoTheme.current
+    val baseAppTheme = when {
+        isFocoTheme -> "foco"
+        localAppTheme == "foco" -> "multicolor"
+        else -> localAppTheme
+    }
+    val appTheme = if (isStandaloneGlassTheme) "glass" else baseAppTheme
     val glassActionBrush = remember(glassStyle.accent, glassStyle.secondaryAccent) {
         Brush.verticalGradient(
             listOf(glassStyle.accent, glassStyle.secondaryAccent)
@@ -431,27 +439,37 @@ fun SearchScreen(
             colors.map { it.copy(alpha = if (expressiveGlassStyle.isDark) 0.84f else 0.96f) }
         )
     }
-    val normalizedTheme = remember(localAppTheme) {
-        when (localAppTheme.trim().lowercase()) {
+    val normalizedTheme = remember(baseAppTheme) {
+        when (baseAppTheme.trim().lowercase()) {
             "multicolor", "glass", "expressive" -> "multicolor"
             "gold" -> "gold"
             "green" -> "green"
             "blue" -> "blue"
             "orange" -> "orange"
+            "foco" -> "foco"
             else -> "red"
         }
     }
-    val backgroundThemeKey = remember(localAppTheme, isStandaloneGlassTheme) {
+    val backgroundThemeKey = remember(baseAppTheme, isStandaloneGlassTheme) {
         if (isStandaloneGlassTheme) {
             "glass"
         } else {
-            when (localAppTheme.trim().lowercase()) {
-                "multicolor", "red", "gold", "green", "blue", "orange", "expressive" -> localAppTheme.trim().lowercase()
+            when (val key = baseAppTheme.trim().lowercase()) {
+                "multicolor", "red", "gold", "green", "blue", "orange", "expressive", "foco" -> key
                 else -> "multicolor"
             }
         }
     }
-    val activeThemeBackground = remoteAppearance.activeBackgroundFor(backgroundThemeKey)
+    var focoDate by remember { mutableStateOf(focoDateInNatal()) }
+    LaunchedEffect(isFocoTheme) {
+        if (!isFocoTheme) return@LaunchedEffect
+        while (true) {
+            focoDate = focoDateInNatal()
+            delay(30_000)
+        }
+    }
+    val activeThemeBackground = if (isFocoTheme) remoteAppearance.activeBackgroundFor(backgroundThemeKey, focoDate)
+        else remoteAppearance.activeBackgroundFor(backgroundThemeKey)
 
 
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -968,13 +986,13 @@ fun SearchScreen(
                     focusedContainerColor = when {
                         isExpressiveGlassTheme -> Color.Transparent
                         isGlassSoftTheme -> MaterialTheme.colorScheme.surface
-                        isExpressiveTheme -> MaterialTheme.colorScheme.surface
+                        isExpressiveTheme || isFocoTheme -> MaterialTheme.colorScheme.surface
                         else -> MaterialTheme.colorScheme.surfaceVariant
                     },
                     unfocusedContainerColor = when {
                         isExpressiveGlassTheme -> Color.Transparent
                         isGlassSoftTheme -> MaterialTheme.colorScheme.surface
-                        isExpressiveTheme -> MaterialTheme.colorScheme.surface
+                        isExpressiveTheme || isFocoTheme -> MaterialTheme.colorScheme.surface
                         else -> MaterialTheme.colorScheme.surfaceVariant
                     },
                     disabledContainerColor = when {
@@ -1887,6 +1905,7 @@ fun CategorySection(
     categories: List<String> = ProductStandards.officialCategories,
     onCategoryClick: (String) -> Unit = {}
 ) {
+    val isFoco = LocalFocoTheme.current
     val glass = rememberGlassVisualStyle()
     val expressive = LocalExpressiveStyle.current.enabled
     val expressiveGlass = LocalExpressiveGlassStyle.current
@@ -1914,12 +1933,14 @@ fun CategorySection(
             val strongColors = homeStrongColors(index)
             val liquidAccent = expressiveGlassCategoryAccent(expressiveGlass, category, index)
             val categoryGlassFill = when {
+                isFoco -> MaterialTheme.colorScheme.surface
                 glass.enabled -> glass.fill.copy(alpha = glass.alpha)
                 isExpressiveGlass -> expressiveGlass.surfaceBase.copy(alpha = expressiveGlass.surfaceAlpha)
                 expressive -> strongColors.first
                 else -> dynamicColors.first
             }
             val categoryGlassBorder = when {
+                isFoco -> MaterialTheme.colorScheme.outline
                 glass.enabled -> glass.border
                 isExpressiveGlass -> expressiveGlass.borderColor
                 else -> Color.Transparent
@@ -1962,11 +1983,12 @@ fun CategorySection(
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (expressive) {
+                    if (expressive || isFoco) {
                         Icon(
                             painter = painterResource(id = expressiveCategoryIconRes(category)),
                             contentDescription = category,
                             tint = when {
+                                isFoco -> strongColors.first
                                 isExpressiveGlass -> liquidAccent
                                 glass.enabled -> strongColors.first
                                 else -> strongColors.second
@@ -1988,6 +2010,7 @@ fun CategorySection(
                         boldOutline = textPreferences.boldOutline,
                         uppercaseBold = true,
                         color = when {
+                        isFoco -> MaterialTheme.colorScheme.onSurface
                         isExpressiveGlass -> glassText.primary
                             glass.enabled -> MaterialTheme.colorScheme.onSurface
                             expressive -> strongColors.second
@@ -2115,6 +2138,7 @@ fun ProductCard(
     vibrateOnClick: Boolean = true,
     vibrator: Vibrator? = null
 ) {
+    val isFoco = LocalFocoTheme.current
     val glass = rememberGlassVisualStyle()
     val expressive = LocalExpressiveStyle.current.enabled
     val expressiveGlass = LocalExpressiveGlassStyle.current
@@ -2124,6 +2148,7 @@ fun ProductCard(
     val profile = rememberNrdScreenProfile()
     val compactExpressive = expressive && profile.compact
     val cardShape = when {
+        isFoco -> RoundedCornerShape(14.dp)
         isExpressiveGlass -> RoundedCornerShape(26.dp)
         expressive -> RoundedCornerShape(
             topStart = if (compactExpressive) 26.dp else 34.dp,
@@ -2334,7 +2359,11 @@ fun ProductCard(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = product.code,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black, fontSize = 16.sp),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Black,
+                            fontSize = if (isFoco) (if (product.code.length > 10) 17.sp else 20.sp) else 16.sp,
+                            fontFeatureSettings = if (isFoco) "tnum" else MaterialTheme.typography.titleMedium.fontFeatureSettings
+                        ),
                         color = if (isExpressiveGlass) cardAccent.second else if (expressive) cardAccent.second else MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
@@ -2534,6 +2563,7 @@ fun MiniProductCard(
     vibrateOnClick: Boolean = true,
     vibrator: Vibrator? = null
 ) {
+    val isFoco = LocalFocoTheme.current
     val glass = rememberGlassVisualStyle()
     val expressive = LocalExpressiveStyle.current.enabled
     val expressiveGlass = LocalExpressiveGlassStyle.current
@@ -2543,6 +2573,7 @@ fun MiniProductCard(
     val profile = rememberNrdScreenProfile()
     val compactExpressive = expressive && profile.compact
     val cardShape = when {
+        isFoco -> RoundedCornerShape(14.dp)
         isExpressiveGlass -> RoundedCornerShape(26.dp)
         expressive -> RoundedCornerShape(
             topStart = if (compactExpressive) 24.dp else 30.dp,
@@ -2821,13 +2852,16 @@ fun MiniProductCard(
                 text = product.code,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Black,
+                    fontFeatureSettings = if (isFoco) "tnum" else MaterialTheme.typography.titleMedium.fontFeatureSettings,
                     fontSize = when {
+                        isFoco -> if (product.code.length > 10) 16.sp else 20.sp
                         compactExpressive -> 16.sp
                         expressive -> 18.sp
                         else -> 16.sp
                     }
                 ),
-                color = if (isExpressiveGlass) glassText.primary else MaterialTheme.colorScheme.primary,
+                color = if (isExpressiveGlass) glassText.primary else if (isFoco) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                modifier = if (isFoco) Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp) else Modifier,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2870,6 +2904,7 @@ fun HistoryItem(
     vibrateOnClick: Boolean = true,
     vibrator: Vibrator? = null
 ) {
+    val isFoco = LocalFocoTheme.current
     val glass = rememberGlassVisualStyle()
     val expressive = LocalExpressiveStyle.current.enabled
     val expressiveGlass = LocalExpressiveGlassStyle.current
@@ -3076,11 +3111,12 @@ fun HistoryItem(
             .clip(itemShape)
             .background(
                 if (glass.enabled) glass.fill.copy(alpha = glass.alpha)
+                else if (isFoco) MaterialTheme.colorScheme.surface
                 else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
             )
             .border(
                 1.dp,
-                if (glass.enabled) glass.border else dynColors.first,
+                if (glass.enabled) glass.border else if (isFoco) MaterialTheme.colorScheme.outline else dynColors.first,
                 itemShape
             )
             .vibrateClickable(vibrateOnClick, vibrator) {
@@ -3091,11 +3127,14 @@ fun HistoryItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = if (isFoco) Modifier.weight(1f) else Modifier,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 imageVector = Icons.Default.History,
                 contentDescription = "Histórico",
-                tint = dynColors.first,
+                tint = if (isFoco) strongColors.first else dynColors.first,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(16.dp))
@@ -3127,8 +3166,10 @@ fun HistoryItem(
                 }
                 Text(
                     text = "Código: ${product.code}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    style = if (isFoco) MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 17.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"
+                    ) else MaterialTheme.typography.bodySmall,
+                    color = if (isFoco) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -3295,16 +3336,18 @@ fun ThemeBanner(
         "green" -> "green"
         "blue" -> "blue"
         "orange" -> "orange"
+        "foco" -> "foco"
         else -> "red"
     }
 
+    val fallbackModel: Any = when (normalizedTheme) {
+        "multicolor" -> R.drawable.theme_multicolor_header
+        "foco" -> R.drawable.home_banner_foco
+        else -> "file:///android_asset/themes/theme_${normalizedTheme}.jpg"
+    }
     val imageModel: Any = backgroundUrl?.takeIf {
         it.startsWith("https://") || it.startsWith("http://")
-    }?.let(com.example.data.training.TrainingImageUrl::normalize) ?: if (normalizedTheme == "multicolor") {
-        R.drawable.theme_multicolor_header
-    } else {
-        "file:///android_asset/themes/theme_${normalizedTheme}.jpg"
-    }
+    }?.let(com.example.data.training.TrainingImageUrl::normalize) ?: fallbackModel
 
     val safeScale = imageScale.coerceIn(0.5f, 3f)
     val safeOffsetX = imageOffsetX.coerceIn(-1f, 1f)
@@ -3314,6 +3357,7 @@ fun ThemeBanner(
     AsyncImage(
         model = imageModel,
         contentDescription = "Banner do tema $normalizedTheme",
+        error = if (normalizedTheme == "foco") painterResource(R.drawable.home_banner_foco) else null,
         modifier = modifier.graphicsLayer {
             scaleX = safeScale * safeStretchX
             scaleY = safeScale * safeStretchY

@@ -1880,7 +1880,31 @@ internal fun expressiveGlassColorScheme(style: ExpressiveGlassStyle, darkTheme: 
     )
 }
 
+val LocalFocoTheme = staticCompositionLocalOf { false }
+
+internal fun focoColorScheme(dark: Boolean) = (if (dark) DefaultDarkColorScheme else DefaultLightColorScheme).copy(
+    primary = Color(if (dark) 0xFFD7DFE9 else 0xFF2F3740),
+    onPrimary = Color(if (dark) 0xFF20262D else 0xFFFFFFFF),
+    primaryContainer = Color(if (dark) 0xFF3A4047 else 0xFFE6E5E1),
+    onPrimaryContainer = Color(if (dark) 0xFFF6F5F1 else 0xFF171A1D),
+    secondary = Color(if (dark) 0xFFF0CA79 else 0xFF765000),
+    onSecondary = Color(if (dark) 0xFF221700 else 0xFFFFFFFF),
+    secondaryContainer = Color(if (dark) 0xFF493A22 else 0xFFF5E7C9),
+    onSecondaryContainer = Color(if (dark) 0xFFFFE5AE else 0xFF362402),
+    tertiary = Color(if (dark) 0xFFA7D9BD else 0xFF226346),
+    onTertiary = Color(if (dark) 0xFF142F22 else 0xFFFFFFFF),
+    background = Color(if (dark) 0xFF171A1E else 0xFFF0F0ED),
+    onBackground = Color(if (dark) 0xFFF1F0EB else 0xFF191C20),
+    surface = Color(if (dark) 0xFF22262B else 0xFFFFFEFC),
+    onSurface = Color(if (dark) 0xFFF1F0EB else 0xFF191C20),
+    surfaceVariant = Color(if (dark) 0xFF31363D else 0xFFE8E7E3),
+    onSurfaceVariant = Color(if (dark) 0xFFD0D4D9 else 0xFF434951),
+    outline = Color(if (dark) 0xFF9098A1 else 0xFF737880),
+    surfaceTint = Color.Transparent
+)
+
 private fun getThemeColorScheme(themeName: String, darkTheme: Boolean) = when (themeName) {
+    "foco" -> focoColorScheme(darkTheme)
     "multicolor" -> {
         val primary = SessionMulticolorPalette[0]
         val secondary = SessionMulticolorPalette[1]
@@ -2109,6 +2133,7 @@ fun MyApplicationTheme(
         LocalDevicePerformanceTier provides performanceTier,
         LocalExpressiveGlassStyle provides expressiveGlassStyle,
         LocalExpressiveGlassMotion provides expressiveGlassMotion,
+        LocalFocoTheme provides (appTheme == "foco"),
         LocalNrdDarkMode provides darkTheme
     ) {
         MaterialTheme(
