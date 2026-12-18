@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,11 +35,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.BannerMaskSettings
+import com.example.data.FOCO_THEME_KEY
 import com.example.data.ThemeBackground
 import com.example.ui.theme.LocalExpressiveStyle
 import com.example.ui.theme.LocalGlassSoftStyle
 import com.example.ui.theme.expressiveShadow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BannerPreviewEditor(
@@ -51,6 +59,27 @@ fun BannerPreviewEditor(
     onSave: (ThemeBackground, BannerMaskSettings) -> Unit
 ) {
     val context = LocalContext.current
+    val isBundledFoco = themeKey == FOCO_THEME_KEY &&
+        background.id == "default-$themeKey" && background.url.isBlank()
+    val exportScope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    val exportFoco = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/webp")) { uri ->
+        if (uri != null) {
+            exporting = true
+            exportScope.launch {
+                try {
+                    withContext(Dispatchers.IO) { copyBundledFocoOriginal(context, uri) }
+                    Toast.makeText(context, "Imagem original salva", Toast.LENGTH_SHORT).show()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Não foi possível salvar a imagem", Toast.LENGTH_LONG).show()
+                } finally {
+                    exporting = false
+                }
+            }
+        }
+    }
     val expressive = LocalExpressiveStyle.current.enabled
     val glassStyle = LocalGlassSoftStyle.current
     val profile = rememberNrdScreenProfile()
@@ -200,7 +229,7 @@ fun BannerPreviewEditor(
                             contentAlignment = Alignment.Center
                         ) {
                             AsyncImage(
-                                model = background.url,
+                                model = if (isBundledFoco) R.drawable.home_banner_foco else background.url,
                                 contentDescription = "Imagem original de ${background.label}",
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -422,13 +451,16 @@ fun BannerPreviewEditor(
 
                     OutlinedButton(
                         onClick = {
-                            startBackgroundDownload(
-                                context = context,
-                                background = background
-                            )
+                            if (isBundledFoco) {
+                                runCatching { exportFoco.launch("NRD-Foco-Fosco.webp") }.onFailure {
+                                    Toast.makeText(context, "Não foi possível abrir o seletor de arquivos", Toast.LENGTH_LONG).show()
+                                }
+                            } else {
+                                startBackgroundDownload(context, background)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !isSaving && background.url.isNotBlank()
+                        enabled = !isSaving && !exporting && (isBundledFoco || background.url.isNotBlank())
                     ) {
                         Text("Baixar imagem original")
                     }
@@ -473,6 +505,15 @@ fun BannerPreviewEditor(
                     Text("Fechar sem salvar")
                 }
             }
+        }
+    }
+}
+
+/** Copy the packaged WebP unchanged, without rendering the mask or saving a screenshot. */
+private fun copyBundledFocoOriginal(context: Context, uri: Uri) {
+    context.resources.openRawResource(R.drawable.home_banner_foco).use { original ->
+        checkNotNull(context.contentResolver.openOutputStream(uri, "w")).use { output ->
+            original.copyTo(output)
         }
     }
 }
