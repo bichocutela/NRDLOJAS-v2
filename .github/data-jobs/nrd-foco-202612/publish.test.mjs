@@ -21,8 +21,8 @@ test("planned insert is additive, dated, and idempotent", () => {
   assert.equal(first.revision.integerValue,"6");
   const rows = first.target.arrayValue.values;
   assert.deepEqual(rows.map(r => [field(r,"startDate"), field(r,"endDate")]),
-    [["2026-12-17","2026-12-17"],["2026-12-18","2026-12-20"]]);
-  assert.match(field(rows[1],"url"), /\/churrasco\.webp$/);
+    [["2026-12-18","2026-12-20"]]);
+  assert.match(field(rows[0],"url"), /\/churrasco\.webp$/);
   before.fields[key].mapValue.fields.foco = first.target;
   before.fields.appearanceRevision = first.revision;
   assert.equal(prepare(before, sha).changed, false);
@@ -37,9 +37,14 @@ test("conflicting active and open-ended Master schedule fails closed", () => {
   existing.mapValue.fields.startDate.stringValue = "2026-12-21";
   assert.deepEqual(prepare(before,sha).target.arrayValue.values[0], existing);
 });
-test("partial replay or missing original theme fails closed", () => {
-  const before = doc(), first = prepare(before,sha);
-  before.fields[key].mapValue.fields.foco = {arrayValue:{values:[first.target.arrayValue.values[0]]}};
+test("only the exact previously approved Churrasco can be replaced", () => {
+  const before = doc();
+  const old = prepare(before, "18de0dceb7f8741e3204d4a5201f9af698d886dc").target.arrayValue.values[0];
+  before.fields[key].mapValue.fields.foco = {arrayValue:{values:[old]}};
+  const replaced = prepare(before,sha);
+  assert.equal(replaced.changed,true);
+  assert.match(field(replaced.target.arrayValue.values[0],"url"), new RegExp(sha));
+  old.mapValue.fields.label.stringValue = "alterado no Painel";
   assert.throws(() => prepare(before,sha), /prior Foco campaign changed/);
   delete before.fields[key].mapValue.fields.gold;
   assert.throws(() => prepare(before,sha), /missing existing theme gold/);
