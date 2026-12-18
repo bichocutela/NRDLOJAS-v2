@@ -23,7 +23,6 @@ async function getSettings(auth){
 const theme = "foco";
 const dir = ".github/data-jobs/nrd-foco-202612/assets";
 const spans = [
-  ["hortifruti", "Quarta e Quinta Hortifruti", "2026-12-17", "2026-12-17"],
   ["churrasco", "Fim de Semana do Churrasco", "2026-12-18", "2026-12-20"],
 ];
 const raw = (sha, kind) => `https://raw.githubusercontent.com/bichocutela/NRDLOJAS-v2/${sha}/${dir}/${kind}.webp`;
@@ -70,15 +69,27 @@ export function prepare(before, sha, now = Date.now()) {
   const ids = new Set(rows.map(r => get(r, "id")));
   const mine = prev.filter(r => ids.has(get(r, "id")));
   const other = prev.filter(r => !ids.has(get(r, "id")));
-  if (mine.length) assert.deepEqual(mine, rows, "prior Foco campaign changed; nothing written");
-  for (const day of ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]) {
+  let replace = false;
+  if (mine.length && get(mine[0], "url") !== get(rows[0], "url")) {
+    const old = structuredClone(rows[0]);
+    old.mapValue.fields.url = str(raw("18de0dceb7f8741e3204d4a5201f9af698d886dc", "churrasco"));
+    assert.deepEqual(mine, [old], "prior Foco campaign changed; nothing written");
+    replace = true;
+  } else if (mine.length) {
+    assert.deepEqual(mine, rows, "prior Foco campaign changed; nothing written");
+  }
+  for (const day of ["2026-12-18", "2026-12-19", "2026-12-20"]) {
     assert.equal(rows.filter(r => activeOn(r, day)).length, 1);
     assert.ok(!other.some(r => activeOn(r, day)), `unapproved Foco overlap ${day}`);
   }
-  const target = mine.length ? all[theme] : {arrayValue:{values:[...other, ...rows]}};
+  const changed = !mine.length || replace;
+  const target = !changed ? all[theme] : {arrayValue:{values: replace
+    ? prev.map(r => ids.has(get(r, "id")) ? rows[0] : r)
+    : [...prev, ...rows]}};
+
   const old = BigInt(before.fields[rev].integerValue);
   const next = BigInt(now) > old ? BigInt(now) : old + 1n;
-  return {changed: !mine.length, target, revision: mine.length ? before.fields[rev] : {integerValue:String(next)}};
+  return {changed, target, revision: changed ? {integerValue:String(next)} : before.fields[rev]};
 }
 
 async function main() {
@@ -95,7 +106,7 @@ async function main() {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone:"America/Fortaleza", year:"numeric", month:"2-digit", day:"2-digit"
   }).format();
-  assert(today >= "2026-12-17" && today <= "2026-12-20", "outside authorized publication window");
+  assert(today >= "2026-12-18" && today <= "2026-12-20", "outside authorized publication window");
   for (const [kind] of spans) {
     const local = readFileSync(new URL(`./assets/${kind}.webp`, import.meta.url));
     assert.deepEqual(dimensions(local), [2160,720]);
