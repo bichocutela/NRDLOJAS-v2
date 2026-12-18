@@ -9,7 +9,8 @@ import java.util.Locale
 data class Workday(val date: String, val punches: List<Int?> = List(4) { null },
     val expectedMinutes: Int = 465, val dayOff: Boolean = false, val absent: Boolean = false,
     val note: String = "", val edited: Boolean = false,
-    val scheduledStart: Int = 825, val scheduledBreak: Int = 70, val extras: List<Int> = emptyList(), val holiday: Boolean = false) {
+    val scheduledStart: Int = 825, val scheduledBreak: Int = 70, val extras: List<Int> = emptyList(), val holiday: Boolean = false,
+    val receipts: Map<Int, PunchReference> = emptyMap()) {
     val complete get() = punches.size == 4 && punches.all { it != null }
     val actualWorked: Int? get() = if (complete) punches[1]!! - punches[0]!! + punches[3]!! - punches[2]!! else if (absent) 0 else null
     private fun overlap(start: Int, end: Int): Int = (minOf(end, scheduledStart + expectedMinutes + scheduledBreak) - maxOf(start, scheduledStart)).coerceAtLeast(0)
@@ -49,6 +50,10 @@ data class WorkHours(val start: Int = 13 * 60 + 45, val end: Int = 22 * 60 + 40,
 }
 data class MonthTotals(val worked: Int, val expected: Int, val credit: Int, val debit: Int, val pending: Int) {
     val balance get() = credit - debit
+    fun withAdjustments(entries: List<ClockAdjustment>): MonthTotals = copy(
+        credit = credit + entries.sumOf { it.minutes.coerceAtLeast(0) },
+        debit = debit - entries.sumOf { it.minutes.coerceAtMost(0) }
+    )
 }
 object TimeClock {
     val labels = listOf("Entrada", "Saída almoço", "Volta almoço", "Saída")
@@ -56,6 +61,10 @@ object TimeClock {
         if (!Regex("\\d{2}:\\d{2}").matches(value.trim())) return null
         val parts = value.trim().split(':').map(String::toInt)
         return if (parts[0] in 0..23 && parts[1] in 0..59) parts[0] * 60 + parts[1] else null
+    }
+    fun parseDuration(value: String): Int? {
+        val parts = Regex("""([0-9]{1,4}):([0-5][0-9])""").matchEntire(value.trim()) ?: return null
+        return (parts.groupValues[1].toInt() * 60 + parts.groupValues[2].toInt()).takeIf { it > 0 }
     }
     fun time(minutes: Int?): String = minutes?.let { "%02d:%02d".format((it % 1440) / 60, it % 60) + if (it >= 1440) " +1d" else "" } ?: "—"
     fun duration(minutes: Int, signed: Boolean = false): String = (if (minutes < 0) "−" else if (signed && minutes > 0) "+" else "") + "%02d:%02d".format(kotlin.math.abs(minutes) / 60, kotlin.math.abs(minutes) % 60)
@@ -128,10 +137,10 @@ object TimeClock {
 }
 
 /** Separate ledger entries never change the original punches. Negative consumes earned time. */
-data class ClockAdjustment(val id: String, val date: String, val minutes: Int, val reason: String) {
+data class ClockAdjustment(val id: String, val date: String, val minutes: Int, val reason: String, val company: Boolean = false) {
     fun validate() {
         TimeClock.calendar(date)
-        require(date <= TimeClock.today() && minutes != 0 && kotlin.math.abs(minutes) <= 1440)
+        require(date <= TimeClock.today() && minutes != 0 && minutes in -599999..599999 && (company || minutes in -1440..1440)) { "Confira a data e a quantidade de horas." }
         require(reason.trim().length in 3..200) { "Informe o motivo da compensação." }
     }
 }
