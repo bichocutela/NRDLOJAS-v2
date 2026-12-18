@@ -36,6 +36,7 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
     var accountRevision by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
     var selectedDate by remember { mutableStateOf(TimeClock.today()) }
+    var showCompanyAdjustments by remember { mutableStateOf(false) }
     var showTools by remember { mutableStateOf(false) }
     var nowMinute by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { nowMinute = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }; kotlinx.coroutines.delay(30_000) } }
@@ -58,7 +59,7 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
             val now = Calendar.getInstance()
             val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
             selectedDate = if (unfinished != null && minute <= unfinished.punches[0]!!) yesterday else TimeClock.today()
-            editingDate = null; confirmation = null
+            editingDate = null; confirmation = null; showCompanyAdjustments = false
         }
         val stopChanges = repository.observeChanges { revision++ }
         com.example.util.PersonalClockWorker.schedule(context)
@@ -78,9 +79,9 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
         ?: Workday(selectedDate, expectedMinutes = hours.expectedMinutes, dayOff = selectedDate in manualFolgas, scheduledStart = hours.start, scheduledBreak = hours.breakMinutes)
     val month = TimeClock.competence(selectedDate, closingDay)
     val periodDates = TimeClock.periodDates(month, closingDay).toSet()
-    val totals = TimeClock.totals(days.filter { it.date in periodDates })
     val adjustments = remember(revision) { repository.adjustments() }
-    val adjustedBalance = totals.balance + adjustments.filter { it.date in periodDates }.sumOf { it.minutes }
+    val totals = TimeClock.totals(days.filter { it.date in periodDates }).withAdjustments(adjustments.filter { it.date in periodDates })
+    val adjustedBalance = totals.balance
     val text = palette?.text ?: MaterialTheme.colorScheme.onSurface
     val secondary = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant
     val accent = palette?.accent ?: MaterialTheme.colorScheme.primary
@@ -142,6 +143,9 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
                     }
                 }
             }
+            PointReceiptImport(repository, days, manualFolgas, accent) { shift ->
+                selectedDate = shift; revision++; error = null
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = current.dayOff, enabled = selectedDate !in manualFolgas, onClick = {
                     runCatching { repository.save(current.copy(dayOff = !current.dayOff, absent = false)) }
@@ -154,6 +158,11 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
                 ClockMetric("Créditos", TimeClock.duration(totals.credit, true), text, secondary, tile, Modifier.weight(1f))
                 ClockMetric("Débitos", TimeClock.duration(-totals.debit), text, secondary, tile, Modifier.weight(1f))
                 ClockMetric("Saldo", TimeClock.duration(adjustedBalance, true), text, secondary, tile, Modifier.weight(1f))
+            }
+            val companyMinutes = adjustments.filter { it.company && it.date in periodDates }.sumOf { it.minutes }
+            if (companyMinutes != 0) Text("Ajustes da empresa no saldo: ${TimeClock.duration(companyMinutes, true)}", color = secondary, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { showCompanyAdjustments = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Ajustes do ponto da empresa", color = accent)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { editingDate = selectedDate }, modifier = Modifier.weight(1f)) { Text("Corrigir dia", color = accent) }
@@ -183,6 +192,8 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
         val day = days.firstOrNull { it.date == date } ?: Workday(date, expectedMinutes = hours.expectedMinutes, dayOff = date in manualFolgas, scheduledStart = hours.start, scheduledBreak = hours.breakMinutes)
         WorkdayEditor(day, onDismiss = { editingDate = null }) { value -> repository.save(value); revision++; editingDate = null }
     }
+    if (showCompanyAdjustments) CompanyClockAdjustments(repository, selectedDate, closingDay, adjustments,
+        onDismiss = { showCompanyAdjustments = false }) { revision++ }
     if (showTools) ClockToolsDialog(repository, selectedDate, onDismiss = { showTools = false }) { revision++ }
     if (showReport) TimeClockReport(month, closingDay, days, manualFolgas, adjustments, palette, onDismiss = { showReport = false }, onEdit = { showReport = false; selectedDate = it; editingDate = it })
 }
@@ -268,7 +279,7 @@ private fun WorkdayEditor(initial: Workday, onDismiss: () -> Unit, onSave: (Work
                 }
             }
             onSave(initial.copy(punches = punches, expectedMinutes = expected, dayOff = dayOff, absent = absent, note = note.trim(), edited = true,
-                scheduledStart = scheduledStart, scheduledBreak = scheduledBreak, holiday = holiday, extras = extras))
+                scheduledStart = scheduledStart, scheduledBreak = scheduledBreak, holiday = holiday, extras = extras, receipts = initial.receipts.filterKeys { punches[it] == initial.punches[it] }))
         }.onFailure { error = it.message ?: "Confira os horários." }
     }) { Text("Salvar dia") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
@@ -281,7 +292,7 @@ private fun TimeClockReport(initialMonth: String, closingDay: Int, days: List<Wo
     val period = TimeClock.periodDates(month, closingDay)
     val ledger = adjustments.filter { it.date in period }
     val records = days.filter { it.date in period }.associateBy { it.date }
-    val totals = TimeClock.totals(records.values.toList())
+    val totals = TimeClock.totals(records.values.toList()).withAdjustments(ledger)
     val text = palette?.text ?: MaterialTheme.colorScheme.onSurface
     val secondary = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant
     val accent = palette?.accent ?: MaterialTheme.colorScheme.primary
@@ -301,8 +312,8 @@ private fun TimeClockReport(initialMonth: String, closingDay: Int, days: List<Wo
                 }
                 Text("${TimeClock.displayDate(period.first())} a ${TimeClock.displayDate(period.last())}", style = MaterialTheme.typography.bodySmall, color = secondary)
                 Text("Trabalhadas ${TimeClock.duration(totals.worked)} · previstas ${TimeClock.duration(totals.expected)}", style = MaterialTheme.typography.bodySmall, color = secondary)
-                Text("Créditos ${TimeClock.duration(totals.credit, true)} · débitos ${TimeClock.duration(-totals.debit)} · saldo ${TimeClock.duration(totals.balance + ledger.sumOf { it.minutes }, true)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = text)
-                Text("Compensações no período: ${TimeClock.duration(ledger.sumOf { it.minutes }, true)}", color = secondary, style = MaterialTheme.typography.bodySmall)
+                Text("Créditos ${TimeClock.duration(totals.credit, true)} · débitos ${TimeClock.duration(-totals.debit)} · saldo ${TimeClock.duration(totals.balance, true)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = text)
+                Text("Compensações: ${TimeClock.duration(ledger.filterNot { it.company }.sumOf { it.minutes }, true)} · Ajustes da empresa: ${TimeClock.duration(ledger.filter { it.company }.sumOf { it.minutes }, true)}", color = secondary, style = MaterialTheme.typography.bodySmall)
                 Text("${totals.pending} dia(s) pendente(s). Sem batidas não gera débito; registre ausência para descontar. Controle em minutos reais, sem tolerância automática, conversão noturna ou pagamento de adicionais.", style = MaterialTheme.typography.bodySmall, color = secondary, modifier = Modifier.padding(vertical = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(true to "Exportar PDF", false to "Planilha CSV").forEach { (pdf, label) ->
@@ -312,7 +323,7 @@ private fun TimeClockReport(initialMonth: String, closingDay: Int, days: List<Wo
                 exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ledger, key = { "adjustment:" + it.id }) { entry ->
-                        Text("${TimeClock.displayDate(entry.date)} · compensação ${TimeClock.duration(entry.minutes, true)} · ${entry.reason}", color = text, modifier = Modifier.padding(8.dp))
+                        Text("${TimeClock.displayDate(entry.date)} · ${if (entry.company) "ajuste da empresa" else "compensação"} ${TimeClock.duration(entry.minutes, true)} · ${entry.reason}", color = text, modifier = Modifier.padding(8.dp))
                     }
                     items(period, key = { it }) { date ->
                         val day = records[date]
@@ -325,6 +336,10 @@ private fun TimeClockReport(initialMonth: String, closingDay: Int, days: List<Wo
                             Text("Entrada  /  Almoço ida  /  Volta  /  Saída", style = MaterialTheme.typography.labelSmall, color = secondary)
                             Text(day?.punches?.joinToString("  ·  ") { TimeClock.time(it) } ?: "—  ·  —  ·  —  ·  —", style = MaterialTheme.typography.bodyMedium, color = text)
                             if (day != null) {
+                                day.receipts.toSortedMap().forEach { (slot, receipt) ->
+                                    Text("${TimeClock.labels[slot]} · comprovante NSR ${receipt.nsr}", style = MaterialTheme.typography.bodySmall, color = secondary)
+                                }
+
                                 Text(if (day.absent) "Ausência · débito ${TimeClock.duration(day.expectedMinutes)}" else "Trabalhadas ${day.workedMinutes?.let { TimeClock.duration(it) } ?: "pendente"} · previstas ${TimeClock.duration(if (day.dayOff || day.holiday) 0 else day.expectedMinutes)}${if (day.edited) " · registro manual" else ""}", style = MaterialTheme.typography.bodySmall, color = secondary)
                                 if (day.extras.isNotEmpty()) Text("Extras: " + day.extras.chunked(2).joinToString(" · ") { "${TimeClock.time(it[0])} → ${TimeClock.time(it[1])}" }, style = MaterialTheme.typography.bodySmall, color = text)
                                 day.occurrences().forEach { occurrence -> Text(occurrence, style = MaterialTheme.typography.bodySmall, color = secondary) }
@@ -375,7 +390,7 @@ private fun ClockToolsDialog(repository: TimeClockRepository, date: String, onDi
                 val minutes = requireNotNull(TimeClock.parseTime(amount)) { "Informe a duração HH:mm." }
                 repository.addAdjustment(ClockAdjustment(java.util.UUID.randomUUID().toString(), date, if (debit) -minutes else minutes, reason.trim())); amount = ""; reason = ""
             } }) { Text("Registrar compensação") }
-            adjustments.filter { it.date == date }.forEach { entry ->
+            adjustments.filter { it.date == date && !it.company }.forEach { entry ->
                 Text("${TimeClock.duration(entry.minutes, true)} · ${entry.reason}")
                 TextButton(onClick = { action { repository.removeAdjustment(entry.id) } }) { Text("Remover movimentação") }
             }

@@ -11,6 +11,7 @@ class TimeClockRepository(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("personal_time_clock", Context.MODE_PRIVATE)
     private fun key() = FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid ?: "guest"
+    internal fun accountKey() = key()
     private fun data() = runCatching { JSONObject(prefs.getString(key(), "{}") ?: "{}") }.getOrDefault(JSONObject())
     fun hours(): WorkHours = data().optJSONObject("hours")?.let { WorkHours(it.optInt("start", 825), it.optInt("end", 1360), it.optInt("break", 70)) } ?: WorkHours()
     fun closingDay(): Int = data().optInt("closingDay", 24).coerceIn(0, 31)
@@ -25,15 +26,26 @@ class TimeClockRepository(context: Context) {
             val row = rows.getJSONObject(date); val punches = row.getJSONArray("punches")
             Workday(date, (0..3).map { if (punches.isNull(it)) null else punches.getInt(it) }, row.getInt("expected"),
                 row.optBoolean("dayOff"), row.optBoolean("absent"), row.optString("note"), row.optBoolean("edited"), row.optInt("scheduledStart", 825), row.optInt("scheduledBreak", 70),
-                row.optJSONArray("extras")?.let { values -> (0 until values.length()).map { values.getInt(it) } } ?: emptyList(), row.optBoolean("holiday"))
+                row.optJSONArray("extras")?.let { values -> (0 until values.length()).map { values.getInt(it) } } ?: emptyList(), row.optBoolean("holiday"), readReceipts(row))
                 .also(TimeClock::validate)
         }.getOrNull() }.toList()
+    }
+    private fun readReceipts(row: JSONObject): Map<Int, PunchReference> {
+        val entries = row.optJSONObject("receipts") ?: return emptyMap()
+        return (0..3).mapNotNull { index ->
+            entries.optJSONObject(index.toString())?.let { item ->
+                runCatching { index to PunchReference(item.getString("nsr"), item.optString("cnpj").ifEmpty { null }) }.getOrNull()
+            }
+        }.toMap()
     }
     fun save(day: Workday) {
         TimeClock.validate(day)
         val root = data(); val rows = root.optJSONObject("days") ?: JSONObject()
         rows.put(day.date, JSONObject().put("punches", JSONArray().apply { day.punches.forEach { put(it ?: JSONObject.NULL) } })
-            .put("modifiedAt", System.currentTimeMillis()).put("expected", day.expectedMinutes).put("dayOff", day.dayOff).put("absent", day.absent).put("note", day.note).put("edited", day.edited).put("scheduledStart", day.scheduledStart).put("scheduledBreak", day.scheduledBreak).put("extras", JSONArray(day.extras)).put("holiday", day.holiday))
+            .put("modifiedAt", System.currentTimeMillis()).put("expected", day.expectedMinutes).put("dayOff", day.dayOff).put("absent", day.absent).put("note", day.note).put("edited", day.edited).put("scheduledStart", day.scheduledStart).put("scheduledBreak", day.scheduledBreak).put("extras", JSONArray(day.extras)).put("holiday", day.holiday)
+            .put("receipts", JSONObject().apply { day.receipts.forEach { (index, receipt) ->
+                if (day.punches.getOrNull(index) != null) put(index.toString(), JSONObject().put("nsr", receipt.nsr).put("cnpj", receipt.cnpj))
+            } }))
         write(root.put("days", rows))
     }
     fun punch(date: String, index: Int, minute: Int, dayOff: Boolean): Workday {
@@ -41,6 +53,22 @@ class TimeClockRepository(context: Context) {
         require(!day.absent && day.punches.indexOfFirst { it == null } == index) { "Essa batida já foi registrada. Use Corrigir dia para alterar." }
         require(minute >= (day.punches.filterNotNull().lastOrNull() ?: 0)) { "O horário é anterior à última batida." }
         return day.copy(dayOff = day.dayOff || dayOff, punches = day.punches.toMutableList().apply { this[index] = minute }).also { save(it) }
+    }
+    internal fun recordReceipt(account: String, shift: String, receipt: PunchReceipt, index: Int, dayOff: Boolean) {
+        require(key() == account) { "A conta mudou. Leia o comprovante novamente." }
+        val existing = days()
+        val previousDate = TimeClock.calendar(receipt.date).apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }
+            .let { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(it.time) }
+        val duplicate = existing.any { day ->
+            val sameTime = day.date == receipt.date && receipt.minute in day.punches
+            val overnightTime = day.date == previousDate && receipt.minute + 1440 in day.punches
+            sameTime || overnightTime
+        }
+        require(!duplicate) { "Esse comprovante ou horário já foi registrado." }
+        val hours = hours()
+        val day = existing.firstOrNull { it.date == shift } ?: Workday(shift, expectedMinutes = hours.expectedMinutes,
+            dayOff = dayOff, scheduledStart = hours.start, scheduledBreak = hours.breakMinutes)
+        save(PunchReceiptReader.apply(day.copy(dayOff = day.dayOff || dayOff), receipt, index))
     }
     private fun write(root: JSONObject) {
         val account = key()
@@ -83,17 +111,34 @@ class TimeClockRepository(context: Context) {
     }
     fun adjustments(): List<ClockAdjustment> {
         val rows = data().optJSONArray("adjustments") ?: return emptyList()
-        return (0 until rows.length()).mapNotNull { index -> runCatching { rows.getJSONObject(index).let { ClockAdjustment(it.getString("id"), it.getString("date"), it.getInt("minutes"), it.getString("reason")) } }.getOrNull() }
+        return (0 until rows.length()).mapNotNull { index -> runCatching { rows.getJSONObject(index).let { ClockAdjustment(it.getString("id"), it.getString("date"), it.getInt("minutes"), it.getString("reason"), it.optBoolean("company")) } }.getOrNull() }
     }
-    fun addAdjustment(value: ClockAdjustment) {
+    fun addAdjustment(value: ClockAdjustment) = saveAdjustment(value, false)
+    internal fun saveCompanyAdjustment(account: String, value: ClockAdjustment, editing: Boolean) {
+        require(key() == account) { "A conta mudou. Abra o ajuste novamente." }
+        require(value.company)
+        saveAdjustment(value, editing)
+    }
+    private fun saveAdjustment(value: ClockAdjustment, editing: Boolean) {
         value.validate()
-        val root = data(); val rows = root.optJSONArray("adjustments") ?: JSONArray()
-        rows.put(JSONObject().put("id", value.id).put("date", value.date).put("minutes", value.minutes).put("reason", value.reason))
+        val root = data()
+        val rows = root.optJSONArray("adjustments") ?: JSONArray()
+        val index = (0 until rows.length()).firstOrNull { rows.optJSONObject(it)?.optString("id") == value.id }
+        if (editing) require(index != null && rows.getJSONObject(index).optBoolean("company")) { "Esse ajuste não está mais disponível." }
+        else require(index == null)
+        val entry = JSONObject().put("id", value.id).put("date", value.date).put("minutes", value.minutes)
+            .put("reason", value.reason).put("company", value.company).put("modifiedAt", System.currentTimeMillis())
+        rows.put(index ?: rows.length(), entry)
         write(root.put("adjustments", rows))
     }
     fun removeAdjustment(id: String) {
-        val root = data(); val removed = root.optJSONObject("removedAdjustments") ?: JSONObject(); removed.put(id, System.currentTimeMillis()); root.put("removedAdjustments", removed)
-        write(root.put("adjustments", JSONArray(adjustments().filter { it.id != id }.map { JSONObject().put("id", it.id).put("date", it.date).put("minutes", it.minutes).put("reason", it.reason) })))
+        val root = data()
+        val removed = root.optJSONObject("removedAdjustments") ?: JSONObject()
+        removed.put(id, System.currentTimeMillis())
+        val rows = root.optJSONArray("adjustments") ?: JSONArray()
+        val kept = JSONArray()
+        for (index in 0 until rows.length()) rows.optJSONObject(index)?.let { if (it.optString("id") != id) kept.put(it) }
+        write(root.put("removedAdjustments", removed).put("adjustments", kept))
     }
     fun backupStatus(): String = if (key() == "guest") "Salvo no aparelho · entre na conta para backup" else if (data().optBoolean("pending")) "Salvo no aparelho · backup pendente" else "Salvo no aparelho e na conta"
     /** Merge by record, so an offline edit does not replace unrelated dates from another device. */
@@ -113,7 +158,9 @@ class TimeClockRepository(context: Context) {
             val removed = JSONObject(); val entries = linkedMapOf<String, JSONObject>()
             listOf(remote, local).forEach { source ->
                 source.optJSONObject("removedAdjustments")?.let { rows -> rows.keys().forEach { id -> removed.put(id, rows.getLong(id)) } }
-                source.optJSONArray("adjustments")?.let { rows -> (0 until rows.length()).forEach { i -> val entry = rows.getJSONObject(i); entries[entry.getString("id")] = entry } }
+                source.optJSONArray("adjustments")?.let { rows -> (0 until rows.length()).forEach { i -> val entry = rows.getJSONObject(i); val id = entry.getString("id")
+                    val current = entries[id]
+                    if (current == null || entry.optLong("modifiedAt") >= current.optLong("modifiedAt")) entries[id] = entry } }
             }
             merged.put("days", dayRows).put("removedAdjustments", removed).put("adjustments", JSONArray(entries.filterKeys { !removed.has(it) }.values.toList())).put("pending", false)
             transaction.set(ref, mapOf("payload" to merged.toString(), "updatedAt" to merged.optLong("updatedAt")))

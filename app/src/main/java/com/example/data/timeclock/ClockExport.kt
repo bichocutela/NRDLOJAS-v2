@@ -11,12 +11,12 @@ object ClockExport {
     fun share(context: Context, month: String, closing: Int, days: List<Workday>, folgas: Set<String>, adjustments: List<ClockAdjustment>, pdf: Boolean) {
         val period = TimeClock.periodDates(month, closing)
         val records = days.filter { it.date in period }.associateBy { it.date }
-        val totals = TimeClock.totals(records.values.toList())
         val ledger = adjustments.filter { it.date in period }
+        val totals = TimeClock.totals(records.values.toList()).withAdjustments(ledger)
         val lines = buildList {
             add("Controle pessoal de ponto - $month")
             add("Periodo: ${TimeClock.displayDate(period.first())} a ${TimeClock.displayDate(period.last())}")
-            add("Credito ${TimeClock.duration(totals.credit)} | Debito ${TimeClock.duration(totals.debit)} | Saldo ${TimeClock.duration(totals.balance + ledger.sumOf { it.minutes }, true)}")
+            add("Credito ${TimeClock.duration(totals.credit)} | Debito ${TimeClock.duration(totals.debit)} | Saldo ${TimeClock.duration(totals.balance, true)}")
             add("Minutos reais. Nao substitui o espelho oficial. Pendencias: ${totals.pending}")
             add("Data;Entrada;Almoco ida;Volta;Saida;Trabalhadas;Previstas;Credito;Debito;Saldo;Ocorrencias;Observacao")
             period.forEach { date ->
@@ -27,8 +27,8 @@ object ClockExport {
                     d?.occurrences()?.joinToString(" / ") ?: if (date in folgas) "Folga" else "Sem registro", d?.note ?: "").joinToString(";") { csv(it) })
                 d?.extras?.chunked(2)?.forEach { add("Extra;${TimeClock.displayDate(date)};${TimeClock.time(it[0])};${TimeClock.time(it[1])}") }
             }
-            add("Movimentacoes de compensacao (separadas das batidas)")
-            ledger.forEach { add("${TimeClock.displayDate(it.date)};${TimeClock.duration(it.minutes, true)};${csv(it.reason)}") }
+            add("Movimentacoes de saldo (separadas das batidas)")
+            ledger.forEach { add("${TimeClock.displayDate(it.date)};${TimeClock.duration(it.minutes, true)};${csv(it.reason)};${if (it.company) "Ajuste da empresa" else "Compensacao"}") }
         }
         val folder = File(context.cacheDir, "clock_exports").apply { mkdirs() }
         val file = File(folder, "ponto-$month.${if (pdf) "pdf" else "csv"}")
