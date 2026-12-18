@@ -3,7 +3,6 @@ package com.example.ui
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.pm.PackageManager
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,22 +12,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.example.data.timeclock.*
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Calendar
 import java.util.Locale
 
@@ -38,77 +26,27 @@ internal fun PointReceiptImport(
     onSaved: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val account = repository.accountKey()
-    val folder = remember(context) { File(context.cacheDir, "point_receipts") }
-    var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    var owner by rememberSaveable { mutableStateOf<String?>(null) }
-    var reading by remember { mutableStateOf(false) }
+    var cameraOpen by remember(account) { mutableStateOf(false) }
     var proposal by remember(account) { mutableStateOf<PunchReceipt?>(null) }
     var error by remember(account) { mutableStateOf<String?>(null) }
-    fun uri(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val file = pending?.takeIf { Regex("point-[0-9a-f-]{36}\\.jpg").matches(it) }?.let { File(folder, it) }
-        val requestedBy = owner
-        pending = null
-        owner = null
-        if (file != null) {
-            if (!taken || requestedBy != repository.accountKey()) file.delete()
-            else {
-                reading = true
-                scope.launch {
-                    try {
-                        val input = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri(file)) }
-                        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                        val parsed = try { PunchReceiptReader.parse(recognizer.process(input).await().text) }
-                            finally { recognizer.close() }
-                        if (requestedBy == repository.accountKey()) {
-                            if (parsed == null) error = "Não consegui ler uma data e hora completas. Fotografe um comprovante inteiro, de frente, ou registre manualmente."
-                            else proposal = parsed
-                        }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        if (requestedBy == repository.accountKey()) error = "Não foi possível ler a foto. Tente novamente ou registre manualmente."
-                    } finally {
-                        file.delete()
-                        reading = false
-                    }
-                }
-            }
-        }
-    }
-    fun launchCamera() {
-        if (pending != null || reading) return
-        error = null
-        var file: File? = null
-        try {
-            folder.mkdirs()
-            folder.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() }
-            val photo = File(folder, "point-${java.util.UUID.randomUUID()}.jpg").apply { check(createNewFile()) }
-            file = photo
-            pending = photo.name
-            owner = repository.accountKey()
-            camera.launch(uri(photo))
-        } catch (_: Exception) {
-            file?.delete()
-            pending = null
-            owner = null
-            error = "Não foi possível abrir a câmera. Você ainda pode registrar manualmente."
-        }
-    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchCamera() else error = "Permita o acesso à câmera para fotografar o comprovante."
+        if (granted && repository.accountKey() == account) cameraOpen = true
+        else if (!granted) error = "Permita o acesso à câmera para fotografar o comprovante."
     }
-    OutlinedButton(
-        enabled = pending == null && !reading, modifier = Modifier.fillMaxWidth(),
-        onClick = {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
-            else permission.launch(Manifest.permission.CAMERA)
-        }
-    ) { Text(if (reading) "Lendo comprovante…" else "Fotografar comprovante de ponto", color = accent) }
+    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+        error = null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            cameraOpen = true
+        } else permission.launch(Manifest.permission.CAMERA)
+    }) { Text("Fotografar comprovante de ponto", color = accent) }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    if (cameraOpen) key(account) {
+        PointReceiptCamera(onDismiss = { cameraOpen = false }) { receipt ->
+            cameraOpen = false
+            if (account == repository.accountKey()) proposal = receipt
+        }
+    }
     proposal?.let { receipt ->
         ReviewPointReceipt(receipt, days, onDismiss = { proposal = null }) { shift, verified, index ->
             repository.recordReceipt(account, shift, verified, index, shift in folgas)

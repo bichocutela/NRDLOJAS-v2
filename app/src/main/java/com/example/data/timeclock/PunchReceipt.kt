@@ -14,21 +14,31 @@ data class PunchReference(val nsr: String, val cnpj: String? = null) {
 }
 
 internal object PunchReceiptReader {
-    private val timestamp = Regex("""(?<!\d)([0-9]{2})\s*/\s*([0-9]{2})\s*/\s*([0-9]{4})\s+([0-9]{2})\s*:\s*([0-9]{2})(?!\d)""")
+    private val title = Regex("""\bREGISTRO\s+DE\s+PONTO\b""")
+    private val partialTitle = Regex("""\bCOMPROVANTE\b""")
+    private val workerIdLabel = Regex("""\bCPF\b""")
+    // OCR of dot-matrix receipts can split fields and read a colon as a dot.
+    private val timestamp = Regex(
+        """(?<![\p{L}\d])([0-9]{2})\s*([/.-])\s*([0-9]{2})\s*\2\s*([0-9]{4})""" +
+            """[\s,;]+(?:(?:AS|HORA|HORARIO)\s*:?\s*)?([0-9]{2})\s*[:.H]\s*([0-9]{2})(?![\p{L}\d])"""
+    )
     private val nsr = Regex("""\bNSR\s*[:.]?\s*([0-9]{1,12})(?!\d)""")
     private val cnpj = Regex("""\bCNPJ\s*[:.]?\s*([0-9]{2}\.?[0-9]{3}\.?[0-9]{3}/?[0-9]{4}-?[0-9]{2})(?!\d)""")
 
     fun parse(text: String): PunchReceipt? {
         val clean = Normalizer.normalize(text.uppercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
-        if (!Regex("""\bREGISTRO\s+DE\s+PONTO\b""").containsMatchIn(clean)) return null
+        val number = nsr.findAll(clean).singleOrNull()?.groupValues?.get(1)
+        val company = cnpj.findAll(clean).singleOrNull()?.groupValues?.get(1)?.filter(Char::isDigit)
+        // Do not interpret an unrelated receipt as a punch when the header is unreadable.
+        if (!title.containsMatchIn(clean) &&
+            !(partialTitle.containsMatchIn(clean) && workerIdLabel.containsMatchIn(clean) &&
+                number != null && company != null)) return null
         val match = timestamp.findAll(clean).singleOrNull() ?: return null
-        val (day, month, year, hour, minute) = match.destructured
+        val (day, _, month, year, hour, minute) = match.destructured
         val date = "$year-$month-$day"
         if (runCatching { TimeClock.calendar(date) }.isFailure) return null
         val time = TimeClock.parseTime("$hour:$minute") ?: return null
-        val reference = nsr.findAll(clean).singleOrNull()?.groupValues?.get(1)?.let {
-            PunchReference(it, cnpj.findAll(clean).singleOrNull()?.groupValues?.get(1)?.filter(Char::isDigit))
-        }
+        val reference = number?.let { PunchReference(it, company) }
         return PunchReceipt(date, time, reference)
     }
 

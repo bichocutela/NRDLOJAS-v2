@@ -27,6 +27,17 @@ class PunchReceiptTest {
         assertNull(PunchReceiptReader.parse(original.replace("13 : 05", "24:05")))
     }
 
+    @Test fun acceptsCommonOcrSeparatorsAndBrokenHeadersWithReceiptContext() {
+        val variant = original.replace("REGISTRO DE PONTO", "REGISTR0 DE P0NT0")
+            .replace("16/12/2025", "16 - 12 - 2025;")
+            .replace("13 : 05", "HORÁRIO: 13 . 05")
+        assertEquals(PunchReceipt("2025-12-16", 785, PunchReference("000001234", "12345678000190")),
+            PunchReceiptReader.parse(variant))
+        assertNull(PunchReceiptReader.parse(variant.replace("NSR", "OUTRO")))
+        assertNull(PunchReceiptReader.parse(variant.replace("16 - 12", "16 / 12")))
+        assertNull(PunchReceiptReader.parse(variant + "\n17.12.2025 10h20"))
+    }
+
     @Test fun oneReceiptFillsOneSlotWithoutReplacingAManualPunch() {
         val row = Workday("2025-12-16", listOf(720, null, null, null))
         val receipt = PunchReceiptReader.parse(original)!!
