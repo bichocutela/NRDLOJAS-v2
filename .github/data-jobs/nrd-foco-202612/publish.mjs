@@ -26,6 +26,12 @@ const spans = [
   ["churrasco", "Fim de Semana do Churrasco", "2026-12-18", "2026-12-20"],
 ];
 const raw = (sha, kind) => `https://raw.githubusercontent.com/bichocutela/NRDLOJAS-v2/${sha}/${dir}/${kind}.webp`;
+// Full-resolution download; the Drive preview CDN downsamples this asset.
+const approvedImage = "https://drive.usercontent.google.com/download?id=1YCoF__30R6OSCCSgmsJkUAUrzQ63Yfip&export=download";
+const supersededAssets = [
+  "18de0dceb7f8741e3204d4a5201f9af698d886dc",
+  "f33a85ef6da98745cf86b603f008bf16a98e5ecb",
+];
 const str = stringValue => ({stringValue});
 const get = (r, k) => r?.mapValue?.fields?.[k]?.stringValue ?? "";
 const activeOn = (r, d) => {
@@ -62,7 +68,7 @@ export function prepare(before, sha, now = Date.now()) {
   assert.equal(new Set(prev.map(r => get(r, "id"))).size, prev.length, "duplicate Foco IDs");
   const rows = spans.map(([kind, label, startDate, endDate]) => ({mapValue:{fields:{
     id: str(`nrd-foco-${kind}-${startDate}`), label: str(label),
-    startDate: str(startDate), endDate: str(endDate), url: str(raw(sha, kind)),
+    startDate: str(startDate), endDate: str(endDate), url: str(approvedImage),
     isActive: {booleanValue:true}, imageOffsetX: {doubleValue:0}, imageOffsetY: {doubleValue:0},
     imageScale: {doubleValue:1}, imageStretchX: {doubleValue:1}, imageStretchY: {doubleValue:1}
   }}}));
@@ -72,7 +78,9 @@ export function prepare(before, sha, now = Date.now()) {
   let replace = false;
   if (mine.length && get(mine[0], "url") !== get(rows[0], "url")) {
     const old = structuredClone(rows[0]);
-    old.mapValue.fields.url = str(raw("18de0dceb7f8741e3204d4a5201f9af698d886dc", "churrasco"));
+    assert.ok(supersededAssets.some(commit => raw(commit, "churrasco") === get(mine[0], "url")),
+      "prior Foco campaign changed; nothing written");
+    old.mapValue.fields.url = mine[0].mapValue.fields.url;
     assert.deepEqual(mine, [old], "prior Foco campaign changed; nothing written");
     replace = true;
   } else if (mine.length) {
@@ -110,8 +118,8 @@ async function main() {
   for (const [kind] of spans) {
     const local = readFileSync(new URL(`./assets/${kind}.webp`, import.meta.url));
     assert.deepEqual(dimensions(local), [2160,720]);
-    const r = await fetch(raw(sha, kind), {signal:AbortSignal.timeout(25000)});
-    assert.ok(r.ok, `immutable asset HTTP ${r.status}`);
+    const r = await fetch(approvedImage, {signal:AbortSignal.timeout(25000)});
+    assert.ok(r.ok, `approved Drive asset HTTP ${r.status}`);
     assert.deepEqual(Buffer.from(await r.arrayBuffer()), local);
   }
   const auth = await token();
