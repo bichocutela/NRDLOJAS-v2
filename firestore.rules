@@ -124,6 +124,15 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(['photos']) && request.resource.data.photos is map;
       allow delete: if isMaster();
     }
+    // The GitHub publisher cannot create documents or change schedules or any other field.
+    match /config/appSettings {
+      allow update: if isSignedIn() && request.auth.token.get('nrd_banner_publisher', false) == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bannerUrl']) &&
+        request.resource.data.bannerUrl is string &&
+        (request.resource.data.bannerUrl.matches('https://raw[.]githubusercontent[.]com/bichocutela/NRDLOJAS-v2/[0-9a-f]{40}/app/src/main/res/drawable-nodpi/hero_banner[.]png') ||
+         request.resource.data.bannerUrl.matches('https://raw[.]githubusercontent[.]com/bichocutela/NRDLOJAS-v2/[0-9a-f]{40}/[.]github/data-jobs/banner-default/assets/[A-Za-z0-9_-]{1,80}[.](png|webp|jpg)'));
+    }
+
     match /config/{document} {
       allow read: if document != 'training';
       allow write: if document != 'product_image_sources' && document != 'product_photos' && document != 'training_access' && document != 'training' && document != 'restricted_access' && document != 'update_policy' && document != 'nordestao_stores' && document != 'encartes_public' && isManager();
