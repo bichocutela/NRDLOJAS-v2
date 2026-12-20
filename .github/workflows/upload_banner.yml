@@ -20,6 +20,8 @@ jobs:
       env:
         FIREBASE_API_KEY: "AIzaSyA6oHEJzOH3m4j8CuMWoXlceQKSy8Viqmw"
         FIREBASE_PROJECT_ID: "appcodigo-7f245"
+        FIREBASE_BANNER_EMAIL: ${{ secrets.FIREBASE_BANNER_EMAIL }}
+        FIREBASE_BANNER_PASSWORD: ${{ secrets.FIREBASE_BANNER_PASSWORD }}
         SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       run: |
@@ -36,11 +38,16 @@ jobs:
             print("No Supabase URL provided.")
             exit(1)
         
+        banner_email = os.environ.get("FIREBASE_BANNER_EMAIL")
+        banner_password = os.environ.get("FIREBASE_BANNER_PASSWORD")
+        if not banner_email or not banner_password:
+            raise SystemExit("Banner publisher credentials are not configured; no banner was uploaded.")
+
         print("Logging in to Firebase...")
         login_url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={api_key}"
         login_data = {
-            "email": "mestre@nrdlojas.com",
-            "password": "nrdlojas",
+            "email": banner_email,
+            "password": banner_password,
             "returnSecureToken": True
         }
         res = requests.post(login_url, json=login_data)
