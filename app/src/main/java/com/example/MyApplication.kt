@@ -52,6 +52,7 @@ class MyApplication : Application(), ImageLoaderFactory {
                 }
             }
             scheduleCatalogCodeMigration()
+            com.example.entrypoints.NrdDaysOffWidgets.monitor(this)
         } catch (e: Exception) {
             Log.e("MyApplication", "Firebase initialization failed", e)
         }

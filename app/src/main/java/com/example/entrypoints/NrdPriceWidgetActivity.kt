@@ -45,6 +45,7 @@ import com.example.data.RestrictedAccessRepository
 import com.example.data.UpdatePolicyRepository
 import com.example.data.acp.AcpApi
 import com.example.ui.AcpProductsPanel
+import com.example.ui.theme.MyApplicationTheme
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 
@@ -61,7 +62,7 @@ class NrdPriceWidgetActivity : ComponentActivity() {
         setContent {
             val configuration = LocalConfiguration.current
             val maximumHeight = (configuration.screenHeightDp * 0.76f).coerceIn(220f, 560f).dp
-            MaterialTheme {
+            MyApplicationTheme {
                 Surface(shape = MaterialTheme.shapes.extraLarge) {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = maximumHeight).padding(12.dp),
@@ -69,8 +70,8 @@ class NrdPriceWidgetActivity : ComponentActivity() {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(
-                                painterResource(R.drawable.icon_multicolor_original),
-                                contentDescription = null, modifier = Modifier.size(38.dp)
+                                painterResource(R.drawable.nrd_logo_multicolor),
+                                contentDescription = null, modifier = Modifier.size(52.dp, 36.dp)
                             )
                             Text("Consultar Preços", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge)
                             IconButton(onClick = { finish() }) { Icon(Icons.Default.Close, "Fechar consulta") }

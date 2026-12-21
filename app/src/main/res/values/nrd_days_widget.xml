@@ -1,0 +1,9 @@
+<resources>
+    <string name="nrd_days_widget_title">Minhas Folgas</string>
+    <string name="nrd_days_widget_description">Próximas folgas cadastradas manualmente no perfil do NRD.</string>
+    <string name="nrd_days_widget_configure">Toque para mostrar suas próximas folgas.</string>
+    <string name="nrd_days_widget_sign_in">Entre no NRD para configurar.</string>
+    <string name="nrd_days_widget_no_dates">Nenhuma próxima folga cadastrada.</string>
+    <string name="nrd_days_widget_disclosure">Mostrar as datas das suas próximas folgas na tela inicial? Quem tiver acesso à tela inicial poderá ver essas datas.</string>
+    <string name="nrd_days_widget_allow">Mostrar datas</string>
+</resources>

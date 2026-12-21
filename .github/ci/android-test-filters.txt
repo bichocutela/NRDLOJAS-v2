@@ -35,3 +35,4 @@ com.example.entrypoints.NrdQuickAccessTest
 com.example.entrypoints.NrdWidgetSearchTest
 com.example.entrypoints.NrdLeafletWidgetPolicyTest
 com.example.entrypoints.NrdPriceWidgetTest
+com.example.entrypoints.NrdDaysOffWidgetTest

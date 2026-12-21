@@ -7,10 +7,10 @@
     android:background="@drawable/nrd_price_widget_background">
     <ImageView
         android:id="@+id/nrd_widget_price_logo"
-        android:layout_width="48dp" android:layout_height="48dp"
+        android:layout_width="60dp" android:layout_height="48dp"
         android:padding="4dp" android:scaleType="fitCenter"
         android:contentDescription="@string/nrd_widget_price_title"
-        android:src="@drawable/icon_multicolor_original" />
+        android:src="@drawable/nrd_logo_multicolor" />
     <TextView
         android:id="@+id/nrd_widget_price_search"
         android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
@@ -19,10 +19,18 @@
         android:text="@string/nrd_widget_price_hint" android:textColor="#252E3D"
         android:textStyle="bold" android:textSize="14sp"/>
     <ImageButton
+        android:id="@+id/nrd_widget_bar_clear"
+        android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/nrd_widget_search_clear"
+        android:padding="12dp" android:scaleType="fitCenter"
+        android:src="@drawable/nrd_widget_clear_icon"
+        android:visibility="gone" />
+    <ImageButton
         android:id="@+id/nrd_widget_price_scan"
         android:layout_width="48dp" android:layout_height="48dp"
         android:background="@drawable/nrd_price_widget_camera"
         android:contentDescription="@string/nrd_widget_price_camera"
         android:padding="12dp" android:scaleType="fitCenter"
-        android:src="@drawable/nrd_quick_scan" />
+        android:src="@drawable/nrd_price_widget_camera_icon" />
 </LinearLayout>

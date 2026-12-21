@@ -26,6 +26,8 @@ internal data class WidgetSearchState(
 internal object NrdWidgetSearch {
     const val QUERY_LIMIT = 80
     private const val SEARCH = "com.example.quickaccess.WIDGET_SEARCH"
+    internal const val SCAN = "com.example.quickaccess.WIDGET_LOCAL_SCAN"
+    internal const val CLEAR = "com.example.quickaccess.WIDGET_LOCAL_CLEAR"
 
     private fun stateFile(context: Context, id: Int): AtomicFile =
         AtomicFile(File(context.noBackupFilesDir, "nrd_widget_search_$id.json"))
@@ -42,9 +44,9 @@ internal object NrdWidgetSearch {
         }
     }
 
-    fun inputIntent(context: Context, id: Int): Intent =
+    fun inputIntent(context: Context, id: Int, action: String = SEARCH): Intent =
         Intent(context, NrdWidgetSearchActivity::class.java)
-            .setAction(SEARCH)
+            .setAction(action)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
 
@@ -101,7 +103,11 @@ internal object NrdWidgetSearch {
         quick: Boolean,
         state: WidgetSearchState = read(context, id)
     ) {
-        val views = RemoteViews(context.packageName, if (quick) R.layout.nrd_quick_widget else R.layout.nrd_product_search_widget)
+        if (!quick) {
+            renderLocalBar(context, manager, id, state)
+            return
+        }
+        val views = RemoteViews(context.packageName, R.layout.nrd_quick_widget)
         val clickable = PendingIntent.getActivity(context, id, inputIntent(context, id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val blocked = isBlocked(context)
@@ -120,15 +126,50 @@ internal object NrdWidgetSearch {
         views.setTextViewText(R.id.nrd_widget_result_title, resultTitle)
         views.setTextViewText(R.id.nrd_widget_result_code, match?.let { context.getString(R.string.nrd_widget_search_code, it.code) }.orEmpty())
         views.setViewVisibility(R.id.nrd_widget_result_code, if (match == null) View.GONE else View.VISIBLE)
-        if (quick) {
-            views.setOnClickPendingIntent(R.id.nrd_quick_scan_button, NrdQuickAction.SCAN.pendingIntent(context))
-            views.setOnClickPendingIntent(R.id.nrd_quick_flyers_button, NrdQuickAction.FLYERS.pendingIntent(context))
+        views.setOnClickPendingIntent(R.id.nrd_quick_scan_button, NrdQuickAction.SCAN.pendingIntent(context))
+        views.setOnClickPendingIntent(R.id.nrd_quick_flyers_button, NrdQuickAction.FLYERS.pendingIntent(context))
+        manager.updateAppWidget(id, views)
+    }
+
+    private fun renderLocalBar(context: Context, manager: AppWidgetManager, id: Int, state: WidgetSearchState) {
+        val views = RemoteViews(context.packageName, R.layout.nrd_product_search_widget)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val input = PendingIntent.getActivity(context, id, inputIntent(context, id), flags)
+        val scan = PendingIntent.getActivity(context, id, inputIntent(context, id, SCAN), flags)
+        val clear = PendingIntent.getBroadcast(
+            context, id,
+            Intent(context, NrdProductSearchWidget::class.java).setAction(CLEAR)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), flags
+        )
+        val shown = if (isBlocked(context)) WidgetSearchState() else state
+        val label = when {
+            shown.status == WidgetSearchStatus.MATCH && shown.product != null ->
+                "${shown.product.code} · ${shown.product.name}"
+            shown.query.isNotBlank() -> shown.query
+            else -> context.getString(R.string.nrd_widget_product_title)
         }
+        views.setTextViewText(R.id.nrd_widget_price_search, label)
+        views.setContentDescription(R.id.nrd_widget_price_logo, context.getString(R.string.nrd_widget_product_title))
+        views.setViewVisibility(R.id.nrd_widget_bar_clear, if (shown.query.isNotBlank()) View.VISIBLE else View.GONE)
+        views.setOnClickPendingIntent(R.id.nrd_widget_price_logo, input)
+        views.setOnClickPendingIntent(R.id.nrd_widget_price_search, input)
+        views.setOnClickPendingIntent(R.id.nrd_widget_price_scan, scan)
+        views.setOnClickPendingIntent(R.id.nrd_widget_bar_clear, clear)
         manager.updateAppWidget(id, views)
     }
 }
 
 class NrdProductSearchWidget : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == NrdWidgetSearch.CLEAR) {
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            val manager = AppWidgetManager.getInstance(context)
+            if (NrdWidgetSearch.widgetComponent(context, manager, id) == ComponentName(context, NrdProductSearchWidget::class.java)) {
+                NrdWidgetSearch.publish(context, id, WidgetSearchState())
+            }
+        } else super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, widgetIds: IntArray) {
         widgetIds.forEach { NrdWidgetSearch.render(context, manager, it, quick = false) }
     }

@@ -14,9 +14,21 @@ class ManualDaysOffRepository(private val context: Context) {
     private fun account() = FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid
     fun hasAccount() = account() != null
     private fun key() = account() ?: "guest"
-    private fun records(): JSONObject = runCatching { JSONObject(prefs.getString(key(), "{}") ?: "{}") }.getOrDefault(JSONObject())
-    fun schedules(): List<WorkSchedule> {
-        val data = records()
+    private fun records(key: String = key()): JSONObject =
+        runCatching { JSONObject(prefs.getString(key, "{}") ?: "{}") }.getOrDefault(JSONObject())
+
+    fun schedules(): List<WorkSchedule> = readSchedules(records())
+
+    /** Never reads the guest cache or a previous account for a launcher widget. */
+    internal fun schedulesForActiveAccount(uid: String): List<WorkSchedule> {
+        if (uid.isBlank() || account() != uid) return emptyList()
+        return readSchedules(records(uid)).takeIf { account() == uid }.orEmpty()
+    }
+
+    internal fun addLocalChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    private fun readSchedules(data: JSONObject): List<WorkSchedule> {
         return data.keys().asSequence().mapNotNull { monthKey ->
             val period = monthKey.split("-").mapNotNull(String::toIntOrNull)
             val row = data.optJSONObject(monthKey) ?: return@mapNotNull null

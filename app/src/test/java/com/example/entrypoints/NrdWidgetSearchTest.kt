@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +42,10 @@ class NrdWidgetSearchTest {
         assertEquals(NrdWidgetSearchActivity::class.java.name, intent.component?.className)
         assertFalse(intent.component?.className == com.example.MainActivity::class.java.name)
         assertEquals(20, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1))
+        val localScanner = NrdWidgetSearch.inputIntent(context, 20, NrdWidgetSearch.SCAN)
+        assertEquals(NrdWidgetSearchActivity::class.java.name, localScanner.component?.className)
+        assertEquals(20, localScanner.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1))
+        assertNotEquals(intent.action, localScanner.action)
         assertNull(NrdWidgetSearch.widgetComponent(context, AppWidgetManager.getInstance(context), -1))
     }
 }
