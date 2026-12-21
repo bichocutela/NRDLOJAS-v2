@@ -346,6 +346,25 @@
         </activity-alias>
 
         <activity
+            android:name=".entrypoints.NrdPriceWidgetActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NrdWidgetSearch"
+            android:windowSoftInputMode="adjustResize" />
+
+        <receiver
+            android:name=".entrypoints.NrdPriceWidget"
+            android:exported="false"
+            android:label="@string/nrd_widget_price_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/nrd_price_widget_info" />
+        </receiver>
+
+        <activity
             android:name=".entrypoints.NrdWidgetSearchActivity"
             android:exported="false"
             android:excludeFromRecents="true"
@@ -362,6 +381,24 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/nrd_product_search_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".entrypoints.NrdDaysOffWidgetConsentActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NrdWidgetSearch" />
+
+        <receiver
+            android:name=".entrypoints.NrdDaysOffWidget"
+            android:exported="false"
+            android:label="@string/nrd_days_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/nrd_days_widget_info" />
         </receiver>
 
         <receiver

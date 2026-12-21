@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/nrd_days_widget_description"
+    android:initialLayout="@layout/nrd_days_widget"
+    android:minWidth="166dp" android:minHeight="130dp"
+    android:minResizeWidth="148dp" android:minResizeHeight="94dp"
+    android:targetCellWidth="3" android:targetCellHeight="2"
+    android:previewLayout="@layout/nrd_days_widget"
+    android:previewImage="@drawable/icon_multicolor_original"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen"/>

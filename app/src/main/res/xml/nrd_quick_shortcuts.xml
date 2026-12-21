@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="nrd_quick_prices" android:enabled="true"
+        android:icon="@drawable/nrd_quick_search" android:shortcutShortLabel="@string/nrd_widget_price_title">
+        <intent android:action="com.example.quickaccess.PRICING_WIDGET"
+            android:targetPackage="com.aistudio.codigomercado.xzbkql"
+            android:targetClass="com.example.entrypoints.NrdPriceWidgetActivity" />
+    </shortcut>
     <shortcut android:shortcutId="nrd_quick_search" android:enabled="true"
         android:icon="@drawable/nrd_quick_search" android:shortcutShortLabel="@string/nrd_quick_search_short"
         android:shortcutLongLabel="@string/nrd_quick_search">

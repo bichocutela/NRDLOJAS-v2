@@ -5,12 +5,26 @@
         android:orientation="vertical" android:padding="16dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/nrd_widget_product_title" android:textStyle="bold" android:textSize="20sp"/>
-        <EditText android:id="@+id/nrd_widget_search_query" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="8dp"
-            android:singleLine="true" android:inputType="textFilter|textNoSuggestions"
-            android:imeOptions="actionSearch|flagNoPersonalizedLearning|flagNoExtractUi"
-            android:importantForAutofill="no"
-            android:hint="@string/nrd_widget_search_hint"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <EditText android:id="@+id/nrd_widget_search_query" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp"
+                android:singleLine="true" android:inputType="textFilter|textNoSuggestions"
+                android:imeOptions="actionSearch|flagNoPersonalizedLearning|flagNoExtractUi"
+                android:importantForAutofill="no" android:hint="@string/nrd_widget_search_hint"/>
+            <ImageButton android:id="@+id/nrd_widget_search_clear"
+                android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/nrd_widget_search_clear"
+                android:src="@drawable/nrd_widget_clear_icon"/>
+            <ImageButton android:id="@+id/nrd_widget_search_camera"
+                android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/nrd_price_widget_camera"
+                android:contentDescription="@string/nrd_widget_price_camera"
+                android:src="@drawable/nrd_price_widget_camera_icon"/>
+        </LinearLayout>
+        <androidx.compose.ui.platform.ComposeView android:id="@+id/nrd_widget_local_scanner"
+            android:layout_width="1dp" android:layout_height="1dp"/>
         <TextView android:id="@+id/nrd_widget_search_status" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
             android:paddingTop="6dp" android:paddingBottom="6dp" android:text="@string/nrd_widget_search_empty"/>
@@ -18,8 +32,6 @@
             android:layout_height="wrap_content" android:orientation="vertical"/>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="end" android:orientation="horizontal">
-            <Button android:id="@+id/nrd_widget_search_clear" android:layout_width="wrap_content"
-                android:layout_height="wrap_content" android:text="@string/nrd_widget_search_clear"/>
             <Button android:id="@+id/nrd_widget_search_close" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:text="@string/nrd_widget_search_close"/>
         </LinearLayout>
