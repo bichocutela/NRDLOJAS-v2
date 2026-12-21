@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -32,6 +33,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -98,6 +101,8 @@ internal fun AcpProductsPanel(
     externalPdfUri: String? = null,
     externalPdfRequestKey: Long = 0L,
     onExternalPdfConsumed: () -> Unit = {},
+    compactWidget: Boolean = false,
+    startWithScanner: Boolean = false,
     onSessionExpired: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -130,7 +135,7 @@ internal fun AcpProductsPanel(
     var selected by remember { mutableStateOf<AcpProduct?>(null) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var generation by remember { mutableIntStateOf(0) }
-    var scanning by remember { mutableStateOf(false) }
+    var scanning by rememberSaveable { mutableStateOf(startWithScanner) }
     var campaigns by remember { mutableStateOf<List<AcpCampaign>>(emptyList()) }
     var previewCampaignOffers by remember { mutableStateOf<Map<String, List<AcpOffer>>>(emptyMap()) }
     var offersLoading by remember { mutableStateOf(false) }
@@ -144,7 +149,7 @@ internal fun AcpProductsPanel(
     var featuredOffers by remember { mutableStateOf<List<AcpFeaturedOffer>>(emptyList()) }
     var featuredLoading by remember { mutableStateOf(false) }
     var featuredError by remember { mutableStateOf<String?>(null) }
-    var featuredVisible by remember { mutableStateOf(true) }
+    var featuredVisible by remember { mutableStateOf(!compactWidget) }
     var featuredExpanded by remember { mutableStateOf(false) }
     var featuredSort by remember { mutableStateOf(AcpFeaturedSort.MENOR_PRECO) }
     var featuredServerPage by remember { mutableIntStateOf(0) }
@@ -219,7 +224,8 @@ internal fun AcpProductsPanel(
         }
     }
 
-    LaunchedEffect(api) {
+    LaunchedEffect(api, compactWidget) {
+        if (compactWidget) return@LaunchedEffect
         // Ao abrir, consulta a ACP imediatamente antes de considerar a lista sincronizada.
         refreshFeaturedFromAcp().join()
         while (true) {
@@ -435,8 +441,8 @@ internal fun AcpProductsPanel(
             previewCampaignOffers = emptyMap()
             error = null
             lastExplicitQuery = null
-            featuredVisible = true
-            api.warmFeaturedCatalog()
+            featuredVisible = !compactWidget
+            if (!compactWidget) api.warmFeaturedCatalog()
             return@LaunchedEffect
         }
         if ((clean.length < 2 && clean.any { it !in '0'..'9' }) || clean == lastExplicitQuery) return@LaunchedEffect
@@ -450,7 +456,8 @@ internal fun AcpProductsPanel(
     // O ACP não envia eventos para este cliente; por isso fazemos uma leitura leve e silenciosa
     // somente enquanto existe uma busca aberta. "Atualizar" e pull-to-refresh continuam sendo
     // o caminho imediato, sem aguardar o próximo ciclo.
-    LaunchedEffect(api, query, page?.pageIndex) {
+    LaunchedEffect(api, query, page?.pageIndex, compactWidget) {
+        if (compactWidget) return@LaunchedEffect
         while (true) {
             delay(AUTO_PRICE_REFRESH_MILLIS)
             val clean = query.trim()
@@ -558,6 +565,15 @@ internal fun AcpProductsPanel(
 
     val result = page
     val resultsListState = rememberLazyListState()
+    val widgetFocus = remember { FocusRequester() }
+    LaunchedEffect(compactWidget) {
+        if (compactWidget && !startWithScanner) {
+            withFrameNanos { }
+            widgetFocus.requestFocus()
+            withFrameNanos { }
+            keyboard?.show()
+        }
+    }
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { refreshFromAcp() },
@@ -582,14 +598,28 @@ internal fun AcpProductsPanel(
                 supportingText = { Text("Trecho do código, código de barras ou produto#marca") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
-                    IconButton(onClick = { scanning = true }, enabled = !busy) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = "Ler código de barras")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (compactWidget && query.isNotEmpty()) {
+                            IconButton(onClick = {
+                                searchJob?.cancel()
+                                generation++
+                                query = ""
+                                lastExplicitQuery = null
+                                page = null
+                                error = null
+                                refreshMessage = null
+                            }) { Icon(Icons.Default.Close, contentDescription = "Limpar busca") }
+                        }
+                        IconButton(onClick = { scanning = true }, enabled = !busy || compactWidget) {
+                            Icon(Icons.Default.CameraAlt, contentDescription = "Ler código de barras")
+                        }
                     }
                 },
                 singleLine = true,
                 shape = if (isExpressive) RoundedCornerShape(30.dp) else RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (compactWidget) Modifier.focusRequester(widgetFocus) else Modifier)
                     .glassSoftShadow(
                         if (isExpressive) RoundedCornerShape(30.dp) else RoundedCornerShape(28.dp),
                         if (isExpressive) 3.dp else 0.dp
@@ -653,7 +683,7 @@ internal fun AcpProductsPanel(
                     onOpen = { openProduct(it.product) }
                 )
             }
-        } else if (!featuredVisible) {
+        } else if (!compactWidget && !featuredVisible) {
             item {
                 OutlinedButton(
                     onClick = { featuredVisible = true },
@@ -665,7 +695,7 @@ internal fun AcpProductsPanel(
             }
         }
 
-        item {
+        if (!compactWidget) item {
             VisualMixOrderImportButton(
                 onClick = { visualMixImportOpen = true }
             )
@@ -938,7 +968,7 @@ internal fun AcpProductsPanel(
     }
     }
 
-    VisualMixOrderImportHost(
+    if (!compactWidget) VisualMixOrderImportHost(
         api = api,
         open = visualMixImportOpen,
         externalPdfUri = externalPdfUri,

@@ -1,0 +1,6 @@
+<resources>
+    <string name="nrd_widget_price_title">Consultar Preços</string>
+    <string name="nrd_widget_price_description">Consulte preços do NRD por nome, código ou pela câmera.</string>
+    <string name="nrd_widget_price_hint">Consultar preços</string>
+    <string name="nrd_widget_price_camera">Ler código de barras</string>
+</resources>

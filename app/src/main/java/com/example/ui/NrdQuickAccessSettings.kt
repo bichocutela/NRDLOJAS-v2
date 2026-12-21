@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.entrypoints.NrdQuickAccess
 import com.example.entrypoints.NrdProductSearchWidget
+import com.example.entrypoints.NrdPriceWidget
 import com.example.entrypoints.NrdQuickAction
 
 @Composable
@@ -47,6 +48,11 @@ internal fun NrdQuickAccessSettings() {
                         context, "Na tela inicial, procure Consultar Código em Widgets.", Toast.LENGTH_LONG
                     ).show()
                 }) { Text("Adicionar widget Consultar Código") }
+                TextButton(onClick = {
+                    if (!NrdQuickAccess.pinWidget(context, NrdPriceWidget::class.java)) Toast.makeText(
+                        context, "Na tela inicial, procure Consultar Preços em Widgets.", Toast.LENGTH_LONG
+                    ).show()
+                }) { Text("Adicionar widget Consultar Preços") }
                 TextButton(onClick = {
                     if (!com.example.entrypoints.NrdLeafletWidgets.pin(context)) Toast.makeText(
                         context, "Na tela inicial, segure um espaço vazio e procure Encarte Natal/RN em Widgets.", Toast.LENGTH_LONG

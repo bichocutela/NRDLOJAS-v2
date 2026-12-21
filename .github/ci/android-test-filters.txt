@@ -34,3 +34,4 @@ com.example.data.EncartesSnapshotTest
 com.example.entrypoints.NrdQuickAccessTest
 com.example.entrypoints.NrdWidgetSearchTest
 com.example.entrypoints.NrdLeafletWidgetPolicyTest
+com.example.entrypoints.NrdPriceWidgetTest
