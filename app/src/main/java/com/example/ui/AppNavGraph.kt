@@ -1485,9 +1485,10 @@ fun CategoryItem(category: String, viewModel: MainViewModel, isExpanded: Boolean
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.secondary
                     ) {
-                        Icon(
-                            painter = painterResource(id = expressiveCategoryIconRes(category)),
-                            contentDescription = category,
+                        CategoryShortcutIcon(
+                            category = category,
+                            finish = CategoryIconFinish.EXPRESSIVE,
+                            fallbackTint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier
                                 .padding(6.dp)
                                 .size(if (profile.compact) 17.dp else 19.dp)
