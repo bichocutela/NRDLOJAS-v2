@@ -1984,10 +1984,10 @@ fun CategorySection(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (expressive || isFoco) {
-                        Icon(
-                            painter = painterResource(id = expressiveCategoryIconRes(category)),
-                            contentDescription = category,
-                            tint = when {
+                        CategoryShortcutIcon(
+                            category = category,
+                            finish = if (isFoco) CategoryIconFinish.MATTE else CategoryIconFinish.EXPRESSIVE,
+                            fallbackTint = when {
                                 isFoco -> strongColors.first
                                 isExpressiveGlass -> liquidAccent
                                 glass.enabled -> strongColors.first
