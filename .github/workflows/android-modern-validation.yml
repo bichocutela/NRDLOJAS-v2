@@ -27,7 +27,12 @@ jobs:
           cache-read-only: true
       - uses: gradle/actions/wrapper-validation@v4
       - name: Install stable Android 17 SDK
-        run: sdkmanager 'platforms;android-37'
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -s "$sdk/platforms/android-37/android.jar" && ! -s "$sdk/platforms/android-37.0/android.jar" ]]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" 'platforms;android-37.0'
+          fi
+          ls -d "$sdk"/platforms/android-37*
       - name: Create Google Services configuration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
