@@ -37,7 +37,7 @@ test('all existing Android regression suites remain in the central check', () =>
     'com.example.data.NossaGenteApiTest', 'com.example.ui.PromotionSortingTest', 'com.example.ui.EncartePdfReaderTest', 'com.example.ui.ProductPhotoViewerTest',
     'com.example.ui.VisualMixOrderSessionTest', 'com.example.ui.DynamicMediaUrlTest', 'com.example.ui.theme.GlassSoftThemeTest', 'com.example.ui.theme.ExpressiveThemeTest',
     'com.example.util.EncarteNotificationsTest', 'com.example.util.NativeNotificationColorsTest', 'com.example.util.ProductNotificationContentTest',
-    'com.example.util.XiaomiProgressPolicyTest', 'com.example.util.ProfileNotificationRoutingTest', 'com.example.util.InstallationNotificationPolicyTest', 'com.example.data.NordestaoStoresTest', 'com.example.ui.NordestaoStoresScreenTest',
+    'com.example.util.XiaomiProgressPolicyTest', 'com.example.util.ProfileNotificationRoutingTest', 'com.example.util.InstallationNotificationPolicyTest', 'com.example.data.NordestaoStoresTest', 'com.example.data.NordestaoPortalLinksTest', 'com.example.ui.NordestaoStoresScreenTest',
     'com.example.data.AppDatabaseMigrationTest', 'com.example.data.EncartesSnapshotTest', 'com.example.entrypoints.NrdQuickAccessTest',
     'com.example.entrypoints.NrdWidgetSearchTest', 'com.example.entrypoints.NrdWidgetCatalogTest', 'com.example.entrypoints.NrdLeafletWidgetPolicyTest',
     'com.example.entrypoints.NrdPriceWidgetTest', 'com.example.entrypoints.NrdDaysOffWidgetTest', 'com.example.ui.NrdResponsiveProfileTest'];

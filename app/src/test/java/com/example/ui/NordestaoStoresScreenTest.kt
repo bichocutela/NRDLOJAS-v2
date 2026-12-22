@@ -33,6 +33,19 @@ class NordestaoStoresScreenTest {
         compose.onNodeWithText("Segunda a sábado: 07h às 22h\nDomingos e feriados: 07h às 20h").assertExists()
         compose.onNodeWithText("Ligar: 8436154806").performScrollTo().assertIsDisplayed()
     }
+    @Test fun loginOpensOfficialAccountOnlyAfterUserAction() {
+        val raw = javaClass.classLoader!!.getResourceAsStream("stores/nordestao-observed-2026-10-23.json")!!.bufferedReader().use { it.readText() }
+        val opened = mutableListOf<String?>()
+        compose.setContent { MaterialTheme {
+            NordestaoStoresScreen({}, { NordestaoStoresCodec.decode(raw) }, initialOffers = true, onOpenPortal = { opened.add(it) })
+        } }
+        compose.onNodeWithText("Login").performScrollTo().performClick()
+        compose.onNodeWithText("Nordestão Pra Você").assertExists()
+        org.junit.Assert.assertTrue(opened.isEmpty())
+        compose.onNodeWithText("Abrir minha conta").performClick()
+        org.junit.Assert.assertEquals(listOf<String?>(null), opened)
+    }
+
     @Test fun sourceFailureShowsRetryInsteadOfPretendingThereAreNoStores() {
         compose.setContent { MaterialTheme { NordestaoStoresScreen({}, { throw java.io.IOException("offline") }) } }
         compose.onNodeWithText("Não foi possível carregar as lojas. Tente novamente.").assertExists()
@@ -300,10 +313,31 @@ class NordestaoStoresScreenTest {
         } }
         compose.onNodeWithText("Código: 2052914").assertExists()
         compose.onNodeWithText("EAN: 7898377663071").assertExists()
-        compose.onNodeWithText("Ver condições").performClick()
+        compose.onNodeWithText("Ver condições").performScrollTo().performClick()
         compose.onNodeWithText("Copiar").assertExists()
         compose.onNodeWithText("Compartilhar").assertExists()
         compose.onNodeWithText("Fechar").assertExists()
+    }
+
+    @Test fun activationRequiredOffersOpenPersonalPortalWithoutClaimingActivation() {
+        val raw = javaClass.classLoader!!.getResourceAsStream("stores/nordestao-observed-2026-10-23.json")!!.bufferedReader().use { it.readText() }
+        val store = NordestaoStoresCodec.decode(raw).stores.first()
+        val sampleRaw = javaClass.classLoader!!.getResourceAsStream("stores/offers-observed-2026-10-23.json")!!.bufferedReader().use { it.readText() }
+        val sample = com.example.data.NordestaoStoreOffersCodec.decode(sampleRaw, 16145121).offers.first().copy(
+            id = "123:456", activationRequired = true,
+            startsAt = "2000-01-01T00:00:00.000Z", endsAt = "2100-01-01T00:00:00.000Z", image = "", images = emptyList())
+        val opened = mutableListOf<String?>()
+        compose.setContent { MaterialTheme {
+            NordestaoStoreOffersContent(store, 0, {}, loadOffers = { id ->
+                com.example.data.NordestaoStoreOffersSnapshot(id, listOf(sample), "2026-10-23T16:00:00.000Z", false)
+            }, resolveEan = { _, _ -> null }, onOpenPortal = { opened.add(it) })
+        } }
+        compose.onNodeWithText("Ativar oferta", substring = false).assertExists()
+        org.junit.Assert.assertTrue(opened.isEmpty())
+        compose.onNodeWithText("Ativar oferta", substring = false).performScrollTo().performClick()
+        org.junit.Assert.assertEquals(listOf<String?>("123:456"), opened)
+        compose.onNodeWithText("Ativada", substring = false).assertDoesNotExist()
+        compose.onNodeWithText("Ativar tudo", substring = false).assertDoesNotExist()
     }
 
     @Test fun storeOfferSelectorSortsAllFiveWaysAndLeavesUnknownPricesLast() {
