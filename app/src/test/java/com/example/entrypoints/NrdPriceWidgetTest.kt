@@ -2,6 +2,7 @@ package com.example.entrypoints
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.view.LayoutInflater
 import androidx.test.core.app.ApplicationProvider
 import com.example.R
@@ -32,6 +33,14 @@ class NrdPriceWidgetTest {
             assertTrue(info.taskAffinity.isNullOrEmpty())
             assertTrue(intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0)
         }
+    }
+
+    @Test
+    fun widgetLogoUsesBoundedDrawableRatherThanFullSizeArtwork() {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, R.drawable.nrd_widget_logo_multicolor, bounds)
+        assertEquals(300, bounds.outWidth)
+        assertEquals(169, bounds.outHeight)
     }
 
     @Test

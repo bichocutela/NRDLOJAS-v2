@@ -33,6 +33,8 @@ com.example.data.AppDatabaseMigrationTest
 com.example.data.EncartesSnapshotTest
 com.example.entrypoints.NrdQuickAccessTest
 com.example.entrypoints.NrdWidgetSearchTest
+com.example.entrypoints.NrdWidgetCatalogTest
 com.example.entrypoints.NrdLeafletWidgetPolicyTest
 com.example.entrypoints.NrdPriceWidgetTest
 com.example.entrypoints.NrdDaysOffWidgetTest
+com.example.ui.NrdResponsiveProfileTest

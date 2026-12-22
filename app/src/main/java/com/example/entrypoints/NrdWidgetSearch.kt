@@ -12,6 +12,9 @@ import android.widget.RemoteViews
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.UpdatePolicyRepository
+import com.example.data.Product
+import com.example.data.rankProductsByRelevance
+import com.example.data.storeProductLookupCode
 import org.json.JSONObject
 import java.io.File
 
@@ -22,6 +25,18 @@ internal data class WidgetSearchState(
     val status: WidgetSearchStatus = WidgetSearchStatus.IDLE,
     val product: WidgetProduct? = null
 )
+
+/** Null means the catalog is unavailable, while an empty list means no match. */
+internal fun widgetCatalogMatches(catalog: List<Product>, rawQuery: String): List<WidgetProduct>? {
+    if (catalog.isEmpty()) return null
+    val query = storeProductLookupCode(rawQuery)
+    val ranked = if (query.isBlank()) catalog else rankProductsByRelevance(catalog, query)
+    return ranked.asSequence()
+        .filter { it.name.isNotBlank() && it.code.isNotBlank() }
+        .take(5)
+        .map { WidgetProduct(it.name, it.code) }
+        .toList()
+}
 
 internal object NrdWidgetSearch {
     const val QUERY_LIMIT = 80

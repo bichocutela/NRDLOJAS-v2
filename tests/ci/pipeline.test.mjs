@@ -39,8 +39,8 @@ test('all existing Android regression suites remain in the central check', () =>
     'com.example.util.EncarteNotificationsTest', 'com.example.util.NativeNotificationColorsTest', 'com.example.util.ProductNotificationContentTest',
     'com.example.util.XiaomiProgressPolicyTest', 'com.example.util.ProfileNotificationRoutingTest', 'com.example.util.InstallationNotificationPolicyTest', 'com.example.data.NordestaoStoresTest', 'com.example.ui.NordestaoStoresScreenTest',
     'com.example.data.AppDatabaseMigrationTest', 'com.example.data.EncartesSnapshotTest', 'com.example.entrypoints.NrdQuickAccessTest',
-    'com.example.entrypoints.NrdWidgetSearchTest', 'com.example.entrypoints.NrdLeafletWidgetPolicyTest',
-    'com.example.entrypoints.NrdPriceWidgetTest', 'com.example.entrypoints.NrdDaysOffWidgetTest'];
+    'com.example.entrypoints.NrdWidgetSearchTest', 'com.example.entrypoints.NrdWidgetCatalogTest', 'com.example.entrypoints.NrdLeafletWidgetPolicyTest',
+    'com.example.entrypoints.NrdPriceWidgetTest', 'com.example.entrypoints.NrdDaysOffWidgetTest', 'com.example.ui.NrdResponsiveProfileTest'];
   assert.deepEqual(filters, required);
   assert.match(jobs.checks, /android_regression: .*steps\.android_regression\.outcome/);
   assert.match(jobs.checks, /id: android_regression\n      if: needs\.scope\.outputs\.android == 'true'/);
@@ -146,4 +146,17 @@ test('remote appearance publication never requires an APK by itself', () => {
   const publisher = readFileSync(remote, 'utf8');
   assert.ok(publisher.includes(remote));
   assert.doesNotMatch(publisher, /gradlew|assembleRelease|action-gh-release/);
+});
+
+test('SDK 37 validation is opt-in and cannot publish a signed release', () => {
+  const app = readFileSync('app/build.gradle.kts', 'utf8');
+  const probe = readFileSync('.github/workflows/android-modern-validation.yml', 'utf8');
+  assert.match(app, /gradleProperty\("nrdAndroid17Test"\)\.orNull == "true"/);
+  assert.match(app, /compileSdk \{ version = release\(36\) \{ minorApiLevel = 1 \} \}/);
+  assert.match(app, /minSdk = 24/);
+  assert.match(app, /targetSdk = if \(nrdAndroid17Test\) 37 else 36/);
+  assert.match(app, /beforeVariants\(selector\(\)\.withBuildType\("release"\)\) \{ variant ->\s*if \(nrdAndroid17Test\) variant.enable = false/);
+  assert.match(probe, /-PnrdAndroid17Test=true testDebugUnitTest/);
+  assert.match(probe, /contents: read/);
+  assert.doesNotMatch(probe, /assembleRelease|KEYSTORE|gh-release|Deploy Firestore/);
 });
