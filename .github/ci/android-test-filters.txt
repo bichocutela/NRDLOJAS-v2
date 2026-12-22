@@ -28,6 +28,7 @@ com.example.util.XiaomiProgressPolicyTest
 com.example.util.ProfileNotificationRoutingTest
 com.example.util.InstallationNotificationPolicyTest
 com.example.data.NordestaoStoresTest
+com.example.data.NordestaoPortalLinksTest
 com.example.ui.NordestaoStoresScreenTest
 com.example.data.AppDatabaseMigrationTest
 com.example.data.EncartesSnapshotTest

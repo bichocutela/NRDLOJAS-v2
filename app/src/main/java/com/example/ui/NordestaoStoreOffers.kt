@@ -59,7 +59,7 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
     loadOffers: suspend (Long) -> NordestaoStoreOffersSnapshot = { NordestaoStoreOffersRepository.load(it) },
     resolveEan: suspend (String, String) -> String? = { code, name ->
         StoreProductImageRepository.shared.lookup(code, name).ean
-    }) {
+    }, onOpenPortal: ((String?) -> Unit)? = null) {
     if(store == null) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Escolha sua loja preferida para consultar as ofertas.")
@@ -68,6 +68,7 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
         return
     }
     val context = LocalContext.current
+    val launchPortal: (String?) -> Unit = onOpenPortal ?: { offerId -> openNordestaoPortal(context, offerId) }
     val preferences = remember { context.getSharedPreferences("nrd_store_offers", android.content.Context.MODE_PRIVATE) }
     var snapshot by remember(store.id) { mutableStateOf(runCatching {
         NordestaoStoreOffersCodec.decode(preferences.getString("store_${store.id}", null) ?: error("Sem cache"), store.id)
@@ -128,7 +129,7 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
             TextButton(onClick = { retry++ }, enabled = !loading) { Text("Tentar novamente") }
         }
         snapshot?.let { Text("Consulta: ${it.fetchedAt.replace('T', ' ').take(16)} UTC", style = MaterialTheme.typography.bodySmall) }
-        Text("Ofertas que exigem ativação devem ser ativadas no aplicativo Nordestão Pra Você.", style = MaterialTheme.typography.bodySmall)
+        Text("Use Login ou Ativar oferta para acessar sua conta no portal oficial. A confirmação da ativação aparece no Nordestão Pra Você; confira o titular e a loja.", style = MaterialTheme.typography.bodySmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(categories) { value -> FilterChip(selected = category == value, onClick = { category = value }, label = { Text(value) }) }
         }
@@ -165,6 +166,12 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
                         if(offer.code.isNotBlank()) Text("Código: ${offer.code}", style = MaterialTheme.typography.labelSmall)
                         Text("EAN: ${ean ?: "não disponível"}", style = MaterialTheme.typography.labelSmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (offer.activationRequired && NordestaoPortalLinks.offer(offer.id) != null) {
+                            OutlinedButton(onClick = { launchPortal(offer.id) }, modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) {
+                                Text("Ativar oferta", maxLines = 2, textAlign = TextAlign.Center)
+                            }
+                        }
                         Text("Ver condições", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                     }
                 }
@@ -215,6 +222,11 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
                             }
                         }
                     }
+                    if (offer.activationRequired && NordestaoPortalLinks.offer(offer.id) != null) {
+                        Button(onClick = { launchPortal(offer.id) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Ativar oferta no portal oficial")
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     // Three always-visible actions, split into two rows only on narrow screens.
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -261,7 +273,7 @@ private fun OfferAdditionalDetails(offer: NordestaoStoreOffer, storeName: String
     if (offer.maxAmount > 0) Text("Quantidade máxima: ${NumberFormat.getNumberInstance(Locale.forLanguageTag("pt-BR")).format(offer.maxAmount)} un.")
     if (offer.conditions.isNotBlank()) Text(offer.conditions)
     if (offer.discount > 50 && offer.cashback.isNotBlank()) Text(offer.cashback, fontWeight = FontWeight.Bold)
-    if (offer.activationRequired) Text("Ative esta oferta no aplicativo Nordestão Pra Você antes da compra.")
+    if (offer.activationRequired) Text("Confirme a ativação na sua conta Nordestão Pra Você antes da compra.")
     Text("Loja: $storeName")
     if (offer.code.isNotBlank()) Text("Código: ${offer.code}")
     Text("EAN: ${ean ?: "não disponível"}")
