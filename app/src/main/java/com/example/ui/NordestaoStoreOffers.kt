@@ -68,7 +68,10 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
         return
     }
     val context = LocalContext.current
-    val launchPortal: (String?) -> Unit = onOpenPortal ?: { offerId -> openNordestaoPortal(context, offerId) }
+    var portalUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val launchPortal: (String?) -> Unit = onOpenPortal ?: { offerId ->
+        portalUrl = offerId?.let(NordestaoPortalLinks::offer) ?: NordestaoPortalLinks.showcase
+    }
     val preferences = remember { context.getSharedPreferences("nrd_store_offers", android.content.Context.MODE_PRIVATE) }
     var snapshot by remember(store.id) { mutableStateOf(runCatching {
         NordestaoStoreOffersCodec.decode(preferences.getString("store_${store.id}", null) ?: error("Sem cache"), store.id)
@@ -129,7 +132,7 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
             TextButton(onClick = { retry++ }, enabled = !loading) { Text("Tentar novamente") }
         }
         snapshot?.let { Text("Consulta: ${it.fetchedAt.replace('T', ' ').take(16)} UTC", style = MaterialTheme.typography.bodySmall) }
-        Text("Use Login ou Ativar oferta para acessar sua conta no portal oficial. A confirmação da ativação aparece no Nordestão Pra Você; confira o titular e a loja.", style = MaterialTheme.typography.bodySmall)
+        Text("Use Login ou Ativar oferta para abrir sua conta do Nordestão dentro do NRD. Confira o titular, a loja e a confirmação no portal oficial.", style = MaterialTheme.typography.bodySmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(categories) { value -> FilterChip(selected = category == value, onClick = { category = value }, label = { Text(value) }) }
         }
@@ -261,6 +264,7 @@ fun NordestaoStoreOffersContent(store: NordestaoStore?, refresh: Int, onChooseSt
             }
         }
     }
+    portalUrl?.let { url -> NordestaoPortalDialog(url) { portalUrl = null } }
 }
 
 @Composable

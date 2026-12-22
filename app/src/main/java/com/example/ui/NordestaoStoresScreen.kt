@@ -44,8 +44,10 @@ fun NordestaoStoresScreen(onBack: () -> Unit, loadStores: suspend () -> Nordesta
     var query by rememberSaveable { mutableStateOf("") }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
-    val launchPortal: (String?) -> Unit = onOpenPortal ?: { offerId -> openNordestaoPortal(context, offerId) }
-    var portalExplanation by rememberSaveable { mutableStateOf(false) }
+    var portalUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val launchPortal: (String?) -> Unit = onOpenPortal ?: { offerId ->
+        portalUrl = offerId?.let(NordestaoPortalLinks::offer) ?: NordestaoPortalLinks.showcase
+    }
     val preferences = remember(context) { context.getSharedPreferences("nrd_store_selection", android.content.Context.MODE_PRIVATE) }
     var favorite by remember { mutableLongStateOf(preferences.getLong("favorite", -1)) }
     var offersMode by rememberSaveable { mutableStateOf(initialOffers) }
@@ -145,7 +147,7 @@ fun NordestaoStoresScreen(onBack: () -> Unit, loadStores: suspend () -> Nordesta
                     FilterChip(selected = mapMode && !offersMode, onClick = { mapMode = true; offersMode = false }, label = { Text("Mapa") })
                     FilterChip(selected = favoriteOnly && !offersMode, onClick = { favoriteOnly = !favoriteOnly; offersMode = false }, label = { Text("Preferida") })
                     FilterChip(selected = offersMode, onClick = { offersMode = true }, label = { Text("Ofertas") })
-                    AssistChip(onClick = { portalExplanation = true }, label = { Text("Login") })
+                    AssistChip(onClick = { launchPortal(null) }, label = { Text("Login") })
                 }
                 if(offersMode) {
                     NordestaoStoreOffersContent(snapshot?.stores?.find { it.id == favorite }, refresh, { offersMode = false; mapMode = false; favoriteOnly = false }, Modifier.weight(1f), onOpenPortal = launchPortal)
@@ -194,13 +196,7 @@ fun NordestaoStoresScreen(onBack: () -> Unit, loadStores: suspend () -> Nordesta
             }
         }
     }
-    if (portalExplanation) {
-        AlertDialog(onDismissRequest = { portalExplanation = false },
-            title = { Text("Nordestão Pra Você") },
-            text = { Text("Entre na sua conta pelo portal oficial. A sessão fica no navegador do aparelho, e o NRD não recebe sua senha. Confira o titular antes de ativar ofertas; em aparelho compartilhado, saia da conta no portal ao terminar.") },
-            confirmButton = { TextButton(onClick = { portalExplanation = false; launchPortal(null) }) { Text("Abrir minha conta") } },
-            dismissButton = { TextButton(onClick = { portalExplanation = false }) { Text("Cancelar") } })
-    }
+    portalUrl?.let { url -> NordestaoPortalDialog(url) { portalUrl = null } }
 
 }
 @Composable private fun StoreInfo(title: String, value: String) {

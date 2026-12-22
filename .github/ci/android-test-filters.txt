@@ -29,6 +29,7 @@ com.example.util.ProfileNotificationRoutingTest
 com.example.util.InstallationNotificationPolicyTest
 com.example.data.NordestaoStoresTest
 com.example.data.NordestaoPortalLinksTest
+com.example.data.NordestaoPortalSessionTest
 com.example.ui.NordestaoStoresScreenTest
 com.example.data.AppDatabaseMigrationTest
 com.example.data.EncartesSnapshotTest
