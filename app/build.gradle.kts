@@ -10,13 +10,20 @@ plugins {
   
 }
 
+// Experimental compilation/targeting never changes the normal signed release.
+val nrdAndroid17Test = providers.gradleProperty("nrdAndroid17Test").orNull == "true"
+
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  if (nrdAndroid17Test) {
+    compileSdk = 37
+  } else {
+    compileSdk { version = release(36) { minorApiLevel = 1 } }
+  }
   defaultConfig {
     applicationId = "com.aistudio.codigomercado.xzbkql"
     minSdk = 24
-    targetSdk = 36
+    targetSdk = if (nrdAndroid17Test) 37 else 36
     versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 59
     versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.59"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -54,6 +61,12 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+}
+// The opt-in configuration is for debug validation only, not APK publishing.
+androidComponents {
+  beforeVariants(selector().withBuildType("release")) { variant ->
+    if (nrdAndroid17Test) variant.enable = false
+  }
 }
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
 // to match the convention used in Web projects.

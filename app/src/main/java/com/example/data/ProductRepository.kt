@@ -1,5 +1,7 @@
 package com.example.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.text.Normalizer
@@ -30,7 +32,9 @@ class ProductRepository(
 
     fun searchProducts(query: String): Flow<List<Product>> =
         dao.getAllProducts().map { products ->
-            if (query.isBlank()) emptyList() else rankProductsByRelevance(products, query)
+            if (query.isBlank()) emptyList() else withContext(Dispatchers.Default) {
+                rankProductsByRelevance(products, query)
+            }
         }
 
     suspend fun getAllProductsSync() = dao.getAllProductsSync()
@@ -40,7 +44,9 @@ class ProductRepository(
 
     suspend fun searchProductsSync(query: String): List<Product> {
         val products = dao.getAllProductsSync()
-        return if (query.isBlank()) products else rankProductsByRelevance(products, query)
+        return if (query.isBlank()) products else withContext(Dispatchers.Default) {
+            rankProductsByRelevance(products, query)
+        }
     }
 
     fun getProductsByCategory(category: String): Flow<List<Product>> = dao.getAllProducts().map { products ->
@@ -50,7 +56,9 @@ class ProductRepository(
 
     fun searchProductsByCategory(category: String, query: String): Flow<List<Product>> =
         getProductsByCategory(category).map { products ->
-            if (query.isBlank()) products else rankProductsByRelevance(products, query)
+            if (query.isBlank()) products else withContext(Dispatchers.Default) {
+                rankProductsByRelevance(products, query)
+            }
         }
 
     suspend fun toggleFavorite(product: Product) {
@@ -109,6 +117,9 @@ class ProductRepository(
 
 }
 
+private val searchWhitespace = Regex("\\s+")
+private val searchDiacritics = Regex("\\p{InCombiningDiacriticalMarks}+")
+
 private data class SearchMatch(
     val product: Product,
     val relevance: Int,
@@ -131,11 +142,10 @@ internal fun rankProductsByRelevance(products: List<Product>, query: String): Li
         return rankProductsByIntensiveTerms(products, intensiveTerms)
     }
 
-    val tokens = normalizedQuery.split("\\s+".toRegex()).filter { it.isNotEmpty() }
+    val tokens = normalizedQuery.split(searchWhitespace).filter { it.isNotEmpty() }
     val ranked = products.mapNotNull { product ->
         val normalizedName = product.name.unaccent().lowercase(Locale.ROOT).trim()
         val normalizedCode = product.code.trim().lowercase(Locale.ROOT)
-        val nameWords = normalizedName.split("\\s+".toRegex()).filter { it.isNotEmpty() }
 
         val relevance = when {
             normalizedCode == normalizedQuery -> 0
@@ -143,7 +153,7 @@ internal fun rankProductsByRelevance(products: List<Product>, query: String): Li
             normalizedCode.contains(normalizedQuery) -> 2
             normalizedName == normalizedQuery -> 3
             normalizedName.startsWith(normalizedQuery) -> 4
-            nameWords.any { it.startsWith(normalizedQuery) } -> 5
+            searchWhitespace.splitToSequence(normalizedName).any { it.isNotEmpty() && it.startsWith(normalizedQuery) } -> 5
             normalizedName.contains(normalizedQuery) -> 6
             tokens.all { token -> normalizedName.contains(token) } -> 7
             else -> null
@@ -159,12 +169,13 @@ private fun rankProductsByIntensiveTerms(
     products: List<Product>,
     intensiveTerms: List<String>
 ): List<Product> {
+    // Query tokenization is invariant across products. Compute it once, not per row.
+    val tokensByTerm = intensiveTerms.map { it.split(searchWhitespace).filter(String::isNotEmpty) }
     val ranked = products.mapNotNull { product ->
         val normalizedName = product.name.unaccent().lowercase(Locale.ROOT).trim()
         val normalizedCode = product.code.trim().lowercase(Locale.ROOT)
 
-        val matchesEveryParameter = intensiveTerms.all { term ->
-            val termTokens = term.split("\\s+".toRegex()).filter { it.isNotEmpty() }
+        val matchesEveryParameter = tokensByTerm.all { termTokens ->
             termTokens.isNotEmpty() && termTokens.all { token ->
                 normalizedName.contains(token) || normalizedCode.contains(token)
             }
@@ -194,7 +205,6 @@ private fun sortSearchMatches(matches: List<SearchMatch>): List<Product> {
 }
 
 fun String.unaccent(): String {
-    val regex = "\\p{InCombiningDiacriticalMarks}+".toRegex()
     val temp = Normalizer.normalize(this, Normalizer.Form.NFD)
-    return regex.replace(temp, "")
+    return searchDiacritics.replace(temp, "")
 }

@@ -60,32 +60,33 @@ internal data class NrdScreenProfile(
 
 @Composable
 internal fun rememberNrdScreenProfile(): NrdScreenProfile {
-    val widthDp = LocalConfiguration.current.screenWidthDp
-    return NrdScreenProfile(
-        compact = widthDp < 420,
-        veryCompact = widthDp < 360,
-        tablet = widthDp >= 600,
-        expanded = widthDp >= 840,
-        widthDp = widthDp,
-        horizontalPadding = when {
-            widthDp < 360 -> 10.dp
-            widthDp < 600 -> 16.dp
-            widthDp < 840 -> 24.dp
-            else -> 32.dp
-        },
-        actionSpacing = if (widthDp < 360) 6.dp else 8.dp,
-        contentMaxWidth = when {
-            widthDp < 600 -> Dp.Unspecified
-            widthDp < 840 -> 720.dp
-            else -> 960.dp
-        },
-        dialogMaxWidth = when {
-            widthDp < 600 -> Dp.Unspecified
-            widthDp < 840 -> 620.dp
-            else -> 720.dp
-        }
-    )
+    return nrdScreenProfile(LocalConfiguration.current.screenWidthDp)
 }
+
+internal fun nrdScreenProfile(widthDp: Int): NrdScreenProfile = NrdScreenProfile(
+    compact = widthDp < 420,
+    veryCompact = widthDp < 360,
+    tablet = widthDp >= 600,
+    expanded = widthDp >= 840,
+    widthDp = widthDp,
+    horizontalPadding = when {
+        widthDp < 360 -> 10.dp
+        widthDp < 600 -> 16.dp
+        widthDp < 840 -> 24.dp
+        else -> 32.dp
+    },
+    actionSpacing = if (widthDp < 360) 6.dp else 8.dp,
+    contentMaxWidth = when {
+        widthDp < 600 -> Dp.Unspecified
+        widthDp < 840 -> 720.dp
+        else -> 960.dp
+    },
+    dialogMaxWidth = when {
+        widthDp < 600 -> Dp.Unspecified
+        widthDp < 840 -> 620.dp
+        else -> 720.dp
+    }
+)
 
 /**
  * Mantém telas de telefone fluidas e impede que o conteúdo fique excessivamente
@@ -106,7 +107,7 @@ internal fun NrdResponsiveContent(
         val contentModifier = if (targetMaxWidth == Dp.Unspecified) {
             Modifier.fillMaxWidth()
         } else {
-            Modifier.fillMaxWidth().widthIn(max = targetMaxWidth)
+            Modifier.widthIn(max = targetMaxWidth).fillMaxWidth()
         }
         Box(modifier = contentModifier.padding(horizontal = profile.horizontalPadding)) {
             content()

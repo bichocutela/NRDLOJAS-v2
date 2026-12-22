@@ -10,7 +10,7 @@
         android:layout_width="60dp" android:layout_height="48dp"
         android:padding="4dp" android:scaleType="fitCenter"
         android:contentDescription="@string/nrd_widget_product_title"
-        android:src="@drawable/nrd_logo_multicolor" />
+        android:src="@drawable/nrd_widget_logo_multicolor" />
     <TextView
         android:id="@+id/nrd_widget_price_search"
         android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"

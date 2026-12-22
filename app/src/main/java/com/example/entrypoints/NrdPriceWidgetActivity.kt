@@ -70,7 +70,7 @@ class NrdPriceWidgetActivity : ComponentActivity() {
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Image(
-                                painterResource(R.drawable.nrd_logo_multicolor),
+                                painterResource(R.drawable.nrd_widget_logo_multicolor),
                                 contentDescription = null, modifier = Modifier.size(52.dp, 36.dp)
                             )
                             Text("Consultar Preços", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleLarge)

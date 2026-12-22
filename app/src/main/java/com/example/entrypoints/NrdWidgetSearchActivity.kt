@@ -21,8 +21,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.example.R
 import com.example.data.AppDatabase
-import com.example.data.ProductRepository
-import com.example.data.storeProductLookupCode
+
 import com.example.ui.AcpBarcodeScanner
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.CancellationException
@@ -195,14 +194,10 @@ class NrdWidgetSearchActivity : ComponentActivity() {
         if (!getDatabasePath("products.db").isFile) return@withContext null
         val database = AppDatabase.open(this@NrdWidgetSearchActivity)
         try {
-            val repository = ProductRepository(database.productDao())
-            val ranked = repository.searchProductsSync(storeProductLookupCode(query))
-            if (ranked.isEmpty() && repository.getAllProductsSync().isEmpty()) return@withContext null
-            ranked.asSequence()
-                .filter { it.name.isNotBlank() && it.code.isNotBlank() }
-                .take(5)
-                .map { WidgetProduct(it.name, it.code) }
-                .toList()
+            // One current Room snapshot per lookup. An empty table is distinct from
+            // a loaded catalog with no match; no second full table read is needed.
+            val catalog = database.productDao().getAllProductsSync()
+            withContext(Dispatchers.Default) { widgetCatalogMatches(catalog, query) }
         } finally {
             database.close()
         }

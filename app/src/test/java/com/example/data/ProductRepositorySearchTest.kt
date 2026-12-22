@@ -169,4 +169,17 @@ class ProductRepositorySearchTest {
             rankProductsByRelevance(products, "sadia#250055").map { it.code }
         )
     }
+    @Test
+    fun `normalizacao reutilizada preserva espacos acentos codigo e relevancia`() {
+        val products = listOf(
+            product("0007", "Café  Torrado"),
+            product("7", "Café\tTorrado"),
+            product("00072", "Café Torrado e Moído"),
+            product("XYZ", "Torrado Café"),
+            product("004", "Cafeteria")
+        )
+        assertEquals(listOf("0007", "00072"), rankProductsByRelevance(products, "0007").map { it.code })
+        assertEquals(listOf("7", "0007", "00072", "XYZ"), rankProductsByRelevance(products, "CAFÉ  #   TORRADO").map { it.code })
+        assertEquals(emptyList<String>(), rankProductsByRelevance(products, " # # ").map { it.code })
+    }
 }
