@@ -39,11 +39,20 @@ class NordestaoStoresScreenTest {
         compose.setContent { MaterialTheme {
             NordestaoStoresScreen({}, { NordestaoStoresCodec.decode(raw) }, initialOffers = true, onOpenPortal = { opened.add(it) })
         } }
-        compose.onNodeWithText("Login").performScrollTo().performClick()
-        compose.onNodeWithText("Nordestão Pra Você").assertExists()
         org.junit.Assert.assertTrue(opened.isEmpty())
-        compose.onNodeWithText("Abrir minha conta").performClick()
+        compose.onNodeWithText("Login").performScrollTo().performClick()
         org.junit.Assert.assertEquals(listOf<String?>(null), opened)
+    }
+
+    @Test fun loginShowsEmbeddedPortalHeaderNotAutomaticExternalIntent() {
+        val raw = javaClass.classLoader!!.getResourceAsStream("stores/nordestao-observed-2026-10-23.json")!!.bufferedReader().use { it.readText() }
+        compose.setContent { MaterialTheme {
+            NordestaoStoresScreen({}, { NordestaoStoresCodec.decode(raw) }, initialOffers = true)
+        } }
+        compose.onNodeWithText("Login").performScrollTo().performClick()
+        compose.onNodeWithText("pravoce.nordestao.com.br · Portal oficial").assertIsDisplayed()
+        compose.onNodeWithText("Voltar", substring = false).performClick()
+        compose.onNodeWithText("pravoce.nordestao.com.br · Portal oficial").assertDoesNotExist()
     }
 
     @Test fun sourceFailureShowsRetryInsteadOfPretendingThereAreNoStores() {

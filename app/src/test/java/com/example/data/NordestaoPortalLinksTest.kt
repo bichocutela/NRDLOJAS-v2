@@ -20,4 +20,12 @@ class NordestaoPortalLinksTest {
             assertNull(id, NordestaoPortalLinks.offer(id))
         }
     }
+    @Test fun onlyExactOfficialHttpsHostIsAllowedForNavigation() {
+        for (url in listOf(NordestaoPortalLinks.showcase, "https://pravoce.nordestao.com.br/login/customer", "https://pravoce.nordestao.com.br:443/home")) {
+            org.junit.Assert.assertTrue(url, NordestaoPortalLinks.isTrusted(url))
+        }
+        for (url in listOf("http://pravoce.nordestao.com.br/showcase", "https://pravoce.nordestao.com.br.evil.test/", "https://pravoce.nordestao.com.br@evil.test/", "https://evil.test@pravoce.nordestao.com.br/", "https://pravoce.nordestao.com.br:444/", "javascript:alert(1)", "file:///secret", "https://evil.test/?next=https://pravoce.nordestao.com.br")) {
+            org.junit.Assert.assertFalse(url, NordestaoPortalLinks.isTrusted(url))
+        }
+    }
 }

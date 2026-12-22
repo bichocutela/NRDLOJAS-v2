@@ -124,6 +124,7 @@ class MyApplication : Application(), ImageLoaderFactory {
      */
     private fun scheduleCatalogCodeMigration() {
         FirebaseAuth.getInstance().addAuthStateListener { auth ->
+            com.example.data.NordestaoPortalSession.onAuthChanged(this, auth.currentUser?.takeUnless { it.isAnonymous }?.uid)
             val email = auth.currentUser?.email?.lowercase(Locale.ROOT)
             val isManager = email == "admin@nrdlojas.com" || email == "mestre@nrdlojas.com"
             if (!isManager || catalogCodeMigrationStarted) return@addAuthStateListener

@@ -84,6 +84,7 @@ dependencies {
   implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   implementation("androidx.browser:browser:1.10.0")
+  implementation("androidx.webkit:webkit:1.14.0")
   implementation(libs.androidx.camera.camera2)
   implementation(libs.androidx.camera.core)
   implementation(libs.androidx.camera.lifecycle)
