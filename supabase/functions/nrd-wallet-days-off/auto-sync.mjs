@@ -35,7 +35,7 @@ export async function refreshSavedCard({config, now=new Date(), getAccessToken, 
   if(!before.ok) throw new Error('Falha ao conferir a Carteira');
   const current=await before.json();
   if(current.id!==expected.id || current.classId!==expected.classId) throw new Error('Cartão inesperado');
-  if(current.hasUsers!==true || current.state!=='ACTIVE') return 'not-enrolled';
+  if(current.hasUsers!==true || String(current.state??'').toUpperCase()!=='ACTIVE') return 'not-enrolled';
   // Read only the fixed Master's manual entries, never from the roster or client request body.
   const dates=await readManualDates(config.masterUid,now);
   const {object}=buildDaysOffPass({...baseArgs,dates});
