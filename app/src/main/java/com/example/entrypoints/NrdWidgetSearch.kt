@@ -70,7 +70,7 @@ internal object NrdWidgetSearch {
     fun read(context: Context, id: Int): WidgetSearchState = runCatching {
         val value = JSONObject(stateFile(context, id).readFully().decodeToString())
         val product = value.optString("name").takeIf { it.isNotBlank() }?.let { name ->
-            WidgetProduct(ProductStandards.formatProductName(name), value.optString("code"))
+            WidgetProduct(name, value.optString("code"))
         }
         WidgetSearchState(
             value.optString("query").take(QUERY_LIMIT),
@@ -134,7 +134,7 @@ internal object NrdWidgetSearch {
         val match = shown.product.takeIf { shown.status == WidgetSearchStatus.MATCH }
         val resultTitle = when {
             blocked -> context.getString(R.string.nrd_widget_search_update)
-            match != null -> match.name
+            match != null -> ProductStandards.formatProductName(match.name)
             shown.status == WidgetSearchStatus.LOADING -> context.getString(R.string.nrd_widget_search_wait)
             shown.status == WidgetSearchStatus.NO_MATCH -> context.getString(R.string.nrd_widget_search_not_found)
             shown.status == WidgetSearchStatus.UNAVAILABLE -> context.getString(R.string.nrd_widget_search_unavailable)
@@ -161,7 +161,7 @@ internal object NrdWidgetSearch {
         val shown = if (isBlocked(context)) WidgetSearchState() else state
         val label = when {
             shown.status == WidgetSearchStatus.MATCH && shown.product != null ->
-                "${shown.product.code} · ${shown.product.name}"
+                "${shown.product.code} · ${ProductStandards.formatProductName(shown.product.name)}"
             shown.query.isNotBlank() -> shown.query
             else -> context.getString(R.string.nrd_widget_product_title)
         }

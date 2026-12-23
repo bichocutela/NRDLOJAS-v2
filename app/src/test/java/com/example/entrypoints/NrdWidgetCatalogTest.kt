@@ -17,6 +17,13 @@ class NrdWidgetCatalogTest {
     }
 
     @Test
+    fun `widget shows formatted names without changing product codes`() {
+        val original = Product(code = "000123", name = "LINGUIÇA SEARA KG", searchName = "linguica seara kg", category = "Açougue")
+        assertEquals(listOf(WidgetProduct("Linguiça Seara Kg", "000123")), widgetCatalogMatches(listOf(original), "000123"))
+        assertEquals("LINGUIÇA SEARA KG", original.name)
+    }
+
+    @Test
     fun `widget keeps top five and reads new catalog snapshots`() {
         val products = (1..8).map { Product(code = "000$it", name = "Pão $it", searchName = "pao $it", category = "Padaria") }
         assertEquals(listOf("0001", "0002", "0003", "0004", "0005"), widgetCatalogMatches(products, "pao")?.map { it.code })
