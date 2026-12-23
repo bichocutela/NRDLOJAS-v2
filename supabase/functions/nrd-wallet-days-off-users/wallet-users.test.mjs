@@ -97,3 +97,42 @@ test('Google may report active in lowercase; saved object still updates but inac
   assert.equal((await (await f.call('sync-saved','bob')).json()).result,'not-enrolled');
   assert.deepEqual(f.reads,['alice']);assert.equal(f.writes[0][0],alice.id);
 });
+
+test('agrupa todas as folgas futuras por mês sem o antigo limite de seis',()=>{
+  const dates=['2026-12-31','2027-01-03','2026-12-24','2026-12-24','2026-12-01',
+    '2027-02-02','2027-01-09','2027-01-14','2027-01-22','2027-01-29','2027-02-09','2027-02-16'];
+  const result=buildDaysOffPass({...{...cfg,ownerKey:rows.alice.object_key},now:new Date('2026-12-23T15:00:00Z'),dates});
+  assert.equal(result.hasUpcoming,true);
+  assert.deepEqual(result.object.textModulesData,[
+    {id:'proxima',header:'Próxima folga',body:'24/12/2026'},
+    {id:'mes_2026_12',header:'Dezembro/2026',body:'24 · 31'},
+    {id:'mes_2027_01',header:'Janeiro/2027',body:'03 · 09 · 14 · 22 · 29'},
+    {id:'mes_2027_02',header:'Fevereiro/2027',body:'02 · 09 · 16'}
+  ]);
+});
+test('120 datas em meses esparsos são exibidas integralmente dentro dos limites da Carteira',()=>{
+  const dates=Array.from({length:120},(_,i)=>new Date(Date.UTC(2027, i, 1)).toISOString().slice(0,10));
+  const obj=buildDaysOffPass({...{...cfg,ownerKey:rows.alice.object_key},now:new Date('2026-12-23T15:00:00Z'),dates:[...dates].reverse()}).object;
+  const modules=obj.textModulesData;
+  assert.equal(modules[0].body,'01/01/2027');
+  assert.ok(modules.length<=10);
+  assert.ok(modules.every(m=>m.body.length<=500));
+  const monthLines=modules.slice(1).flatMap(m=>m.body.split('\n'));
+  const monthNames=new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',month:'long'});
+  const expected=dates.map(d=>{
+    const label=monthNames.format(new Date(d+'T12:00:00Z'));
+    return label[0].toUpperCase()+label.slice(1)+'/'+d.slice(0,4)+': 01';
+  });
+  assert.deepEqual(monthLines,expected);
+  assert.equal(monthLines.length,120);
+});
+
+test('refresh de cartão salvo atualiza todos os meses sem novo JWT',async()=>{
+  const alice=build(rows.alice.object_key,['2026-12-31']);
+  const dates=['2026-12-24','2026-12-26','2026-12-28','2026-12-31','2027-01-01','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09'];
+  const f=fixture({[alice.id]:{...alice,hasUsers:true}},{dates});
+  assert.equal((await (await f.call('sync-saved','alice')).json()).result,'updated');
+  assert.equal(f.writes[0][0],alice.id);assert.equal(f.jwt.length,0);
+  assert.deepEqual(f.writes[0][2].textModulesData,build(rows.alice.object_key,dates).textModulesData);
+  assert.equal(f.writes[0][2].textModulesData[2].body,'01 · 03 · 04 · 05 · 06 · 07 · 08 · 09');
+});
