@@ -250,6 +250,7 @@ fun AcpConsultationScreen(
                             externalPdfUri = externalPdfUri,
                             externalPdfRequestKey = externalPdfRequestKey,
                             onExternalPdfConsumed = onExternalPdfConsumed,
+                            autoFocusSearch = embeddedHomeSearch,
                             onSessionExpired = {
                                 authenticated = false
                                 error = "Não foi possível renovar a sessão automaticamente. Tente novamente."

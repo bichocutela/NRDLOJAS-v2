@@ -103,6 +103,7 @@ internal fun AcpProductsPanel(
     onExternalPdfConsumed: () -> Unit = {},
     compactWidget: Boolean = false,
     startWithScanner: Boolean = false,
+    autoFocusSearch: Boolean = false,
     onSessionExpired: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -115,6 +116,9 @@ internal fun AcpProductsPanel(
         .collectAsState(initial = emptyMap())
     val freshStore = remember(context) { AcpSecureStore(context.applicationContext) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val inheritedKeyboard = LocalSearchKeyboardState.current
+    val searchKeyboard = inheritedKeyboard ?: remember { SearchKeyboardState() }
+    if (inheritedKeyboard == null) BindSearchKeyboard(searchKeyboard)
     val nrdCategoriesFlow = remember { FirebaseService.observeCategories() }
     val nrdDefinitions by nrdCategoriesFlow.collectAsState(initial = CategoryDefinition.defaults)
     val activeNrdCategories = remember(nrdDefinitions) {
@@ -280,6 +284,7 @@ internal fun AcpProductsPanel(
     }
 
     fun openProduct(product: AcpProduct) {
+        searchKeyboard.hide()
         closeDetail()
         detailBusy = true
         selected = product
@@ -306,7 +311,7 @@ internal fun AcpProductsPanel(
         if (interactive) {
             busy = true
             lastExplicitQuery = searchText
-            keyboard?.hide()
+            searchKeyboard.hide()
         } else {
             // Sugestões nunca prendem a interface nem escondem o teclado.
             busy = true
@@ -566,8 +571,10 @@ internal fun AcpProductsPanel(
     val result = page
     val resultsListState = rememberLazyListState()
     val widgetFocus = remember { FocusRequester() }
-    LaunchedEffect(compactWidget) {
-        if (compactWidget && !startWithScanner) {
+    var didAutoFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(compactWidget, autoFocusSearch, inheritedKeyboard?.sheetReady) {
+        if (!didAutoFocus && (compactWidget || (autoFocusSearch && inheritedKeyboard?.sheetReady == true)) && !startWithScanner) {
+            didAutoFocus = true
             withFrameNanos { }
             widgetFocus.requestFocus()
             withFrameNanos { }
@@ -577,7 +584,8 @@ internal fun AcpProductsPanel(
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = { refreshFromAcp() },
-        modifier = Modifier.fillMaxSize()
+        modifier = if (inheritedKeyboard == null) Modifier.fillMaxSize().dismissSearchKeyboardOnOutsideTap(searchKeyboard)
+        else Modifier.fillMaxSize()
     ) {
     LazyColumn(
         state = resultsListState,
@@ -610,7 +618,7 @@ internal fun AcpProductsPanel(
                                 refreshMessage = null
                             }) { Icon(Icons.Default.Close, contentDescription = "Limpar busca") }
                         }
-                        IconButton(onClick = { scanning = true }, enabled = !busy || compactWidget) {
+                        IconButton(onClick = { searchKeyboard.hide(); scanning = true }, enabled = !busy || compactWidget) {
                             Icon(Icons.Default.CameraAlt, contentDescription = "Ler código de barras")
                         }
                     }
@@ -619,7 +627,8 @@ internal fun AcpProductsPanel(
                 shape = if (isExpressive) RoundedCornerShape(30.dp) else RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (compactWidget) Modifier.focusRequester(widgetFocus) else Modifier)
+                    .searchKeyboardField(searchKeyboard)
+                    .then(if (compactWidget || autoFocusSearch) Modifier.focusRequester(widgetFocus) else Modifier)
                     .glassSoftShadow(
                         if (isExpressive) RoundedCornerShape(30.dp) else RoundedCornerShape(28.dp),
                         if (isExpressive) 3.dp else 0.dp
