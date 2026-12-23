@@ -59,6 +59,7 @@ class ManualDaysOffRepository(private val context: Context) {
                 if (current.optJSONObject(monthKey)?.optLong("updatedAt") == row.getLong("updatedAt")) {
                     current.getJSONObject(monthKey).put("pending", false)
                     prefs.edit().putString(uid, current.toString()).apply()
+                    if (account() == uid) runCatching { DaysOffWalletSync.afterCloudSave(context, uid) }
                 }
             }
     }

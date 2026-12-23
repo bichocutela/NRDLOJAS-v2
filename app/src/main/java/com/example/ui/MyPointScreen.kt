@@ -496,6 +496,8 @@ private fun MyDaysOffCard(
                     }
                 }
 
+                if (!editing) DaysOffWalletButton()
+
                 DaysOffCalendarControls(
                     year = selectedYear,
                     month = selectedMonth,
