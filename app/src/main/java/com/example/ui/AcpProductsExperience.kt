@@ -20,6 +20,7 @@ internal fun AcpProductsExperience(
     externalPdfUri: String? = null,
     externalPdfRequestKey: Long = 0L,
     onExternalPdfConsumed: () -> Unit = {},
+    autoFocusSearch: Boolean = false,
     onSessionExpired: () -> Unit
 ) {
     AcpProductsPanel(
@@ -33,6 +34,7 @@ internal fun AcpProductsExperience(
         externalPdfUri = externalPdfUri,
         externalPdfRequestKey = externalPdfRequestKey,
         onExternalPdfConsumed = onExternalPdfConsumed,
+        autoFocusSearch = autoFocusSearch,
         onSessionExpired = onSessionExpired
     )
 }

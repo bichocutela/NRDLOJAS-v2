@@ -80,6 +80,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
@@ -87,6 +89,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -165,6 +168,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.example.data.AppearanceSettings
 import com.example.data.focoDateInNatal
@@ -536,6 +540,7 @@ fun SearchScreen(
     val homeListState = rememberLazyListState()
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val homeFocusManager = LocalFocusManager.current
     val quickSearchFocus = remember { FocusRequester() }
     var quickScannerOpen by remember { mutableStateOf(false) }
     LaunchedEffect(quickAction) {
@@ -991,7 +996,10 @@ fun SearchScreen(
                     ),
                 shape = searchFieldShape,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
+                keyboardActions = KeyboardActions(onSearch = {
+                    homeFocusManager.clearFocus(force = true)
+                    keyboardController?.hide()
+                }),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = when {
                         isExpressiveGlassTheme -> Color.Transparent
@@ -1025,6 +1033,7 @@ fun SearchScreen(
                 else -> RoundedCornerShape(28.dp)
             }
             val openProductSearch = {
+                homeFocusManager.clearFocus(force = true)
                 keyboardController?.hide()
                 sheetQuery = searchQuery
                 showProductSearchSheet = true
@@ -1526,44 +1535,73 @@ fun SearchScreen(
         if (showProductSearchSheet) {
             val sheetResultsFlow = remember(sheetQuery) { viewModel.searchProducts(sheetQuery) }
             val sheetResults by sheetResultsFlow.collectAsState(initial = emptyList())
+            val searchKeyboard = remember { SearchKeyboardState() }
+            val sheetState = rememberModalBottomSheetState(
+                confirmValueChange = { target ->
+                    if (target == SheetValue.Hidden) searchKeyboard.permitDismissal()
+                    else if (target == SheetValue.PartiallyExpanded && searchKeyboard.sheetReady && searchKeyboard.imeVisible) {
+                        searchKeyboard.hide(); false
+                    } else true
+                }
+            )
+            LaunchedEffect(sheetState.isVisible) {
+                if (sheetState.isVisible) searchKeyboard.markSheetReady()
+            }
             ModalBottomSheet(
                 onDismissRequest = { showProductSearchSheet = false },
+                sheetState = sheetState,
+                properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !searchKeyboard.imeVisible),
                 containerColor = if (isGlassSoftTheme || isExpressiveGlassTheme) MaterialTheme.colorScheme.surfaceContainerHigh
                 else MaterialTheme.colorScheme.surfaceContainerLow
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (canUseHomePriceSearch) {
-                        Box(Modifier.fillMaxWidth().heightIn(min = 360.dp).fillMaxHeight(0.88f)) {
-                            AcpConsultationScreen(
-                                canConfigure = canQuickAddProduct,
-                                embeddedHomeSearch = true,
-                                onNavigateBack = { showProductSearchSheet = false }
+                BindSearchKeyboard(searchKeyboard)
+                CompositionLocalProvider(LocalSearchKeyboardState provides searchKeyboard) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().dismissSearchKeyboardOnOutsideTap(searchKeyboard).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (canUseHomePriceSearch) {
+                            Box(Modifier.fillMaxWidth().heightIn(min = 360.dp).fillMaxHeight(0.88f)) {
+                                AcpConsultationScreen(
+                                    canConfigure = canQuickAddProduct,
+                                    embeddedHomeSearch = true,
+                                    onNavigateBack = { showProductSearchSheet = false }
+                                )
+                            }
+                        } else {
+                            Text("Pesquisar Produtos", style = MaterialTheme.typography.headlineSmall)
+                            val request = remember { FocusRequester() }
+                            val ime = LocalSoftwareKeyboardController.current
+                            LaunchedEffect(searchKeyboard.sheetReady) {
+                                if (searchKeyboard.sheetReady) {
+                                    withFrameNanos { }
+                                    request.requestFocus()
+                                    withFrameNanos { }
+                                    ime?.show()
+                                }
+                            }
+                            OutlinedTextField(
+                                value = sheetQuery,
+                                onValueChange = { sheetQuery = it },
+                                modifier = Modifier.fillMaxWidth().searchKeyboardField(searchKeyboard).focusRequester(request),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { searchKeyboard.hide() }),
+                                label = { Text("Pesquisar") }
                             )
+                            val products = if (sheetQuery.isBlank()) {
+                                viewModel.allProducts.value.sortedByDescending { it.id }.take(10)
+                            } else sheetResults
+                            Text(
+                                if (sheetQuery.isBlank()) "Adicionados recentemente" else "Resultados",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                itemsIndexed(products, key = { _, item -> item.code }) { index, product ->
+                                    ProductCard(product, viewModel, index, appTheme, textPreferences, vibrateOnClick = vibrateOnClick, vibrator = vibrator)
+                                }
+                            }
                         }
-                    } else {
-                    Text("Pesquisar Produtos", style = MaterialTheme.typography.headlineSmall)
-                    OutlinedTextField(
-                        value = sheetQuery,
-                        onValueChange = { sheetQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Pesquisar") }
-                    )
-                    val products = if (sheetQuery.isBlank()) {
-                        viewModel.allProducts.value.sortedByDescending { it.id }.take(10)
-                    } else sheetResults
-                    Text(
-                        if (sheetQuery.isBlank()) "Adicionados recentemente" else "Resultados",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        itemsIndexed(products, key = { _, item -> item.code }) { index, product ->
-                            ProductCard(product, viewModel, index, appTheme, textPreferences, vibrateOnClick = vibrateOnClick, vibrator = vibrator)
-                        }
-                    }
                     }
                 }
             }
@@ -2163,12 +2201,22 @@ fun CategoryProductsSheet(
     var query by remember { mutableStateOf("") }
     val productsFlow = remember(category, query) { viewModel.searchProductsByCategory(category, query) }
     val products by productsFlow.collectAsState(initial = emptyList())
+    val searchKeyboard = remember { SearchKeyboardState() }
+    val sheetState = rememberModalBottomSheetState(
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden) searchKeyboard.permitDismissal()
+            else true
+        }
+    )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !searchKeyboard.imeVisible),
         containerColor = if (glass.enabled) glass.fill.copy(alpha = glass.alpha) else MaterialTheme.colorScheme.surfaceContainerLow
     ) {
+        BindSearchKeyboard(searchKeyboard)
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().dismissSearchKeyboardOnOutsideTap(searchKeyboard).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StylizedText(
@@ -2181,8 +2229,10 @@ fun CategoryProductsSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().searchKeyboardField(searchKeyboard),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { searchKeyboard.hide() }),
                 label = { Text("Pesquisar em $category") }
             )
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2429,6 +2479,8 @@ fun ProductCard(
         else -> RoundedCornerShape(24.dp)
     }
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     var cardWidth by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
@@ -2516,6 +2568,8 @@ fun ProductCard(
                     }
                 }
             ) {
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
                 if (onProductClick != null) {
                     onProductClick(product)
                 } else {
