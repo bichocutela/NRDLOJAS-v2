@@ -33,3 +33,10 @@ Layouts: 320/360/393/411dp, 600dp e 840dp+, orientação horizontal, fonte ampli
 5. Avaliar AppFunctions em uma prova de conceito sem expor preços restritos, banco de horas ou perfil sem suas verificações de autorização atuais.
 
 Referências oficiais: [Android 17, configuração do SDK](https://developer.android.com/about/versions/17/setup-sdk), [mudanças no Android 17](https://developer.android.com/about/versions/17/behavior-changes-17), [Android 18 beta](https://developer.android.com/about/versions/18/), [interfaces adaptativas](https://developer.android.com/develop/adaptive-apps), [Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/overview).
+
+## Segunda etapa: prévias aprovadas (23/12/2026)
+
+- Foco (Fosco) e Glass Expressivo mostram todas as categorias ativas em uma grade responsiva; três colunas em telefones com espaço suficiente, duas ou uma com janela pequena ou letras ampliadas. Padaria e categorias personalizadas mantêm a mesma ação e os ícones já aprovados. Os outros sete temas mantêm a faixa horizontal.
+- Os cartões de Mais Utilizados nesses dois temas ganham largura adaptativa e códigos completos, mantendo rolagem, favoritos, fotos, pesquisa, unidade e diálogo de produto. Em Foco, bordas discretas e fundos opacos; em Glass Expressivo, tons de categoria e superfícies transparentes compatíveis com a configuração existente.
+- A busca local da Home mostra lista/detalhe lado a lado em áreas úteis de pelo menos 840 × 240 dp nos dois temas aprovados. Seleção por código (não por posição) e consulta permanecem no ViewModel; o diálogo existente continua acessível para código de barras e edição autorizada. Em janelas menores, a lista e o diálogo originais continuam. Nenhuma troca de mecanismo de busca, API, permissões, banco ou favoritos.
+- As prévias foram maquetes estáticas; o APK utiliza os fundos agendados e os dados reais atuais. Teste de renderização em dispositivos físicos e medição Macrobenchmark/Baseline Profiles continuam necessários. Não aumentar targetSdk em produção apenas para testar o beta do Android 18.

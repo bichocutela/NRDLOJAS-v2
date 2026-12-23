@@ -40,3 +40,5 @@ com.example.entrypoints.NrdLeafletWidgetPolicyTest
 com.example.entrypoints.NrdPriceWidgetTest
 com.example.entrypoints.NrdDaysOffWidgetTest
 com.example.ui.NrdResponsiveProfileTest
+com.example.ui.ModernHomeLayoutTest
+com.example.ui.ModernHomeCategoriesTest

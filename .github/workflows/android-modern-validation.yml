@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/android-modern-validation.yml'
       - 'app/build.gradle.kts'
+      - 'app/src/main/java/com/example/ui/ModernHomeLayout.kt'
+      - 'app/src/main/java/com/example/ui/SearchScreen.kt'
+      - 'app/src/test/java/com/example/ui/ModernHome*Test.kt'
       - 'app/src/test/java/com/example/entrypoints/NrdPlatformCompatibilityTest.kt'
 
 permissions:
@@ -48,6 +51,8 @@ jobs:
             --tests 'com.example.entrypoints.NrdPriceWidgetTest' \
             --tests 'com.example.data.ProductRepositorySearchTest' \
             --tests 'com.example.ui.NrdResponsiveProfileTest' \
+            --tests 'com.example.ui.ModernHomeLayoutTest' \
+            --tests 'com.example.ui.ModernHomeCategoriesTest' \
             --init-script scripts/ci/android-test-repositories.init.gradle --stacktrace
       - name: Verify both framework versions ran
         run: |
