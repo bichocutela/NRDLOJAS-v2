@@ -48,6 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
@@ -174,6 +175,14 @@ fun AppNavGraph(
     LaunchedEffect(drawerState, drawerOpenSignal) {
         snapshotFlow { drawerState.isOpen }.collectLatest { isOpen ->
             drawerOpenSignal?.value = isOpen
+        }
+    }
+
+    // Public release discovery must work for every profile and for guests.
+    // The existing About screen continues to handle download and installation.
+    LaunchedEffect(drawerState, context) {
+        snapshotFlow { drawerState.isOpen }.collect { isOpen ->
+            if (isOpen) com.example.util.UpdateAvailabilityState.refreshForDrawer(context)
         }
     }
 
@@ -1046,7 +1055,7 @@ fun LoginDrawerContent(
     LaunchedEffect(isLoggedIn, userRole) {
         com.example.util.UpdateAvailabilityState.clearIfCurrent(context)
         if (isLoggedIn && userRole == "mestre") {
-            com.example.util.UpdateAvailabilityState.refresh(context)
+            com.example.util.UpdateAvailabilityState.refreshForDrawer(context)
         }
     }
 
