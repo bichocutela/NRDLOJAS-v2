@@ -1773,8 +1773,46 @@ private val DefaultDarkColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
-private val SessionMulticolorPalette: List<Pair<Color, Color>> by lazy {
-    MulticolorPalette.shuffled()
+// Shuffle the hue once per process, not separately for light and dark mode.
+private val SessionMulticolorOrder by lazy { MulticolorHues.indices.shuffled() }
+
+internal fun multicolorColorScheme(
+    dark: Boolean,
+    order: List<Int> = SessionMulticolorOrder
+): androidx.compose.material3.ColorScheme {
+    val (primary, secondary, tertiary) = order.take(3).map { multicolorTone(it, dark) }
+    val base = if (dark) DefaultDarkColorScheme else DefaultLightColorScheme
+    return base.copy(
+        primary = primary.accent,
+        onPrimary = primary.onAccent,
+        primaryContainer = primary.container,
+        onPrimaryContainer = primary.onContainer,
+        secondary = secondary.accent,
+        onSecondary = secondary.onAccent,
+        secondaryContainer = secondary.container,
+        onSecondaryContainer = secondary.onContainer,
+        tertiary = tertiary.accent,
+        onTertiary = tertiary.onAccent,
+        tertiaryContainer = tertiary.container,
+        onTertiaryContainer = tertiary.onContainer,
+        onSurfaceVariant = if (dark) Color(0xFFC2C7D0) else Color(0xFF575F69),
+        outline = if (dark) Color(0xFF88909C) else Color(0xFF767D86),
+        surfaceDim = if (dark) Color(0xFF0E1014) else Color(0xFFE6E8EB),
+        surfaceBright = if (dark) Color(0xFF2A2F37) else Color.White,
+        inverseSurface = if (dark) Color(0xFFF7F7F7) else Color(0xFF171A20),
+        inverseOnSurface = if (dark) Color(0xFF212121) else Color(0xFFF5F7FA),
+        inversePrimary = multicolorTone(order.first(), !dark).accent,
+        surfaceTint = primary.accent,
+        surfaceContainerLowest = if (dark) Color(0xFF101319) else Color.White,
+        surfaceContainerLow = if (dark) Color(0xFF171A20) else Color(0xFFF7F7F7),
+        surfaceContainer = if (dark) Color(0xFF1C2027) else Color(0xFFF2F3F5),
+        surfaceContainerHigh = if (dark) Color(0xFF22262D) else Color(0xFFEDEFF1),
+        surfaceContainerHighest = if (dark) Color(0xFF2A2F37) else Color(0xFFE6E8EB),
+        error = if (dark) Color(0xFFFFB4AB) else Color(0xFFB3261E),
+        onError = if (dark) Color(0xFF690005) else Color.White,
+        errorContainer = if (dark) Color(0xFF93000A) else Color(0xFFFFDAD6),
+        onErrorContainer = if (dark) Color(0xFFFFDAD6) else Color(0xFF410002)
+    )
 }
 
 internal fun expressiveColorScheme(darkTheme: Boolean) = if (darkTheme) {
@@ -1905,44 +1943,7 @@ internal fun focoColorScheme(dark: Boolean) = (if (dark) DefaultDarkColorScheme 
 
 private fun getThemeColorScheme(themeName: String, darkTheme: Boolean) = when (themeName) {
     "foco" -> focoColorScheme(darkTheme)
-    "multicolor" -> {
-        val primary = SessionMulticolorPalette[0]
-        val secondary = SessionMulticolorPalette[1]
-        val tertiary = SessionMulticolorPalette[2]
-        if (darkTheme) {
-            DefaultDarkColorScheme.copy(
-                primary = primary.first,
-                onPrimary = primary.second,
-                primaryContainer = primary.first,
-                onPrimaryContainer = primary.second,
-                secondary = secondary.first,
-                onSecondary = secondary.second,
-                secondaryContainer = secondary.first,
-                onSecondaryContainer = secondary.second,
-                tertiary = tertiary.first,
-                onTertiary = tertiary.second,
-                tertiaryContainer = tertiary.first,
-                onTertiaryContainer = tertiary.second,
-                error = Color(0xFFFF6B6B)
-            )
-        } else {
-            DefaultLightColorScheme.copy(
-                primary = primary.first,
-                onPrimary = primary.second,
-                primaryContainer = primary.first,
-                onPrimaryContainer = primary.second,
-                secondary = secondary.first,
-                onSecondary = secondary.second,
-                secondaryContainer = secondary.first,
-                onSecondaryContainer = secondary.second,
-                tertiary = tertiary.first,
-                onTertiary = tertiary.second,
-                tertiaryContainer = tertiary.first,
-                onTertiaryContainer = tertiary.second,
-                error = Color(0xFFE62325)
-            )
-        }
-    }
+    "multicolor" -> multicolorColorScheme(darkTheme)
     "gold" -> if (darkTheme) {
         DefaultDarkColorScheme.copy(
             primary = Color(0xFFF0C553),
@@ -2145,17 +2146,19 @@ fun MyApplicationTheme(
     }
 }
 
-val MulticolorPalette = listOf(
-    Pair(Color(0xFFE62325), Color.White),
-    Pair(Color(0xFF388E3C), Color.White),
-    Pair(Color(0xFF1976D2), Color.White),
-    Pair(Color(0xFFF57C00), Color.White),
-    Pair(Color(0xFFB8860B), Color.White)
-)
-
+/** For accents on neutral surfaces (including settings, history and card borders). */
+@Composable
 fun getDynamicThemeColor(index: Int, appTheme: String, defaultColor: Color, defaultOnColor: Color): Pair<Color, Color> {
     if (appTheme == "multicolor") {
-        return SessionMulticolorPalette[index % SessionMulticolorPalette.size]
+        val tone = multicolorTone(SessionMulticolorOrder[index % SessionMulticolorOrder.size], LocalNrdDarkMode.current)
+        return tone.accent to tone.onAccent
     }
     return Pair(defaultColor, defaultOnColor)
+}
+
+/** Keep saturated branded fills for category chips and avatar badges. */
+@Composable
+internal fun multicolorDynamicFill(index: Int): Pair<Color, Color> {
+    val tone = multicolorTone(SessionMulticolorOrder[index % SessionMulticolorOrder.size], LocalNrdDarkMode.current)
+    return tone.fill to tone.onFill
 }
