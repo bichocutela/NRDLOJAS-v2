@@ -104,6 +104,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import com.example.ui.theme.getDynamicThemeColor
+import com.example.ui.theme.multicolorDynamicFill
 import com.example.ui.theme.LocalFocoTheme
 import com.example.ui.theme.LocalGlassSoftStyle
 import com.example.ui.theme.LocalExpressiveStyle
@@ -2091,7 +2092,8 @@ fun CategorySection(
     ) {
         itemsIndexed(categories) { index, category ->
             val colors = categoryColors[index % categoryColors.size]
-            val dynamicColors = homeDynamicColors(index, appTheme, colors.first, colors.second)
+            val dynamicColors = if (appTheme == "multicolor") multicolorDynamicFill(index)
+            else homeDynamicColors(index, appTheme, colors.first, colors.second)
             val strongColors = homeStrongColors(index)
             val liquidAccent = expressiveGlassCategoryAccent(expressiveGlass, category, index)
             val categoryGlassFill = when {
@@ -2486,6 +2488,8 @@ fun ProductCard(
     var cardHeight by remember { mutableIntStateOf(0) }
     val cardAccent = if (isExpressiveGlass) {
         expressiveGlassCardAccent(expressiveGlass, index)
+    } else if (appTheme == "multicolor") {
+        multicolorDynamicFill(index)
     } else {
         homeDynamicColors(
             index,
@@ -2693,7 +2697,12 @@ fun ProductCard(
                     Text(
                         text = product.unit.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Black),
-                        color = if (isExpressiveGlass) cardAccent.second else if (expressive) cardAccent.second.copy(alpha = 0.78f) else MaterialTheme.colorScheme.primary
+                        color = when {
+                            isExpressiveGlass -> cardAccent.second
+                            expressive -> cardAccent.second.copy(alpha = 0.78f)
+                            appTheme == "multicolor" -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.primary
+                        }
                     )
                 }
             }
@@ -2911,6 +2920,8 @@ fun MiniProductCard(
     }
     val cardAccent = if (isExpressiveGlass) {
         expressiveGlassCardAccent(expressiveGlass, index)
+    } else if (appTheme == "multicolor") {
+        multicolorDynamicFill(index)
     } else {
         homeDynamicColors(
             index,

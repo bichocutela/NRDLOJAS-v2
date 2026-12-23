@@ -45,3 +45,4 @@ com.example.ui.ModernHomeCategoriesTest
 com.example.data.DaysOffCalendarPlanTest
 com.example.ui.SearchKeyboardStateTest
 com.example.ui.SearchKeyboardTouchTest
+com.example.ui.theme.MulticolorThemeTest
