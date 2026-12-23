@@ -136,3 +136,17 @@ test('segredo incorreto não dispara sincronização',async()=>{
   const r=await h(new Request('https://local.test/wallet?action=refresh',{method:'POST',headers:{'x-nrd-wallet-job':'a'.repeat(64)}}));
   assert.equal(r.status,403);
 });
+
+test('aceita active em minúsculas da API sem atualizar cartões sem titular ou inativos',async()=>{
+  const conf={...config,walletObjectKey:opts.ownerKey};
+  const {object}=buildDaysOffPass({...opts,dates:['2026-12-20']});
+  for(const [state,hasUsers,expected] of [['active',true,'updated'],['ACTIVE',true,'updated'],['inactive',true,'not-enrolled'],['active',false,'not-enrolled']]){
+    let reads=0, patches=0;
+    const result=await refreshSavedCard({config:conf,now:opts.now,getAccessToken:async()=>'fake',
+      readManualDates:async()=>{reads++;return [];},
+      fetcher:async(url,req)=>{if(req.method==='PATCH'){patches++;return {ok:true};}return {ok:true,json:async()=>({...object,state,hasUsers})};}});
+    assert.equal(result,expected);
+    assert.equal(reads,expected==='updated'?1:0);
+    assert.equal(patches,reads);
+  }
+});
