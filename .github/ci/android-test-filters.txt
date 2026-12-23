@@ -42,3 +42,4 @@ com.example.entrypoints.NrdDaysOffWidgetTest
 com.example.ui.NrdResponsiveProfileTest
 com.example.ui.ModernHomeLayoutTest
 com.example.ui.ModernHomeCategoriesTest
+com.example.data.DaysOffCalendarPlanTest

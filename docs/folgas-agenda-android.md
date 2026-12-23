@@ -1,0 +1,14 @@
+# Sincronização de Minhas Folgas com a agenda Android
+
+Meu Perfil → Minhas Folgas → **Sincronizar com a agenda**. O botão aparece sem acessar a agenda. Somente depois da ação do usuário e concessão de permissão para o Android é possível listar agendas visíveis e editáveis. O usuário escolhe explicitamente a agenda e confirma a ativação. Agenda Google, calendário Samsung ou outros aplicativos que usam o provedor de calendário Android podem mostrar os mesmos eventos; a sincronização remota depende da conta e do próprio provedor (não é enviada pelo NRD diretamente a serviços externos). Selecionar a agenda local não promete sincronização entre aparelhos.
+
+- Somente a conta NRD não anônima ativa e suas folgas manuais; não são incluídos ponto, banco de horas, férias, escala de outros funcionários ou outras informações do perfil.
+- Eventos "Folga • NRD" ocupam um dia inteiro, com início e fim UTC, disponibilidade livre, sem lembretes criados pelo NRD, privados quando o provedor oferece essa opção. O usuário deve conferir se a agenda escolhida é compartilhada.
+- O NRD consulta metadados das agendas e somente seus próprios eventos identificados por um marcador de conta/dia, sem ler compromissos de terceiros. Configuração local por conta e aparelho, excluída do backup. Repetir a sincronização não duplica eventos próprios identificados; correções e exclusões só afetam eventos NRD do calendário selecionado e meses conhecidos/validamente salvos. Nunca elimina dados de meses ausentes do cache, eventos criados por outros apps ou por outra conta NRD. Não remover o marcador da descrição de eventos sincronizados: sem ele não é possível identificar o vínculo.
+- Ao salvar folgas ou receber alterações pelo fluxo de dados atual, o NRD agenda reconciliação local via WorkManager somente se o usuário habilitou a agenda e mantém permissões. Também existe sincronização manual. Os dados do NRD são a fonte das datas. Alterações na agenda não alteram as folgas do NRD; após ajuste de um evento próprio, o próximo sync pode restaurá-lo. Não cria um novo listener remoto.
+- Trocar ou pausar agenda mantém eventos já existentes na agenda anterior. Logout ou mudança de conta impede novos trabalhos daquela conta; a agenda continua independente.
+- Se o aparelho não expuser uma agenda editável, se faltar permissão ou se a conta/calendário ficar indisponível, o NRD preserva as folgas e mostra a falha local; não alega integração universal.
+
+Referência oficial: https://developer.android.com/identity/providers/calendar-provider?hl=pt-br.
+
+Verificação física pendente: ativar e selecionar agenda pessoal; confirmar datas, fuso e título; sincronizar duas vezes; editar um dia e confirmar que apenas o evento próprio muda; alternar conta, retirar permissão, pausar e testar Google Calendar, Samsung e calendário padrão Motorola/HyperOS quando disponíveis.

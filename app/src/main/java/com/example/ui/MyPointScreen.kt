@@ -496,6 +496,13 @@ private fun MyDaysOffCard(
                     }
                 }
 
+                DaysOffCalendarControls(
+                    year = selectedYear,
+                    month = selectedMonth,
+                    enabled = !saving && !editing,
+                    palette = palette
+                )
+
                 when {
                     !editing && employee == null -> Text("Nenhuma folga cadastrada para ${monthName(selectedMonth)}/$selectedYear. Toque em Adicionar folgas para escolher as datas.", color = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> {
