@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.displayName
 import android.graphics.BitmapFactory
 
 import android.util.Log
@@ -1540,7 +1541,7 @@ fun CategoryItem(category: String, viewModel: MainViewModel, isExpanded: Boolean
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        product.name,
+                                        product.displayName,
                                         modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 2
@@ -1585,7 +1586,7 @@ fun CategoryItem(category: String, viewModel: MainViewModel, isExpanded: Boolean
                     if (products.isEmpty()) Text("Carregando...", style = MaterialTheme.typography.bodySmall)
                     else products.forEach { product ->
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(product.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            Text(product.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(product.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

@@ -21,6 +21,7 @@ import com.example.ui.theme.expressiveShadow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.data.Product
+import com.example.data.displayName
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,7 +117,7 @@ fun ManageProductsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                         AutomaticProductThumbnail(product.code, product.name, existingUrl = product.imageUrl,
                             modifier = Modifier.size(48.dp).padding(end = 8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(product.name, style = MaterialTheme.typography.titleMedium)
+                            Text(product.displayName, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "Código ${product.code} • ${product.category}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -126,7 +127,7 @@ fun ManageProductsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                         IconButton(
                             onClick = {
                                 if (!isSaving) {
-                                    name = product.name
+                                    name = product.displayName
                                     code = product.code
                                     category = product.category.takeIf { it in activeCategoryNames }.orEmpty()
                                     imageUrl = product.imageUrl ?: ""
@@ -147,7 +148,7 @@ fun ManageProductsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { showDuplicateErrorDialog = false },
                 title = { Text("Código já cadastrado") },
-                text = { Text("O código ${code.trim()} já pertence ao produto:\n${duplicateErrorProduct!!.name}") },
+                text = { Text("O código ${code.trim()} já pertence ao produto:\n${duplicateErrorProduct!!.displayName}") },
                 confirmButton = {
                     TextButton(onClick = { showDuplicateErrorDialog = false }) {
                         Text("OK")

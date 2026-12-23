@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import com.example.data.Product
+import com.example.data.displayName
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -55,10 +56,11 @@ object PdfExporter {
                     yPosition = 50f
                 }
 
-                val name = if (product.name.length > 30) {
-                    product.name.substring(0, 27) + "..."
+                val formattedName = product.displayName
+                val name = if (formattedName.length > 30) {
+                    formattedName.substring(0, 27) + "..."
                 } else {
-                    product.name
+                    formattedName
                 }
 
                 canvas.drawText(product.code, margin, yPosition, paint)

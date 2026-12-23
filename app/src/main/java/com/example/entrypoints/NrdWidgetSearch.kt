@@ -13,6 +13,8 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.UpdatePolicyRepository
 import com.example.data.Product
+import com.example.data.ProductStandards
+import com.example.data.displayName
 import com.example.data.rankProductsByRelevance
 import com.example.data.storeProductLookupCode
 import org.json.JSONObject
@@ -34,7 +36,7 @@ internal fun widgetCatalogMatches(catalog: List<Product>, rawQuery: String): Lis
     return ranked.asSequence()
         .filter { it.name.isNotBlank() && it.code.isNotBlank() }
         .take(5)
-        .map { WidgetProduct(it.name, it.code) }
+        .map { WidgetProduct(it.displayName, it.code) }
         .toList()
 }
 
@@ -132,7 +134,7 @@ internal object NrdWidgetSearch {
         val match = shown.product.takeIf { shown.status == WidgetSearchStatus.MATCH }
         val resultTitle = when {
             blocked -> context.getString(R.string.nrd_widget_search_update)
-            match != null -> match.name
+            match != null -> ProductStandards.formatProductName(match.name)
             shown.status == WidgetSearchStatus.LOADING -> context.getString(R.string.nrd_widget_search_wait)
             shown.status == WidgetSearchStatus.NO_MATCH -> context.getString(R.string.nrd_widget_search_not_found)
             shown.status == WidgetSearchStatus.UNAVAILABLE -> context.getString(R.string.nrd_widget_search_unavailable)
@@ -159,7 +161,7 @@ internal object NrdWidgetSearch {
         val shown = if (isBlocked(context)) WidgetSearchState() else state
         val label = when {
             shown.status == WidgetSearchStatus.MATCH && shown.product != null ->
-                "${shown.product.code} · ${shown.product.name}"
+                "${shown.product.code} · ${ProductStandards.formatProductName(shown.product.name)}"
             shown.query.isNotBlank() -> shown.query
             else -> context.getString(R.string.nrd_widget_product_title)
         }
