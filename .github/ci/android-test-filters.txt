@@ -47,3 +47,4 @@ com.example.ui.SearchKeyboardStateTest
 com.example.ui.SearchKeyboardTouchTest
 com.example.ui.theme.MulticolorThemeTest
 com.example.data.ProductNameFormattingTest
+com.example.util.DrawerUpdateRefreshGateTest
