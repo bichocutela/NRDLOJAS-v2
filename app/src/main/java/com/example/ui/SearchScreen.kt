@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -83,6 +84,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
@@ -153,6 +155,9 @@ import java.io.FileOutputStream
 import androidx.core.content.FileProvider
 
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
@@ -473,6 +478,9 @@ fun SearchScreen(
 
 
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val modernHome = isFocoTheme || isExpressiveTheme
+    var adaptiveSelectionCode by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(searchQuery) { if (searchQuery.isBlank()) adaptiveSelectionCode = null }
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val textPreferences = rememberHomeTextPreferences(viewModel.userPreferences)
     val vibrateOnFound by viewModel.userPreferences.vibrateOnFound.collectAsStateWithLifecycle(initialValue = true)
@@ -610,8 +618,10 @@ fun SearchScreen(
         ) {
         val screenProfile = rememberNrdScreenProfile()
         val compactExpressive = isExpressiveTheme && screenProfile.compact
+        val compactSearchBanner = modernHome && screenProfile.expanded && searchQuery.isNotBlank()
         Box(
             modifier = Modifier
+                .then(if (compactSearchBanner) Modifier.align(Alignment.CenterHorizontally).widthIn(max = 360.dp) else Modifier)
                 .fillMaxWidth()
                 .padding(
                     start = if (compactExpressive) 8.dp else if (isExpressiveTheme) 12.dp else 0.dp,
@@ -1168,16 +1178,35 @@ fun SearchScreen(
         Spacer(modifier = Modifier.height(if (screenProfile.veryCompact) 8.dp else 16.dp))
 
         if (searchQuery.isNotEmpty()) {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(horizontal = screenProfile.horizontalPadding, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (searchResults.isEmpty()) {
-                    item { SearchEmptyState(onClear = { viewModel.updateSearchQuery("") }) }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                if (modernHome && useAdaptiveCatalogPanes(maxWidth.value.toInt(), maxHeight.value.toInt())) {
+                    AdaptiveCatalogPanes(
+                        products = searchResults,
+                        selectedCode = adaptiveSelectionCode,
+                        onSelect = { selected ->
+                            adaptiveSelectionCode = selected.code
+                            viewModel.onProductSearched(selected)
+                        },
+                        onClear = { viewModel.updateSearchQuery("") },
+                        viewModel = viewModel,
+                        appTheme = appTheme,
+                        textPreferences = textPreferences,
+                        vibrateOnClick = vibrateOnClick,
+                        vibrator = vibrator
+                    )
                 } else {
-                    itemsIndexed(searchResults, key = { _, it -> it.code }) { index, product ->
-                        ProductCard(product, viewModel, index, appTheme, textPreferences, vibrateOnClick = vibrateOnClick, vibrator = vibrator)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = screenProfile.horizontalPadding, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (searchResults.isEmpty()) {
+                            item { SearchEmptyState(onClear = { viewModel.updateSearchQuery("") }) }
+                        } else {
+                            itemsIndexed(searchResults, key = { _, it -> it.code }) { index, product ->
+                                ProductCard(product, viewModel, index, appTheme, textPreferences, vibrateOnClick = vibrateOnClick, vibrator = vibrator)
+                            }
+                        }
                     }
                 }
             }
@@ -1208,25 +1237,32 @@ fun SearchScreen(
                 if (homeSettings.showMostUsed && mostUsed.isNotEmpty()) {
                     item(key = "home-most-used") {
                         SectionHeader("Mais Utilizados", textPreferences, actionLabel = "VER TODOS", onAction = { showMostUsedSheet = true })
-                        LazyRow(
-                            state = mostUsedListState,
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(mostUsed, key = { _, it -> it.code }) { index, product ->
-                                MiniProductCard(
-                                    product = product,
-                                    viewModel = viewModel,
-                                    index = index,
-                                    appTheme = appTheme,
-                                    textPreferences = textPreferences,
-                                    onProductClick = { selected ->
-                                        viewModel.onProductSearched(selected)
-                                        selectedMostUsedProduct = selected
-                                    },
-                                    vibrateOnClick = vibrateOnClick,
-                                    vibrator = vibrator
-                                )
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val fontScale = LocalDensity.current.fontScale
+                            val modernCardWidth = if (modernHome) modernHomeCardWidth(
+                                maxWidth.value.toInt(), fontScale, textPreferences.largeText
+                            ).dp else null
+                            LazyRow(
+                                state = mostUsedListState,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                itemsIndexed(mostUsed, key = { _, it -> it.code }) { index, product ->
+                                    MiniProductCard(
+                                        product = product,
+                                        viewModel = viewModel,
+                                        index = index,
+                                        appTheme = appTheme,
+                                        textPreferences = textPreferences,
+                                        onProductClick = { selected ->
+                                            viewModel.onProductSearched(selected)
+                                            selectedMostUsedProduct = selected
+                                        },
+                                        vibrateOnClick = vibrateOnClick,
+                                        vibrator = vibrator,
+                                        modernWidth = modernCardWidth
+                                    )
+                                }
                             }
                         }
                     }
@@ -1749,6 +1785,7 @@ fun SectionHeader(
     onAction: (() -> Unit)? = null
 ) {
     val expressive = LocalExpressiveStyle.current.enabled
+    val isFoco = LocalFocoTheme.current
     val expressiveGlass = LocalExpressiveGlassStyle.current
     val isExpressiveGlass = expressiveGlass.enabled
     val glassText = expressiveGlassTextTokens(expressiveGlass.accentName, expressiveGlass.isDark)
@@ -1783,7 +1820,7 @@ fun SectionHeader(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (expressive) {
+            if (expressive && !isExpressiveGlass) {
                 val headerIconShape = RoundedCornerShape(if (compactExpressive) 10.dp else 12.dp)
                 Box(
                     modifier = Modifier
@@ -1810,14 +1847,14 @@ fun SectionHeader(
             }
             StylizedText(
                 text = title,
-                baseStyle = if (expressive) {
-                    MaterialTheme.typography.titleLarge.copy(fontSize = if (compactExpressive) 17.sp else 19.sp)
+                baseStyle = if (expressive || isFoco) {
+                    MaterialTheme.typography.titleLarge.copy(fontSize = if (compactExpressive || isFoco) 18.sp else 19.sp, fontWeight = FontWeight.Bold)
                 } else {
                     MaterialTheme.typography.labelMedium
                 },
                 boldOutline = textPreferences.boldOutline,
                 uppercaseBold = textPreferences.uppercaseBold,
-                color = if (isExpressiveGlass) glassText.primary else if (expressive) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isExpressiveGlass) glassText.primary else if (expressive || isFoco) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (actionLabel != null && onAction != null) {
@@ -1897,6 +1934,83 @@ private fun SearchEmptyState(onClear: () -> Unit) {
     }
 }
 
+/** All active categories are kept, including categories added in Painel Mestre. */
+@Composable
+internal fun ModernHomeCategories(
+    categories: List<String>,
+    isFoco: Boolean,
+    textPreferences: HomeTextPreferences,
+    onCategoryClick: (String) -> Unit
+) {
+    val glass = LocalExpressiveGlassStyle.current
+    val dark = LocalNrdDarkMode.current
+    val surface = MaterialTheme.colorScheme.surface
+    val opaqueSurface = surface.copy(alpha = 1f)
+    val fontScale = LocalDensity.current.fontScale * if (textPreferences.largeText) 1.2f else 1f
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+        val columns = modernHomeCategoryColumns(maxWidth.value.toInt(), fontScale)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.chunked(columns).forEachIndexed { rowIndex, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { index, category ->
+                        val categoryIndex = rowIndex * columns + index
+                        val color = when (ProductStandards.categoryId(category)) {
+                            "acougue", "frios" -> Color(0xFFEF4E56)
+                            "cafeteria" -> Color(0xFF2B86D9)
+                            "hortifruti" -> Color(0xFFF79A18)
+                            "mercearia" -> Color(0xFF349B50)
+                            "padaria" -> Color(0xFFC87830)
+                            else -> homeStrongColors(categoryIndex).first
+                        }
+                        val accent = if (!isFoco && glass.enabled && glass.accentName != "multicolor")
+                            glass.accent else color
+                        val shape = RoundedCornerShape(if (isFoco) 16.dp else 18.dp)
+                        val fill = if (isFoco) surface else lerp(
+                            opaqueSurface, accent, if (dark) 0.23f else 0.18f
+                        )
+                        Surface(
+                            onClick = { onCategoryClick(category) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = shape,
+                            color = fill,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isFoco) MaterialTheme.colorScheme.outline.copy(alpha = if (dark) .55f else .36f)
+                                else if (dark) glass.borderColor else Color.White.copy(alpha = .86f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                CategoryShortcutIcon(
+                                    category = category,
+                                    finish = if (isFoco) CategoryIconFinish.MATTE else CategoryIconFinish.EXPRESSIVE,
+                                    fallbackTint = accent,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                StylizedText(
+                                    text = category,
+                                    baseStyle = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 11.sp, letterSpacing = 0.sp, fontWeight = FontWeight.Bold
+                                    ),
+                                    boldOutline = textPreferences.boldOutline,
+                                    uppercaseBold = true,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun CategorySection(
     viewModel: MainViewModel,
@@ -1921,6 +2035,16 @@ fun CategorySection(
         MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
         MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     )
+
+    if (isFoco || expressive) {
+        ModernHomeCategories(
+            categories = categories,
+            isFoco = isFoco,
+            textPreferences = textPreferences,
+            onCategoryClick = onCategoryClick
+        )
+        return
+    }
 
     LazyRow(
         contentPadding = PaddingValues(horizontal = if (compactExpressive) 12.dp else 16.dp),
@@ -2124,6 +2248,152 @@ private fun FavoriteToggleButton(
                 .size(if (compact) 19.dp else 21.dp)
                 .scale(heartScale)
         )
+    }
+}
+
+/** Uses the local catalog only. Price consultation, account permissions and
+ * editing continue through their original screens and dialogs. */
+@Composable
+private fun AdaptiveCatalogPanes(
+    products: List<Product>,
+    selectedCode: String?,
+    onSelect: (Product) -> Unit,
+    onClear: () -> Unit,
+    viewModel: MainViewModel,
+    appTheme: String,
+    textPreferences: HomeTextPreferences,
+    vibrateOnClick: Boolean,
+    vibrator: Vibrator?
+) {
+    val selected = products.firstOrNull { it.code == selectedCode }
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            shape = shape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .32f))
+        ) {
+            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                Text("Resultados da pesquisa", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (products.isEmpty()) item { SearchEmptyState(onClear = onClear) }
+                    itemsIndexed(products, key = { _, product -> product.code }) { index, product ->
+                        Box(Modifier.then(
+                            if (product.code == selectedCode) Modifier.border(
+                                2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)
+                            ).padding(2.dp) else Modifier
+                        )) {
+                            ProductCard(
+                                product, viewModel, index, appTheme, textPreferences,
+                                onProductClick = onSelect,
+                                vibrateOnClick = vibrateOnClick,
+                                vibrator = vibrator
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            shape = shape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .32f))
+        ) {
+            if (selected == null) {
+                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                    Text("Selecione um produto para ver o código e os detalhes.",
+                        style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                }
+            } else {
+                AdaptiveCatalogDetail(selected, viewModel, textPreferences)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptiveCatalogDetail(
+    product: Product,
+    viewModel: MainViewModel,
+    textPreferences: HomeTextPreferences
+) {
+    val context = LocalContext.current
+    val isFoco = LocalFocoTheme.current
+    var showDialog by remember(product.code) { mutableStateOf(false) }
+    val photo = rememberOfficialProductImage(product.code, product.name, existingUrl = product.imageUrl)
+    if (showDialog) {
+        ProductBarcodeDialog(
+            product = product,
+            onDismiss = { showDialog = false },
+            onProductUpdated = { viewModel.updateProductLocally(it) },
+            onProductEdited = { old, updated -> viewModel.updateProductSuspend(old, updated) },
+            onProductDeleted = { viewModel.deleteProductSuspend(it) }
+        )
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (photo != null) {
+            AsyncImage(
+                model = photo,
+                contentDescription = product.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.expandProductPhoto(photo, product.name).size(96.dp)
+            )
+        } else {
+            Box(
+                Modifier.size(96.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                CategoryShortcutIcon(
+                    category = product.category,
+                    finish = if (isFoco) CategoryIconFinish.MATTE else CategoryIconFinish.EXPRESSIVE,
+                    fallbackTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(72.dp)
+                )
+            }
+        }
+        StylizedText(product.category, MaterialTheme.typography.labelMedium,
+            textPreferences.boldOutline, true, MaterialTheme.colorScheme.onSurfaceVariant)
+        StylizedText(product.name, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            textPreferences.boldOutline, textPreferences.uppercaseBold, MaterialTheme.colorScheme.onSurface)
+        Text("Código cadastrado · ${product.unit.uppercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            product.code,
+            modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)).padding(10.dp),
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        Button(
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Código do produto", product.code))
+                if (clipboard != null) Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text("Copiar código", fontWeight = FontWeight.Bold) }
+        androidx.compose.material3.OutlinedButton(
+            onClick = { viewModel.toggleFavorite(product) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
+            Icon(if (product.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (product.isFavorite) "Remover dos favoritos" else "Favoritar")
+        }
+        TextButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("Ver detalhes e código de barras")
+        }
     }
 }
 
@@ -2561,9 +2831,11 @@ fun MiniProductCard(
     textPreferences: HomeTextPreferences = HomeTextPreferences(),
     onProductClick: ((Product) -> Unit)? = null,
     vibrateOnClick: Boolean = true,
-    vibrator: Vibrator? = null
+    vibrator: Vibrator? = null,
+    modernWidth: Dp? = null
 ) {
     val isFoco = LocalFocoTheme.current
+    val modern = modernWidth != null
     val glass = rememberGlassVisualStyle()
     val expressive = LocalExpressiveStyle.current.enabled
     val expressiveGlass = LocalExpressiveGlassStyle.current
@@ -2612,7 +2884,9 @@ fun MiniProductCard(
     Column(
         modifier = Modifier
             .then(
-                if (isExpressiveGlass) {
+                if (modernWidth != null) {
+                    Modifier.width(modernWidth).heightIn(min = 132.dp).clip(cardShape)
+                } else if (isExpressiveGlass) {
                     Modifier
                         .width(if (compactExpressive) 154.dp else 176.dp)
                         .height(if (compactExpressive) 164.dp else 184.dp)
@@ -2660,6 +2934,7 @@ fun MiniProductCard(
                             when {
                                 glass.enabled -> glass.border
                                 expressive -> MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                                isFoco -> MaterialTheme.colorScheme.outline.copy(alpha = 0.32f)
                                 else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
                             },
                             cardShape
@@ -2677,6 +2952,7 @@ fun MiniProductCard(
             
             .padding(
                 when {
+                    modern -> 8.dp
                     compactExpressive -> 9.dp
                     expressive -> 12.dp
                     else -> 10.dp
@@ -2711,6 +2987,7 @@ fun MiniProductCard(
                     modifier = Modifier.expandProductPhoto(displayedImageUrl, product.name)
                         .size(
                             when {
+                                modern -> 34.dp
                                 compactExpressive -> 46.dp
                                 expressive -> 54.dp
                                 else -> 32.dp
@@ -2737,6 +3014,7 @@ fun MiniProductCard(
                     modifier = Modifier
                         .size(
                             when {
+                                modern -> 34.dp
                                 compactExpressive -> 46.dp
                                 expressive -> 54.dp
                                 else -> 32.dp
@@ -2771,7 +3049,7 @@ fun MiniProductCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 FavoriteToggleButton(product, viewModel, compact = compactExpressive)
-                if (expressive) {
+                if (expressive && !modern) {
                     val unitShape = RoundedCornerShape(14.dp)
                     Box(
                         modifier = Modifier
@@ -2808,6 +3086,7 @@ fun MiniProductCard(
             text = product.name,
             baseStyle = MaterialTheme.typography.titleMedium.copy(
                 fontSize = when {
+                    modern -> 12.sp
                     compactExpressive -> 14.sp
                     expressive -> 15.sp
                     else -> 14.sp
@@ -2854,18 +3133,21 @@ fun MiniProductCard(
                     fontWeight = FontWeight.Black,
                     fontFeatureSettings = if (isFoco) "tnum" else MaterialTheme.typography.titleMedium.fontFeatureSettings,
                     fontSize = when {
-                        isFoco -> if (product.code.length > 10) 16.sp else 20.sp
+                        modern -> if (product.code.length > 10) 12.sp else 18.sp
+                    isFoco -> if (product.code.length > 10) 16.sp else 20.sp
                         compactExpressive -> 16.sp
                         expressive -> 18.sp
                         else -> 16.sp
                     }
                 ),
-                color = if (isExpressiveGlass) glassText.primary else if (isFoco) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
-                modifier = if (isFoco) Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp) else Modifier,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = if (modern) MaterialTheme.colorScheme.onPrimaryContainer else if (isExpressiveGlass) glassText.primary else if (isFoco) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                modifier = if (modern || isFoco) Modifier.weight(1f, fill = false).background(
+                    MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(6.dp)
+                ).padding(horizontal = 4.dp, vertical = 2.dp) else Modifier,
+                maxLines = if (modern) Int.MAX_VALUE else 1,
+                overflow = if (modern) TextOverflow.Clip else TextOverflow.Ellipsis
             )
-            if (expressive) {
+            if (expressive && !modern) {
                 Box(
                     modifier = Modifier
                         .then(
@@ -2966,12 +3248,12 @@ fun HistoryItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (isExpressiveGlass) Modifier.height(72.dp)
+                    if (isExpressiveGlass) Modifier.heightIn(min = 64.dp)
                     else Modifier.heightIn(min = if (compactExpressive) 72.dp else 84.dp)
                 )
                 .then(
                     when {
-                        isExpressiveGlass -> Modifier.glassSurface(itemShape, dynColors.first, elevation = 5.dp)
+                        isExpressiveGlass -> Modifier.glassSurface(itemShape, dynColors.first, elevation = 3.dp)
                         glass.enabled -> Modifier
                             .glassSoftShadow(itemShape)
                             .expressiveShadow(itemShape, 6.dp)
@@ -3116,7 +3398,7 @@ fun HistoryItem(
             )
             .border(
                 1.dp,
-                if (glass.enabled) glass.border else if (isFoco) MaterialTheme.colorScheme.outline else dynColors.first,
+                if (glass.enabled) glass.border else if (isFoco) MaterialTheme.colorScheme.outline.copy(alpha = 0.32f) else dynColors.first,
                 itemShape
             )
             .vibrateClickable(vibrateOnClick, vibrator) {

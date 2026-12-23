@@ -40,7 +40,8 @@ test('all existing Android regression suites remain in the central check', () =>
     'com.example.util.XiaomiProgressPolicyTest', 'com.example.util.ProfileNotificationRoutingTest', 'com.example.util.InstallationNotificationPolicyTest', 'com.example.data.NordestaoStoresTest', 'com.example.data.NordestaoPortalLinksTest', 'com.example.data.NordestaoPortalSessionTest', 'com.example.ui.NordestaoStoresScreenTest',
     'com.example.data.AppDatabaseMigrationTest', 'com.example.data.EncartesSnapshotTest', 'com.example.entrypoints.NrdQuickAccessTest',
     'com.example.entrypoints.NrdWidgetSearchTest', 'com.example.entrypoints.NrdWidgetCatalogTest', 'com.example.entrypoints.NrdLeafletWidgetPolicyTest',
-    'com.example.entrypoints.NrdPriceWidgetTest', 'com.example.entrypoints.NrdDaysOffWidgetTest', 'com.example.ui.NrdResponsiveProfileTest', 'com.example.data.DaysOffCalendarPlanTest'];
+    'com.example.entrypoints.NrdPriceWidgetTest', 'com.example.entrypoints.NrdDaysOffWidgetTest', 'com.example.ui.NrdResponsiveProfileTest',
+    'com.example.ui.ModernHomeLayoutTest', 'com.example.ui.ModernHomeCategoriesTest', 'com.example.data.DaysOffCalendarPlanTest'];
   assert.deepEqual(filters, required);
   assert.match(jobs.checks, /android_regression: .*steps\.android_regression\.outcome/);
   assert.match(jobs.checks, /id: android_regression\n      if: needs\.scope\.outputs\.android == 'true'/);
