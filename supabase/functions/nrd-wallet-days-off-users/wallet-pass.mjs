@@ -19,8 +19,32 @@ export function buildDaysOffPass({ dates, issuerId, ownerKey, heroUrl, logoUrl, 
   if (!/^\d{10,25}$/.test(issuerId) || !/^[0-9a-f]{32,64}$/.test(ownerKey)) throw new Error('Identificador inválido');
   if (!Array.isArray(dates) || dates.length > 120 || dates.some(d => !parseDay(d))) throw new Error('Datas inválidas');
   const today = dayKey.format(now);
-  const upcoming = [...new Set(dates)].filter(d => d >= today).sort().slice(0, 6)
-     .map(d => dateLabel.format(parseDay(d)));
+  const upcoming = [...new Set(dates)].filter(d => d >= today).sort();
+  const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const grouped=new Map();
+  for(const d of upcoming){
+    const key=d.slice(0,7);
+    if(!grouped.has(key))grouped.set(key,[]);
+    grouped.get(key).push(d.slice(8,10));
+  }
+  const months=[...grouped].map(([key,days])=>{
+    const label=monthNames[Number(key.slice(5,7))-1]+'/'+key.slice(0,4);
+    return {id:'mes_'+key.replace('-','_'),header:label,body:days.join(' · ')};
+  });
+  // Google displays up to 10 object text modules. Preserve every bounded
+  // upcoming date, even if the schedule spans more than nine months.
+  let monthModules=months;
+  if(months.length>9){
+    const chunks=[];let part='';
+    for(const m of months){
+      const line=m.header+': '+m.body;
+      if(part && part.length+line.length+1>450){chunks.push(part);part='';}
+      part+=(part?'\n':'')+line;
+    }
+    if(part)chunks.push(part);
+    if(chunks.length>9)throw Error('Folgas excedem limite de visualização');
+    monthModules=chunks.map((body,i)=>({id:'meses_'+(i+1),header:'Folgas por mês '+(i+1),body}));
+  }
   const classId = issuerId+'.nrd_folgas_mestre';
   const cls = { id: classId, multipleDevicesAndHoldersAllowedStatus: 'ONE_USER_ALL_DEVICES',
     classTemplateInfo: { cardTemplateOverride: { cardRowTemplateInfos: [
@@ -33,8 +57,8 @@ export function buildDaysOffPass({ dates, issuerId, ownerKey, heroUrl, logoUrl, 
       subheader: loc('Folgas cadastradas no NRD'), hexBackgroundColor: '#0C1832',
       logo: image(logoUrl, 'Logo NRD Códigos Correlatos'), heroImage: image(heroUrl, 'Calendário e fitas multicoloridas'),
       textModulesData: [
-        { id:'proxima', header:'Próxima folga', body: upcoming[0] || 'Sem folga cadastrada' },
-        ...(upcoming.length > 1 ? [{ id:'seguintes', header:'Próximas datas', body: upcoming.slice(1).join(' · ') }] : [])
+        { id:'proxima', header:'Próxima folga', body: upcoming[0] ? dateLabel.format(parseDay(upcoming[0])) : 'Sem folga cadastrada' },
+        ...monthModules
       ] },
     hasUpcoming: upcoming.length > 0,
   };
