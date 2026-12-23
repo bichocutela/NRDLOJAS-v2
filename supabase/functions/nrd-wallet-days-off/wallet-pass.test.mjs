@@ -4,7 +4,7 @@ import {buildDaysOffPass} from './wallet-pass.mjs';
 const opts={issuerId:'3388000000023253915',ownerKey:'a'.repeat(32),heroUrl:'https://example.com/hero.png',logoUrl:'https://example.com/logo.png',now:new Date('2026-12-17T02:59:59Z')};
 test('usa Natal, mantém o dia atual, ordena e remove repetidas',()=>{
   const v=buildDaysOffPass({...opts,dates:['2027-01-03','2026-12-16','2026-12-16','2026-12-15','2026-12-20']});
-  assert.deepEqual(v.object.textModulesData.map(x=>x.body),['16/12/2026','20/12/2026 · 03/01/2027']);
+  assert.deepEqual(v.object.textModulesData.map(x=>x.body),['16/12/2026','16 · 20','03']);
   assert.equal(v.cls.multipleDevicesAndHoldersAllowedStatus,'ONE_USER_ALL_DEVICES');
   assert.equal(v.object.barcode,undefined);
 });
@@ -149,4 +149,33 @@ test('aceita active em minúsculas da API sem atualizar cartões sem titular ou 
     assert.equal(reads,expected==='updated'?1:0);
     assert.equal(patches,reads);
   }
+});
+
+test('agrupa todas as folgas futuras por mês sem o antigo limite de seis',()=>{
+  const dates=['2026-12-31','2027-01-03','2026-12-24','2026-12-24','2026-12-01',
+    '2027-02-02','2027-01-09','2027-01-14','2027-01-22','2027-01-29','2027-02-09','2027-02-16'];
+  const result=buildDaysOffPass({...opts,now:new Date('2026-12-23T15:00:00Z'),dates});
+  assert.equal(result.hasUpcoming,true);
+  assert.deepEqual(result.object.textModulesData,[
+    {id:'proxima',header:'Próxima folga',body:'24/12/2026'},
+    {id:'mes_2026_12',header:'Dezembro/2026',body:'24 · 31'},
+    {id:'mes_2027_01',header:'Janeiro/2027',body:'03 · 09 · 14 · 22 · 29'},
+    {id:'mes_2027_02',header:'Fevereiro/2027',body:'02 · 09 · 16'}
+  ]);
+});
+test('120 datas em meses esparsos são exibidas integralmente dentro dos limites da Carteira',()=>{
+  const dates=Array.from({length:120},(_,i)=>new Date(Date.UTC(2027, i, 1)).toISOString().slice(0,10));
+  const obj=buildDaysOffPass({...opts,now:new Date('2026-12-23T15:00:00Z'),dates:[...dates].reverse()}).object;
+  const modules=obj.textModulesData;
+  assert.equal(modules[0].body,'01/01/2027');
+  assert.ok(modules.length<=10);
+  assert.ok(modules.every(m=>m.body.length<=500));
+  const monthLines=modules.slice(1).flatMap(m=>m.body.split('\n'));
+  const monthNames=new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',month:'long'});
+  const expected=dates.map(d=>{
+    const label=monthNames.format(new Date(d+'T12:00:00Z'));
+    return label[0].toUpperCase()+label.slice(1)+'/'+d.slice(0,4)+': 01';
+  });
+  assert.deepEqual(monthLines,expected);
+  assert.equal(monthLines.length,120);
 });
