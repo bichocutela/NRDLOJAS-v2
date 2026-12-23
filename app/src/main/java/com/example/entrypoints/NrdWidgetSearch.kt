@@ -13,6 +13,8 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.data.UpdatePolicyRepository
 import com.example.data.Product
+import com.example.data.ProductStandards
+import com.example.data.displayName
 import com.example.data.rankProductsByRelevance
 import com.example.data.storeProductLookupCode
 import org.json.JSONObject
@@ -34,7 +36,7 @@ internal fun widgetCatalogMatches(catalog: List<Product>, rawQuery: String): Lis
     return ranked.asSequence()
         .filter { it.name.isNotBlank() && it.code.isNotBlank() }
         .take(5)
-        .map { WidgetProduct(it.name, it.code) }
+        .map { WidgetProduct(it.displayName, it.code) }
         .toList()
 }
 
@@ -68,7 +70,7 @@ internal object NrdWidgetSearch {
     fun read(context: Context, id: Int): WidgetSearchState = runCatching {
         val value = JSONObject(stateFile(context, id).readFully().decodeToString())
         val product = value.optString("name").takeIf { it.isNotBlank() }?.let { name ->
-            WidgetProduct(name, value.optString("code"))
+            WidgetProduct(ProductStandards.formatProductName(name), value.optString("code"))
         }
         WidgetSearchState(
             value.optString("query").take(QUERY_LIMIT),

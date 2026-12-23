@@ -246,7 +246,7 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Todas letras maiúsculas em negrito", modifier = Modifier.weight(1f))
+                Text("Outros textos em maiúsculas e negrito", modifier = Modifier.weight(1f))
                 Switch(checked = uppercaseBold, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setUppercaseBold(it) } }, colors = expressiveSwitchColors)
             }
             

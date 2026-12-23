@@ -435,7 +435,7 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
                 else -> Product(
                     code = code,
                     name = ProductStandards.normalizeProductName(row.name.trim()),
-                    searchName = ProductStandards.searchNameFrom(row.name.trim()),
+                    searchName = ProductStandards.searchNameFrom(ProductStandards.normalizeProductName(row.name.trim())),
                     category = category,
                     unit = row.unit.trim().ifBlank { "UN" },
                     imageUrl = row.imageUrl?.trim()?.takeIf { it.isNotBlank() }

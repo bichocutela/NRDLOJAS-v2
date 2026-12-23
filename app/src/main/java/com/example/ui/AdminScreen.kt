@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import com.example.data.Product
+import com.example.data.displayName
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
@@ -860,7 +861,7 @@ fun AdminProductItem(
     )
     var isEditing by remember { mutableStateOf(false) }
     var editCode by remember(product.code) { mutableStateOf(product.code) }
-    var editName by remember(product.name) { mutableStateOf(product.name) }
+    var editName by remember(product.name) { mutableStateOf(product.displayName) }
     var editCategory by remember(product.category, categories) {
         mutableStateOf(product.category.takeIf { it in categories }.orEmpty())
     }
@@ -930,7 +931,7 @@ fun AdminProductItem(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = product.name, style = MaterialTheme.typography.titleMedium)
+                    Text(text = product.displayName, style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Código ${product.code} • ${product.category}",

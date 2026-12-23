@@ -175,6 +175,7 @@ import com.example.data.AppearanceSettings
 import com.example.data.focoDateInNatal
 import com.example.data.FirebaseService
 import com.example.data.Product
+import com.example.data.displayName
 import com.example.data.ProductStandards
 import com.example.data.AppNotification
 import com.example.util.ProfileNotificationRouting
@@ -224,9 +225,10 @@ fun StylizedText(
     color: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
-    overflow: TextOverflow = TextOverflow.Clip
+    overflow: TextOverflow = TextOverflow.Clip,
+    preserveCase: Boolean = false
 ) {
-    val finalText = if (uppercaseBold) text.uppercase() else text
+    val finalText = if (uppercaseBold && !preserveCase) text.uppercase() else text
     val weight = if (uppercaseBold || boldOutline) FontWeight.Bold else baseStyle.fontWeight
     val styleWithMods = baseStyle.copy(
         fontWeight = weight,
@@ -2418,8 +2420,8 @@ private fun AdaptiveCatalogDetail(
         }
         StylizedText(product.category, MaterialTheme.typography.labelMedium,
             textPreferences.boldOutline, true, MaterialTheme.colorScheme.onSurfaceVariant)
-        StylizedText(product.name, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            textPreferences.boldOutline, textPreferences.uppercaseBold, MaterialTheme.colorScheme.onSurface)
+        StylizedText(product.displayName, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            textPreferences.boldOutline, textPreferences.uppercaseBold, MaterialTheme.colorScheme.onSurface, preserveCase = true)
         Text("Código cadastrado · ${product.unit.uppercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             product.code,
@@ -2628,10 +2630,11 @@ fun ProductCard(
 
         Column(modifier = Modifier.weight(1f)) {
             StylizedText(
-                text = product.name,
+                text = product.displayName,
                 baseStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
                 boldOutline = textPreferences.boldOutline,
                 uppercaseBold = textPreferences.uppercaseBold,
+                preserveCase = true,
                 color = if (isExpressiveGlass) glassText.primary else MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -2839,7 +2842,7 @@ private suspend fun copyHomeProductCardToClipboard(
     val metaLineHeight = dp(15f)
     val titleStart = (height / 2f - dp(10f)).coerceAtLeast(dp(24f))
     val afterTitle = drawWrapped(
-        product.name,
+        product.displayName,
         titlePaint,
         textX,
         titleStart,
@@ -3148,7 +3151,7 @@ fun MiniProductCard(
         }
 
         StylizedText(
-            text = product.name,
+            text = product.displayName,
             baseStyle = MaterialTheme.typography.titleMedium.copy(
                 fontSize = when {
                     modern -> 12.sp
@@ -3160,6 +3163,7 @@ fun MiniProductCard(
             ),
             boldOutline = textPreferences.boldOutline,
             uppercaseBold = textPreferences.uppercaseBold,
+            preserveCase = true,
             color = if (isExpressiveGlass) glassText.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -3394,13 +3398,14 @@ fun HistoryItem(
             }
             Column(modifier = Modifier.weight(1f)) {
                 StylizedText(
-                    text = product.name,
+                    text = product.displayName,
                     baseStyle = MaterialTheme.typography.titleMedium.copy(
                         fontSize = if (compactExpressive) 13.sp else 14.sp,
                         fontWeight = FontWeight.ExtraBold
                     ),
                     boldOutline = textPreferences.boldOutline,
                     uppercaseBold = textPreferences.uppercaseBold,
+                    preserveCase = true,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -3487,10 +3492,11 @@ fun HistoryItem(
             Spacer(modifier = Modifier.width(16.dp))
             Column {
                 StylizedText(
-                    text = product.name,
+                    text = product.displayName,
                     baseStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
                     boldOutline = textPreferences.boldOutline,
                     uppercaseBold = textPreferences.uppercaseBold,
+                    preserveCase = true,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {

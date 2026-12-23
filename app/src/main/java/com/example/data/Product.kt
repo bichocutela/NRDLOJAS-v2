@@ -29,6 +29,9 @@ data class Product(
     @ColumnInfo(defaultValue = "''") val categoryMemberships: String = ""
 )
 
+/** Read-only presentation for existing catalog rows, including when offline. */
+val Product.displayName: String get() = ProductStandards.formatProductName(name)
+
 fun normalizeProductCategories(categories: Collection<String>): List<String> = categories
     .map { it.trim().replace(Regex("\\s+"), " ") }
     .filter { it.isNotBlank() }

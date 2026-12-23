@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.Product
+import com.example.data.displayName
 import com.example.data.ProductStandards
 import com.example.data.UserPreferences
 import com.example.ui.theme.LocalGlassSoftStyle
@@ -92,7 +93,7 @@ fun ProductBarcodeDialog(
     var pendingPhotoUrl by remember(product.code) { mutableStateOf<String?>(null) }
     var showCodeEditDialog by remember { mutableStateOf(false) }
     var codeEditValue by remember(product.code) { mutableStateOf(product.code) }
-    var nameEditValue by remember(product.code, product.name) { mutableStateOf(product.name) }
+    var nameEditValue by remember(product.code, product.name) { mutableStateOf(product.displayName) }
     var isCodeSaving by remember { mutableStateOf(false) }
     var codeEditMessage by remember(product.code) { mutableStateOf<String?>(null) }
     var showDeleteProductDialog by remember { mutableStateOf(false) }
@@ -279,13 +280,14 @@ fun ProductBarcodeDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 StylizedText(
-                                    text = product.name,
+                                    text = product.displayName,
                                     baseStyle = MaterialTheme.typography.headlineMedium.copy(
                                         fontWeight = FontWeight.Black,
                                         fontSize = (if (screenProfile.compact) 23.sp else 28.sp) * barcodeTitleScale
                                     ),
                                     boldOutline = boldOutline,
                                     uppercaseBold = uppercaseBold,
+                                    preserveCase = true,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.fillMaxWidth(),
                                     maxLines = 3,
@@ -391,7 +393,7 @@ fun ProductBarcodeDialog(
                                 TextButton(
                                     onClick = {
                                         codeEditValue = product.code
-                                        nameEditValue = product.name
+                                        nameEditValue = product.displayName
                                         codeEditMessage = null
                                         showCodeEditDialog = true
                                     },
@@ -528,7 +530,7 @@ fun ProductBarcodeDialog(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            product.name,
+                            product.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -609,10 +611,10 @@ fun ProductBarcodeDialog(
                         TextButton(
                             onClick = {
                                 codeEditValue = product.code
-                                nameEditValue = product.name
+                                nameEditValue = product.displayName
                                 codeEditMessage = null
                             },
-                            enabled = !isCodeSaving && (codeEditValue != product.code || nameEditValue != product.name)
+                            enabled = !isCodeSaving && (codeEditValue != product.code || nameEditValue != product.displayName)
                         ) {
                             Text("Reverter")
                         }
@@ -640,7 +642,7 @@ fun ProductBarcodeDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Deseja realmente excluir este produto do catálogo?")
                         Text(
-                            product.name,
+                            product.displayName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

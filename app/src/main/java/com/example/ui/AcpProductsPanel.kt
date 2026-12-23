@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.ProductStandards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.content.ClipData
@@ -854,7 +855,7 @@ internal fun AcpProductsPanel(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         AutomaticProductThumbnail(product.code, product.description, product.barcode, product.imageUrl, Modifier.size(56.dp))
                         Text(
-                            product.description,
+                            ProductStandards.formatProductName(product.description),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Normal
@@ -942,7 +943,7 @@ internal fun AcpProductsPanel(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(hint.description, style = MaterialTheme.typography.titleMedium)
+                        Text(ProductStandards.formatProductName(hint.description), style = MaterialTheme.typography.titleMedium)
                         AcpResultCodes(hint.code, hint.barcode, query)
                     }
                 }
@@ -1004,7 +1005,7 @@ internal fun AcpProductsPanel(
             onDismissRequest = { closeDetail() },
             modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 560.dp),
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            title = { SelectionContainer { Text(detail?.description ?: requested.description) } },
+            title = { SelectionContainer { Text(ProductStandards.formatProductName(detail?.description ?: requested.description)) } },
             text = {
                 SelectionContainer {
                 Column(
@@ -1141,7 +1142,7 @@ internal fun AcpProductsPanel(
             title = { Text("Adicionar ao NRD") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(product.description, style = MaterialTheme.typography.titleMedium)
+                    Text(ProductStandards.normalizeProductName(product.description), style = MaterialTheme.typography.titleMedium)
                     Text("Código do produto: ${product.code.ifBlank { "não informado" }}")
                     Text("Código de barras: ${product.barcode.ifBlank { "não informado" }}")
                     HorizontalDivider()
@@ -1679,7 +1680,7 @@ private fun AcpFeaturedOfferCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AutomaticProductThumbnail(item.product.code, item.product.description, item.product.barcode, item.product.imageUrl, Modifier.size(48.dp))
                 Text(
-                    item.product.description,
+                    ProductStandards.formatProductName(item.product.description),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (expressive) FontWeight.ExtraBold else FontWeight.Normal,
                     modifier = Modifier.weight(1f).heightIn(min = if (expressive) 44.dp else 40.dp)
