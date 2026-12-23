@@ -89,3 +89,11 @@ test('removing the last saved date clears the same object without issuing a link
   assert.equal(f.objects.get(alice.id).textModulesData[0].body,'Sem folga cadastrada');
   assert.equal(f.jwt.length,0);
 });
+
+test('Google may report active in lowercase; saved object still updates but inactive does not',async()=>{
+  const alice=build(rows.alice.object_key,['2026-12-31']),bob=build(rows.bob.object_key,['2026-12-31']);
+  const f=fixture({[alice.id]:{...alice,state:'active',hasUsers:true},[bob.id]:{...bob,state:'inactive',hasUsers:true}});
+  assert.equal((await (await f.call('sync-saved','alice')).json()).result,'updated');
+  assert.equal((await (await f.call('sync-saved','bob')).json()).result,'not-enrolled');
+  assert.deepEqual(f.reads,['alice']);assert.equal(f.writes[0][0],alice.id);
+});

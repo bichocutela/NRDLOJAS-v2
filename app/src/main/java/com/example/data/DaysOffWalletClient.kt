@@ -29,7 +29,7 @@ internal object DaysOffWalletClient {
     suspend fun available(uid: String): Boolean = request("status", uid)?.optBoolean("enabled") == true
 
     suspend fun refreshSavedCard(uid: String): String = when (request("sync-saved", uid)?.optString("result")) {
-        "updated" -> "As datas do cartão foram atualizadas."
+        "updated" -> "As datas do cartão foram atualizadas no servidor."
         "current" -> "O cartão já está em dia."
         "not-enrolled" -> "Adicione o cartão primeiro na Carteira."
         else -> error("Não foi possível confirmar a atualização do cartão.")

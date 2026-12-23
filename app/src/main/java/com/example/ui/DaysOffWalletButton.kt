@@ -74,7 +74,7 @@ internal fun DaysOffWalletButton() {
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Adicionar Minhas Folgas?") },
-        text = { Text("Somente suas próximas folgas lançadas manualmente serão enviadas à Carteira do Google. Escolha sua própria conta Google; o cartão individual será atualizado quando você editar as datas no NRD.") },
+        text = { Text("Somente suas próximas folgas lançadas manualmente serão enviadas à Carteira do Google. Escolha sua própria conta Google; o cartão individual será atualizado quando você editar as datas no NRD. A Carteira pode levar alguns instantes para exibir as mudanças.") },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancelar") } },
         confirmButton = { TextButton(onClick = {
             confirm = false
@@ -85,7 +85,7 @@ internal fun DaysOffWalletButton() {
                 try {
                     val save = DaysOffWalletClient.createSaveLink(expectedOwner)
                     if (auth.currentUser?.uid != expectedOwner) return@launch
-                    if (save.alreadySaved) message = "Seu cartão já está salvo e atualizado."
+                    if (save.alreadySaved) message = "Seu cartão já está salvo e atualizado no servidor."
                     else if (save.link == null) message = "Nenhuma próxima folga cadastrada e sincronizada. Salve uma data e tente de novo."
                     else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(save.link)))
                 } catch (e: CancellationException) { throw e }
