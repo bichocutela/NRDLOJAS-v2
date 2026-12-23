@@ -118,7 +118,8 @@ fun MyPointScreen(
     onNavigateBack: () -> Unit,
     onSignOut: () -> Unit,
     focusSection: String? = null,
-    focusRequestKey: Long = 0L
+    focusRequestKey: Long = 0L,
+    walletPilotMestre: Boolean = false
 ) {
     val configuration = LocalConfiguration.current
     val expressiveStyle = LocalExpressiveStyle.current
@@ -327,6 +328,7 @@ fun MyPointScreen(
                         schedules = workSchedules,
                         selectedKey = selectedScheduleKey,
                         expanded = daysOffExpanded,
+                        walletPilotMestre = walletPilotMestre,
                         palette = profilePalette,
                         onToggle = { daysOffExpanded = !daysOffExpanded },
                         onSelectMonth = { selectedScheduleKey = it }
@@ -439,6 +441,7 @@ private fun MyDaysOffCard(
     modifier: Modifier = Modifier,
     schedules: List<WorkSchedule>, selectedKey: String, expanded: Boolean,
     palette: ProfileThemePalette? = null,
+    walletPilotMestre: Boolean = false,
     onToggle: () -> Unit, onSelectMonth: (String) -> Unit
 ) {
     var selectorExpanded by remember { mutableStateOf(false) }
@@ -465,6 +468,7 @@ private fun MyDaysOffCard(
                 IconButton(onClick = onToggle) { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, "Expandir Minhas Folgas", tint = palette?.accent ?: MaterialTheme.colorScheme.onSurface) }
             }
             if (expanded) {
+                if (walletPilotMestre && !editing) DaysOffWalletButton()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) {
                         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = palette?.tile ?: MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
