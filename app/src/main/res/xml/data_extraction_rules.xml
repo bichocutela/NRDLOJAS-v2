@@ -10,8 +10,10 @@
         <exclude .../>
         -->
         <exclude domain="root" path="app_webview/" />
+        <exclude domain="sharedpref" path="nrd_days_off_calendar.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview/" />
+        <exclude domain="sharedpref" path="nrd_days_off_calendar.xml" />
     </device-transfer>
 </data-extraction-rules>
