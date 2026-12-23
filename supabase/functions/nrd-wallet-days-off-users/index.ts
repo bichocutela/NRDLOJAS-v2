@@ -42,6 +42,11 @@ async function loadConfig() {
 }
 const claim=(uid:string|null,create:boolean)=>configRequest('rpc/nrd_wallet_users_claim',{method:'POST',
   body:JSON.stringify({p_uid:uid,p_create:create})});
+const enrollmentExists=async(uid:string)=> {
+  if(!isUid(uid))throw Error('INVALID_OWNER');
+  const rows=await configRequest('nrd_wallet_users?'+new URLSearchParams({uid:'eq.'+uid,select:'uid',limit:'1'}));
+  return rows.length===1 && rows[0]?.uid===uid;
+};
 const finish=(row:{uid:string,lease_token:string},result:string)=>configRequest('rpc/nrd_wallet_users_finish',{method:'POST',
   body:JSON.stringify({p_uid:row.uid,p_lease:row.lease_token,p_result:result})});
 async function timedFetch(url:string,init:RequestInit={}) {
@@ -132,7 +137,7 @@ async function readManualDates(uid:string,now:Date) {
   throw Error('INCOMPLETE_DAYS');
 }
 const getWalletToken=()=>oauth(walletAccount(),'https://www.googleapis.com/auth/wallet_object.issuer');
-Deno.serve(createUserWalletHandler({loadConfig,verifyRegistered,verifyStillRegistered,claim,finish,readManualDates,fetcher:timedFetch,
+Deno.serve(createUserWalletHandler({loadConfig,verifyRegistered,verifyStillRegistered,claim,enrollmentExists,finish,readManualDates,fetcher:timedFetch,
   getAccessToken:getWalletToken,
   signJwt:async (_config,value)=>{
     const service=walletAccount();

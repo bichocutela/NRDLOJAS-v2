@@ -9,12 +9,13 @@ const cfg={issuerId:'3388000000023253915',issuerEmail:'service@example.test',mas
 const now=new Date('2026-12-23T15:15:00Z');
 const rows={alice:{uid:'alice',object_key:'a'.repeat(64),lease_token:'alice-lease'},bob:{uid:'bob',object_key:'b'.repeat(64),lease_token:'bob-lease'}};
 const build=(ownerKey,dates=[])=>buildDaysOffPass({...cfg,ownerKey,dates,now}).object;
-function fixture(initial={}) {
+function fixture(initial={},options={}) {
   let objects=new Map(Object.entries(initial)), reads=[], writes=[], finished=[], jwt=[], claims=[];
   const h=createUserWalletHandler({clock:()=>now,loadConfig:async()=>cfg,
     verifyRegistered:async(token,device)=>device==='right-device'&&rows[token]?{uid:token}:null,
-    verifyStillRegistered:async(uid)=>!!rows[uid],claim:async(uid,create)=>{claims.push([uid,create]);return uid?(rows[uid]?[rows[uid]]:[]):Object.values(rows);},
-    finish:async(row,result)=>{finished.push([row.uid,result]);},readManualDates:async(uid)=>{reads.push(uid);return uid==='alice'?['2026-12-24']:['2026-12-25'];},
+    verifyStillRegistered:async(uid)=>!!rows[uid],claim:async(uid,create)=>{claims.push([uid,create]);return uid?(rows[uid]&&!options.busy?.includes(uid)&&!options.missing?.includes(uid)?[rows[uid]]:[]):Object.values(rows);},
+    enrollmentExists:async(uid)=>!!rows[uid]&&!options.missing?.includes(uid),
+    finish:async(row,result)=>{finished.push([row.uid,result]);},readManualDates:async(uid)=>{reads.push(uid);return options.dates??(uid==='alice'?['2026-12-24']:['2026-12-25']);},
     getAccessToken:async()=> 'fake',signJwt:async(_,claims)=>{jwt.push(claims);return 'signed.test.jwt';},
     fetcher:async(url,req)=>{
       const path=new URL(url).pathname, method=req.method??'GET';
@@ -71,4 +72,20 @@ test('default ACTIVE state still requires explicit hasUsers',async()=>{
   assert.equal((await (await f.call('sync-saved','alice')).json()).result,'updated');
   assert.equal((await (await f.call('sync-saved','bob')).json()).result,'not-enrolled');
   assert.deepEqual(f.reads,['alice']);
+});
+
+test('existing lease contention returns RETRY, but a genuinely unenrolled user is a no-op',async()=>{
+  const f=fixture({}, {busy:['alice'],missing:['bob']});
+  const busy=await f.call('sync-saved','alice');
+  assert.equal(busy.status,409);assert.equal((await busy.json()).error,'RETRY');
+  assert.equal((await (await f.call('sync-saved','bob')).json()).result,'not-enrolled');
+  assert.deepEqual(f.reads,[]);assert.deepEqual(f.writes,[]);
+});
+test('removing the last saved date clears the same object without issuing a link',async()=>{
+  const alice=build(rows.alice.object_key,['2026-12-31']);
+  const f=fixture({[alice.id]:{...alice,hasUsers:true}},{dates:[]});
+  assert.equal((await (await f.call('sync-saved','alice')).json()).result,'updated');
+  assert.equal(f.writes[0][0],alice.id);
+  assert.equal(f.objects.get(alice.id).textModulesData[0].body,'Sem folga cadastrada');
+  assert.equal(f.jwt.length,0);
 });

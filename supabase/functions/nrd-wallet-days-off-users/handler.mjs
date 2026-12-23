@@ -11,7 +11,7 @@ export async function matchesSecret(value,expected) {
   let diff=0; for(let i=0;i<actual.length;i++) diff|=actual[i]^parseInt(expected.slice(i*2,i*2+2),16);
   return diff===0;
 }
-export function createUserWalletHandler({verifyRegistered,verifyStillRegistered,loadConfig,claim,finish,
+export function createUserWalletHandler({verifyRegistered,verifyStillRegistered,loadConfig,claim,enrollmentExists,finish,
   readManualDates,getAccessToken,signJwt,fetcher=fetch,clock=()=>new Date()}) {
   return async req=>{
     const action=new URL(req.url).searchParams.get('action')??'status';
@@ -71,7 +71,7 @@ export function createUserWalletHandler({verifyRegistered,verifyStillRegistered,
         return reply({processed:rows.length,failed:outcomes.filter(x=>x.status==='rejected').length});
       }
       if(!rows?.length) {
-        if(action==='sync-saved') return reply({result:'not-enrolled'});
+        if(action==='sync-saved'&&!await enrollmentExists(auth.uid)) return reply({result:'not-enrolled'});
         return reply({error:'RETRY'},409);
       }
       const row=rows[0];
