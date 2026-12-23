@@ -4,6 +4,11 @@ on:
     paths:
       - 'supabase/functions/nrd-wallet-days-off/**'
       - '.github/workflows/wallet-pilot-validation.yml'
+  push:
+    branches: [dot/carteira-folgas-mestre]
+    paths:
+      - 'supabase/functions/nrd-wallet-days-off/**'
+      - '.github/workflows/wallet-pilot-validation.yml'
 permissions:
   contents: read
 jobs:
