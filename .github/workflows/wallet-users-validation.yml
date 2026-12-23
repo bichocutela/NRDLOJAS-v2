@@ -1,0 +1,23 @@
+name: Validar Carteira de folgas individual
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/nrd-wallet-days-off-users/**'
+      - 'supabase/migrations/*nrd_wallet_users.sql'
+      - '.github/workflows/wallet-users-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/nrd-wallet-days-off-users/**'
+      - 'supabase/migrations/*nrd_wallet_users.sql'
+permissions:
+  contents: read
+jobs:
+  wallet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test supabase/functions/nrd-wallet-days-off-users/*.test.mjs
