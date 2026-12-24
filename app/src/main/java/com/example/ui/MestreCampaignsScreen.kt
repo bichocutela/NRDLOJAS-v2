@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
@@ -56,9 +57,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.data.RestrictedAccessRepository
 import com.example.data.acp.AcpGatewayClient
+import com.example.data.acp.campaignPricePresentation
 import com.example.data.acp.campaignPageAfterSwipe
 import com.example.data.acp.campaignProductPage
 import com.example.data.acp.AcpUnauthorized
@@ -252,7 +255,7 @@ private fun AuthorizedAcpCampaignsPage(
     }
     val visibleProducts = remember(campaign, productQuery) {
         val terms = campaignSearchTerms(productQuery)
-        sortCampaignProductsByName(campaign?.items.orEmpty().filter { it.matches(terms) }, MasterCampaignItem::name)
+        sortCampaignProductsByName(campaign?.items.orEmpty().filter { it.matches(terms) }, MasterCampaignItem::displayName)
     }
 
     val productPage = remember(visibleProducts, productPageIndex) {
@@ -393,8 +396,12 @@ private fun AuthorizedAcpCampaignsPage(
                     selectedCampaign = row
                 }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(row.name, style = MaterialTheme.typography.titleMedium)
-                        CampaignMetadata(row, today, showDiagnostics)
+                        SelectionContainer {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(row.name, style = MaterialTheme.typography.titleMedium)
+                                CampaignMetadata(row, today, showDiagnostics)
+                            }
+                        }
                         Text("${row.items.size} itens • Ver produtos", color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -404,8 +411,12 @@ private fun AuthorizedAcpCampaignsPage(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = ::closeDetail) { Text("Voltar à lista de campanhas") }
-                    Text(campaign.name, style = MaterialTheme.typography.titleLarge)
-                    CampaignMetadata(campaign, today, showDiagnostics)
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(campaign.name, style = MaterialTheme.typography.titleLarge)
+                            CampaignMetadata(campaign, today, showDiagnostics)
+                        }
+                    }
                     OutlinedTextField(
                         value = productQuery,
                         onValueChange = { productQuery = it; productPageIndex = 0 },
@@ -490,7 +501,6 @@ private fun CampaignMetadata(campaign: MasterCampaign, today: String, showDiagno
 
 @Composable
 private fun ProductOfferCard(offer: MasterCampaignItem, onOpen: () -> Unit) {
-    val currency = remember { NumberFormat.getCurrencyInstance(brazil) }
     OutlinedCard(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(12.dp),
@@ -498,12 +508,48 @@ private fun ProductOfferCard(offer: MasterCampaignItem, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             CampaignProductPhoto(ean = offer.ean, internalCode = offer.code)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(offer.name, style = MaterialTheme.typography.titleMedium)
-                val reference = offer.code?.let { "Código: $it" } ?: offer.ean?.let(::formatCampaignBarcode)
-                if (reference != null) Text(reference, style = MaterialTheme.typography.bodySmall)
-                offer.price?.let { Text(currency.format(it), fontWeight = FontWeight.SemiBold) }
+            SelectionContainer(Modifier.weight(1f)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(offer.displayName, style = MaterialTheme.typography.titleMedium)
+                    offer.packagingLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    val reference = offer.code?.let { "Código: $it" } ?: offer.ean?.let(::formatCampaignBarcode)
+                    if (reference != null) Text(reference, style = MaterialTheme.typography.bodySmall)
+                    CampaignPriceSummary(offer)
+                }
             }
+        }
+    }
+}
+
+/** Same hierarchy and conditions in the product list and in the details dialog. */
+@Composable
+private fun CampaignPriceSummary(offer: MasterCampaignItem, detailed: Boolean = false) {
+    val currency = remember { NumberFormat.getCurrencyInstance(brazil) }
+    val presentation = remember(offer) { campaignPricePresentation(offer) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(presentation.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            if (presentation.previousPrice != null) {
+                Text("De ${currency.format(presentation.previousPrice)}", style = MaterialTheme.typography.bodySmall,
+                    textDecoration = TextDecoration.LineThrough)
+            }
+            val price = presentation.price
+            if (price != null) {
+                Text(
+                    (if (presentation.previousPrice != null) "Por " else "") + currency.format(price) + presentation.unitSuffix,
+                    style = if (detailed) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            } else Text("Preço não informado", style = MaterialTheme.typography.bodySmall)
+            presentation.benefits.forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            }
+            presentation.condition?.let { Text("Condição: $it", style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -514,25 +560,6 @@ private fun CampaignOfferDetails(
     campaign: MasterCampaign,
     onClose: () -> Unit
 ) {
-    val currency = remember { NumberFormat.getCurrencyInstance(brazil) }
-    val number = remember { NumberFormat.getNumberInstance(brazil) }
-    val benefits = buildList {
-        offer.positiveAmount("clubPrice")?.let { add("Clube: ${currency.format(it)}") }
-        offer.positiveAmount("nordcardPrice")?.let { add("NordCard: ${currency.format(it)}") }
-        offer.positiveAmount("wholesalePrice")?.let { price ->
-            val quantity = offer.positiveAmount("wholesaleQuantity")?.let { " a partir de ${number.format(it)} un." }.orEmpty()
-            add("Atacado: ${currency.format(price)}$quantity")
-        }
-        val take = offer.positiveAmount("quantityTake")
-        val pay = offer.positiveAmount("quantityPay")
-        if (take != null && pay != null) add("Leve ${number.format(take)}, pague ${number.format(pay)}")
-        offer.positiveAmount("secondUnitDiscount")?.let { add("Desconto na segunda unidade: ${number.format(it)}%") }
-        offer.positiveAmount("unitLimitPerCPF")?.let { add("Limite por CPF: ${number.format(it)} un.") }
-        offer.positiveAmount("cashbackPercent")?.let { add("Cashback: ${number.format(it)}%") }
-        offer.positiveAmount("cashbackValue")?.let { add("Crédito de cashback: ${currency.format(it)}") }
-        offer.installments?.takeUnless { it == "0" }?.let { add("Parcelamento: $it") }
-        offer.condition?.let { add(it) }
-    }
     Dialog(onDismissRequest = onClose) {
         Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
             Column {
@@ -549,35 +576,31 @@ private fun CampaignOfferDetails(
                         Icon(Icons.Default.Close, contentDescription = "Fechar detalhes do produto")
                     }
                 }
-                Column(
-                    Modifier.weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CampaignProductPhoto(
-                        ean = offer.ean,
-                        internalCode = offer.code,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).size(184.dp)
-                    )
-                    Text(offer.name, style = MaterialTheme.typography.headlineSmall)
-                    offer.characteristic?.let { Text(it) }
-                    offer.code?.let { Text("Código: $it", style = MaterialTheme.typography.bodySmall) }
-                    offer.ean?.let { Text(formatCampaignBarcode(it), style = MaterialTheme.typography.bodySmall) }
-                    offer.unit?.let { Text("Unidade: $it", style = MaterialTheme.typography.bodySmall) }
-                    HorizontalDivider()
-                    Text(
-                        offer.price?.let { "Preço nesta campanha: ${currency.format(it)}" }
-                            ?: "Preço nesta campanha não informado",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    offer.previousPrice?.let { Text("Preço anterior: ${currency.format(it)}") }
-                    Text("Vigência da campanha: ${formatCampaignPeriod(campaign.startDate, campaign.endDate)}")
-                    if (offer.startDate != null || offer.endDate != null) {
-                        Text("Data do item: ${formatCampaignPeriod(offer.startDate, offer.endDate)}")
+                SelectionContainer(Modifier.weight(1f, fill = false)) {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState())
+                            .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CampaignProductPhoto(
+                            ean = offer.ean,
+                            internalCode = offer.code,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).size(184.dp)
+                        )
+                        Text(offer.displayName, style = MaterialTheme.typography.headlineSmall)
+                        offer.packagingLabel?.let { Text(it) }
+                        offer.code?.let { Text("Código: $it", style = MaterialTheme.typography.bodySmall) }
+                        offer.ean?.let { Text(formatCampaignBarcode(it), style = MaterialTheme.typography.bodySmall) }
+                        offer.unit?.let { Text("Unidade: $it", style = MaterialTheme.typography.bodySmall) }
+                        HorizontalDivider()
+                        CampaignPriceSummary(offer, detailed = true)
+                        Text("Vigência da campanha: ${formatCampaignPeriod(campaign.startDate, campaign.endDate)}")
+                        if (offer.startDate != null || offer.endDate != null) {
+                            Text("Data do item: ${formatCampaignPeriod(offer.startDate, offer.endDate)}")
+                        }
+                        offer.installments?.takeUnless { it == "0" }?.let { Text("Parcelamento: $it") }
+                        offer.reportedStock?.let { Text("Estoque informado: $it") }
                     }
-                    benefits.forEach { Text(it) }
-                    offer.reportedStock?.let { Text("Estoque informado: $it") }
                 }
             }
         }

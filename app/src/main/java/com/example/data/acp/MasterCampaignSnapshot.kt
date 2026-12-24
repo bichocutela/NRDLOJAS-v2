@@ -1,5 +1,6 @@
 package com.example.data.acp
 
+import com.example.data.ProductStandards
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
@@ -54,6 +55,12 @@ internal class MasterCampaignItem(private val source: JSONObject) {
     val name = source.text("name") ?: "Produto sem descrição"
     val characteristic = source.text("characteristic")
     val unit = source.text("unit")
+    val packageType = source.text("packageType")
+    val packageQuantity = positiveAmount("packageQuantity")
+    val contentUnit = source.text("contentUnit")
+    val contentQuantity = positiveAmount("contentQuantity")
+    val displayName = campaignDisplayName(name, characteristic, contentQuantity, contentUnit)
+    val packagingLabel = campaignPackagingLabel(packageType, packageQuantity)
     val condition = source.text("condition")
     val installments = source.text("installments")
     val reportedStock = source.text("stock")
@@ -63,14 +70,14 @@ internal class MasterCampaignItem(private val source: JSONObject) {
     fun positiveAmount(key: String) = amount(key)?.takeIf { it > 0 }
     val price = positiveAmount("price")
     val previousPrice = positiveAmount("previousPrice")
-    private val searchText = campaignSearchText(listOfNotNull(name, code, ean, characteristic).joinToString(" "))
+    private val searchText = campaignSearchText(listOfNotNull(name, displayName, code, ean, characteristic, packagingLabel, unit).joinToString(" "))
     fun matches(terms: List<String>) = terms.all(searchText::contains)
 }
 
 internal class MasterCampaignChange(source: JSONObject) {
     val campaignId = source.text("campaignId")
     val code = source.text("code")
-    val name = source.text("name") ?: code ?: "Produto sem descrição"
+    val name = ProductStandards.formatProductName(source.text("name") ?: code ?: "Produto sem descrição")
     val kind = when (source.text("kind")) {
         "added" -> "Adicionado"
         "removed" -> "Retirado"

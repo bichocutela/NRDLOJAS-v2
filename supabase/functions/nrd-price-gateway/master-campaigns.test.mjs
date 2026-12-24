@@ -90,3 +90,38 @@ test('ACP reader uses current store sign-in, scopes reads, and refuses a driftin
   drift=true;
   await assert.rejects(client.masterCampaigns(),/ACPTECH_INCOMPLETE_RESULT/);
 });
+
+test('retains source packaging and content independently of offer terms', () => {
+  const [campaign] = shapeCampaigns([dated],[{...item,
+    description:'BEBIDA SABORIZADA H2OH!', characteristic:'LIMONETO',
+    package_type:'LATA', package_quantity:1, content_unit:'ML', content_quantity:350,
+    promotion_type:'LEVE_PAGUE', leve_quantity:3, pague_quantity:2}]);
+  const row = campaign.items[0];
+  assert.equal(row.name,'BEBIDA SABORIZADA H2OH!');
+  assert.equal(row.characteristic,'LIMONETO');
+  assert.equal(row.packageType,'LATA');
+  assert.equal(row.packageQuantity,1);
+  assert.equal(row.contentUnit,'ML');
+  assert.equal(row.contentQuantity,350);
+  assert.equal(row.condition,'LEVE_PAGUE');
+  assert.equal(row.quantityTake,3);
+  assert.equal(row.quantityPay,2);
+  assert.equal(row.price,18.99);
+});
+
+test('first packaging-aware refresh does not mark unchanged old prices or descriptions as edited', async () => {
+  let rows = [{...item,package_type:'LATA',content_quantity:350,content_unit:'ML'}];
+  const old = shapeCampaigns([dated],rows);
+  for (const row of old[0].items) {
+    for (const field of ['packageType','packageQuantity','contentUnit','contentQuantity']) delete row[field];
+  }
+  let payload = {checkedAt:'2026-12-16T07:00:00Z',campaigns:old};
+  const cache = {get:async()=>({payload}),claim:async()=>({payload}),finish:async(_key,_claim,value)=>{payload=value;return true;}};
+  const service = createMasterCampaigns({cache,load:async()=>shapeCampaigns([dated],rows)});
+  assert.equal((await service.tick()).updated,0);
+  assert.equal(payload.campaigns[0].items[0].contentQuantity,350);
+  rows=[{...rows[0],content_quantity:500}];
+  assert.equal((await service.tick()).updated,1);
+  rows=[{...rows[0],price:7}];
+  assert.equal((await service.tick()).updated,1);
+});
