@@ -42,7 +42,10 @@ export function shapeCampaigns(campaignRows, itemRows) {
     seen.add(id);
     campaign.items.push({id, code:text(row.code,80), ean:text(row.barcode ?? row.barCode,80),
       name:text(row.description ?? row.name) ?? 'Produto sem descrição', characteristic:text(row.characteristic ?? row.characteristics),
-      unit:text(row.unit ?? row.unit_of_measure,30), condition:text(row.promotion_type ?? row.promotionType ?? row.condition),
+      unit:text(row.unit ?? row.unit_of_measure,30),
+      packageType:text(row.package_type,80), packageQuantity:qty(row.package_quantity),
+      contentUnit:text(row.content_unit,30), contentQuantity:qty(row.content_quantity),
+      condition:text(row.promotion_type ?? row.promotionType ?? row.condition),
       installments:qty(row.installments), stock:qty(row.stock), nordcardPrice:qty(row.nordcard_price ?? row.nordcardPrice),
       price:qty(row.price ?? row.value), previousPrice:qty(row.previous_price ?? row.previousValue),
       clubPrice:qty(row.club_price ?? row.clubValue), wholesalePrice:qty(row.wholesale_price ?? row.wholesaleValue),
@@ -65,7 +68,7 @@ function indexItems(campaigns) {
   }
   return result;
 }
-function changes(previous, campaigns) {
+function changes(previous, campaigns, includesPackaging) {
   const result = {added:0,removed:0,updated:0,entries:[]};
   if (!previous) return result; // The first view is a baseline, not an alert for every product.
   const before = indexItems(previous), after = indexItems(campaigns);
@@ -75,7 +78,14 @@ function changes(previous, campaigns) {
   };
   for (const [id,record] of after) {
     if (!before.has(id)) count('added',record);
-    else if (JSON.stringify(before.get(id).item) !== JSON.stringify(record.item)) count('updated',record);
+    else {
+      const comparable = item => {
+        if (includesPackaging) return item;
+        const {packageType, packageQuantity, contentUnit, contentQuantity, ...legacy} = item;
+        return legacy;
+      };
+      if (JSON.stringify(comparable(before.get(id).item)) !== JSON.stringify(comparable(record.item))) count('updated',record);
+    }
   }
   for (const [id,record] of before) if (!after.has(id)) count('removed',record);
   return result;
@@ -102,12 +112,12 @@ export function createMasterCampaigns({cache, load, now = Date.now}) {
         const previousById = new Map((previous?.campaigns ?? []).map(c=>[c.id,c]));
         for (const c of source) if (c.archived && !c.items.length && previousById.get(c.id)?.items.length) c.items = previousById.get(c.id).items;
         const existing = new Set(source.map(c => c.id));
-        const diff = changes(previous?.campaigns ?? null,source);
+        const diff = changes(previous?.campaigns ?? null,source,previous?.packagingFields === true);
         // An expired campaign can be removed by the source's auto-delete.
         // Keep already observed history for 90 days; a removed current item never stays in a current offer.
         const archive = (previous?.campaigns ?? []).filter(c => !existing.has(c.id) && c.endDate &&
           c.endDate < day(nowMs) && c.endDate >= day(nowMs-90*DAY)).map(c=>({...c,archived:true}));
-        const snapshot = {checkedAt:new Date(now()).toISOString(),campaigns:[...source,...archive],changes:diff};
+        const snapshot = {packagingFields:true,checkedAt:new Date(now()).toISOString(),campaigns:[...source,...archive],changes:diff};
         // Bound single-row PostgREST transport without replacing an existing snapshot with a partial one.
         if (new TextEncoder().encode(JSON.stringify(snapshot)).length > 6_000_000) throw Error('CAMPAIGNS_SNAPSHOT_TOO_LARGE');
         if (!await cache.finish(KEY,claim,snapshot)) throw Error('CAMPAIGNS_WRITE_CONFLICT');

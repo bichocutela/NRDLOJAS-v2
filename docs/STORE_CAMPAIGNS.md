@@ -19,7 +19,14 @@ Classification uses the typed date fields in Natal, with an inclusive end
 date. A date embedded in the title is solely a discrepancy warning. Campaign
 dates and item-specific dates stay separate, as do different promotional
 conditions. Product cards are ordered A–Z using Brazilian Portuguese collation and shown
-in pages of up to 40 results; search covers the entire selected campaign. Each
+in pages of up to 40 results; search covers the entire selected campaign.
+Names use the shared Portuguese product title formatter and include the campaign
+item's own characteristic, content quantity/unit and packaging when provided.
+The server keeps these fields independently of pricing; the first snapshot
+refresh that adds them does not generate artificial item-change notifications.
+Cards and details distinguish the campaign price, genuine previous price and
+separately reported conditional benefits; they do not invent missing sizes or
+prices. Long-press displayed text to select and copy. Each
 card opens a detailed dialog with the offer conditions and an exact-EAN photo
 when available. This does not publish offers or modify records. The optional bell creates local
 Android alerts for newly current campaigns, not public push broadcasts; the first
