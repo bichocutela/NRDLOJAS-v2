@@ -132,6 +132,8 @@ internal fun AcpProductsPanel(
 
     var query by remember { mutableStateOf("") }
     var page by remember { mutableStateOf<AcpProductPage?>(null) }
+    var discountOrder by remember { mutableStateOf(AcpSearchDiscountOrder.DEFAULT) }
+    var discountMenu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var refreshMessage by remember { mutableStateOf<String?>(null) }
@@ -292,7 +294,7 @@ internal fun AcpProductsPanel(
         detailAttempt++
     }
 
-    fun search(index: Int = 0, interactive: Boolean = true, queryOverride: String? = null) {
+    fun search(index: Int = 0, interactive: Boolean = true, queryOverride: String? = null, sortOverride: AcpSearchDiscountOrder? = null) {
         // Scanner callbacks can run before Compose recomposes after `query = code`.
         // Accept the scanned value directly so the explicit search never reads the
         // previous query from the closure.
@@ -301,6 +303,7 @@ internal fun AcpProductsPanel(
             if (interactive) error = "Digite um código, código de barras ou descrição."
             return
         }
+        val selectedOrder = sortOverride ?: discountOrder
         searchJob?.cancel()
         val ticket = ++generation
         refreshing = false
@@ -326,7 +329,7 @@ internal fun AcpProductsPanel(
                 val result = if (interactive) {
                     // Busca explícita sempre vai direto ao ACP. As sugestões em segundo plano
                     // consultam somente a primeira página; a busca completa fica para o botão.
-                    api.searchProductsUnifiedFresh(searchText, index, freshStore, forceDescriptionRefresh = index == 0)
+                    api.searchProductsUnifiedFresh(searchText, index, freshStore, forceDescriptionRefresh = index == 0 && sortOverride == null, discountOrder = selectedOrder, validity = offerValidityByKey)
                 } else {
                     val clean = com.example.data.storeProductLookupCode(searchText)
                     if (clean.length < 3 && clean.all { it in '0'..'9' }) {
@@ -339,6 +342,7 @@ internal fun AcpProductsPanel(
                 // Product/all é o caminho crítico. Assim que ele responde, o produto já fica
                 // disponível e clicável. Dados complementares não seguram mais a pesquisa.
                 page = result
+                if (interactive) discountOrder = selectedOrder
                 busy = false
                 previewCampaignOffers = emptyMap()
                 offersLoading = true
@@ -394,7 +398,7 @@ internal fun AcpProductsPanel(
                     refreshMessage = "Ofertas em destaque atualizadas agora pelo Sistema."
                 } else {
                     val targetPage = page?.pageIndex ?: 0
-                    val fresh = api.searchProductsUnifiedFresh(clean, targetPage, freshStore)
+                    val fresh = api.searchProductsUnifiedFresh(clean, targetPage, freshStore, discountOrder = discountOrder, validity = offerValidityByKey)
                     if (ticket != generation) return@launch
                     page = fresh
                     lastExplicitQuery = clean
@@ -438,6 +442,7 @@ internal fun AcpProductsPanel(
         offersWarning = null
         previewCampaignOffers = emptyMap()
         page = null
+        discountOrder = AcpSearchDiscountOrder.DEFAULT
         if (clean != lastExplicitQuery) lastExplicitQuery = null
         if (clean.isEmpty()) {
             searchJob?.cancel()
@@ -462,7 +467,7 @@ internal fun AcpProductsPanel(
     // O ACP não envia eventos para este cliente; por isso fazemos uma leitura leve e silenciosa
     // somente enquanto existe uma busca aberta. "Atualizar" e pull-to-refresh continuam sendo
     // o caminho imediato, sem aguardar o próximo ciclo.
-    LaunchedEffect(api, query, page?.pageIndex, compactWidget) {
+    LaunchedEffect(api, query, page?.pageIndex, compactWidget, discountOrder) {
         if (compactWidget) return@LaunchedEffect
         while (true) {
             delay(AUTO_PRICE_REFRESH_MILLIS)
@@ -473,7 +478,7 @@ internal fun AcpProductsPanel(
             if (clean.length < 2 || busy || refreshing || limitedPreview) continue
 
             try {
-                val fresh = api.searchProductsUnifiedFresh(clean, currentPage.pageIndex, freshStore)
+                val fresh = api.searchProductsUnifiedFresh(clean, currentPage.pageIndex, freshStore, discountOrder = discountOrder, validity = offerValidityByKey)
                 if (ticket != generation || query.trim() != clean || page?.pageIndex != currentPage.pageIndex) continue
 
                 page = fresh
@@ -751,6 +756,21 @@ internal fun AcpProductsPanel(
                             Text("${result.items.size} $label", style = MaterialTheme.typography.labelMedium)
                         }
                     }
+                    Box {
+                        TextButton(onClick = { discountMenu = true }, enabled = !busy && !refreshing && result.items.isNotEmpty(),
+                            contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text(if (discountOrder == AcpSearchDiscountOrder.DEFAULT) "Desconto" else discountOrder.label,
+                                maxLines = 2, style = MaterialTheme.typography.labelMedium)
+                        }
+                        DropdownMenu(expanded = discountMenu, onDismissRequest = { discountMenu = false }) {
+                            AcpSearchDiscountOrder.entries.forEach { order ->
+                                DropdownMenuItem(text = { Text(order.label) }, onClick = {
+                                    discountMenu = false
+                                    search(index = 0, sortOverride = order)
+                                })
+                            }
+                        }
+                    }
                     TextButton(
                         onClick = { refreshFromAcp() },
                         enabled = !busy && !refreshing,
@@ -862,6 +882,17 @@ internal fun AcpProductsPanel(
                         )
                     }
                     AcpResultCodes(product.code, product.barcode, query)
+                    if (discountOrder != AcpSearchDiscountOrder.DEFAULT) {
+                        val best = previewOffers.mapNotNull { offer -> offer.comparableDiscountPercent()?.let { offer to it } }
+                            .maxByOrNull { it.second }
+                        best?.let { (offer, percent) ->
+                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                                Text("${percent.setScale(1, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')}% de desconto • ${offer.title}",
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
                     if (previewOffers.none { it.price != null }) Surface(
                         shape = if (isExpressive) {
                             RoundedCornerShape(if (screenProfile.compact) 14.dp else 18.dp)
@@ -1332,13 +1363,20 @@ private suspend fun AcpApi.searchProductsUnifiedFresh(
     query: String,
     pageIndex: Int,
     store: AcpSecureStore,
-    forceDescriptionRefresh: Boolean = true
+    forceDescriptionRefresh: Boolean = true,
+    discountOrder: AcpSearchDiscountOrder = AcpSearchDiscountOrder.DEFAULT,
+    validity: Map<String, AcpOfferValidity> = emptyMap()
 ): AcpProductPage {
     val clean = com.example.data.storeProductLookupCode(query)
     require(clean.isNotBlank() && clean.length <= 200 && pageIndex >= 0)
     if (forceDescriptionRefresh) campaignSnapshot = null
     if (!clean.all { it in '0'..'9' }) {
-        return searchProducts(AcpSearchField.DESCRIPTION, clean, null, pageIndex, forceFresh = forceDescriptionRefresh)
+        val result = searchProducts(AcpSearchField.DESCRIPTION, clean, null, pageIndex, forceFresh = forceDescriptionRefresh)
+        if (discountOrder == AcpSearchDiscountOrder.DEFAULT) return result
+        val snapshot = descriptionSearchSnapshot?.takeIf { it.query == clean && it.categoryId == null }
+            ?: throw AcpFailure("Faça a pesquisa novamente para ordenar todos os resultados.")
+        val sorted = sortDiscountMatches(snapshot.items, discountOrder, validity)
+        return snapshot.copy(items = sorted).page(pageIndex)
     }
 
     // Numeric consultation always asks both fields. Invalidate only these two visible queries.
@@ -1346,7 +1384,35 @@ private suspend fun AcpApi.searchProductsUnifiedFresh(
         val parameters = listOf("pageSize" to "20", "pageIndex" to pageIndex.toString(), field.parameter to clean)
         store.clear(acpResponseCacheName("Product/all", parameters))
     }
-    return searchConsultationCodes(clean, pageIndex)
+    if (discountOrder == AcpSearchDiscountOrder.DEFAULT) return searchConsultationCodes(clean, pageIndex)
+    val first = searchConsultationCodes(clean, 0)
+    if (first.totalPages > 10) throw AcpFailure("Refine o código para ordenar todos os descontos sem uma consulta muito longa.")
+    val all = first.items.toMutableList()
+    for (i in 1 until first.totalPages) {
+        val next = searchConsultationCodes(clean, i)
+        if (next.totalPages != first.totalPages || next.items.isEmpty()) throw AcpFailure("Os resultados mudaram. Atualize a pesquisa.")
+        all += next.items
+    }
+    val ordered = sortDiscountMatches(all.distinctBy { it.code to it.barcode }, discountOrder, validity)
+    val count = ordered.size
+    val pages = (count + 19) / 20
+    val target = pageIndex.coerceIn(0,(pages-1).coerceAtLeast(0))
+    return AcpProductPage(ordered.drop(target*20).take(20),target,pages,count,first.queriedAtMillis,first.codeHints)
+}
+
+private suspend fun AcpApi.sortDiscountMatches(
+    matches: List<AcpProduct>, order: AcpSearchDiscountOrder, validity: Map<String,AcpOfferValidity>
+): List<AcpProduct> {
+    // At most the already-bounded, filtered search snapshot (no catalog scan).
+    // Supplemental offers are loaded once for the matches, and verified direct
+    // prices still work if supplemental campaigns are temporarily unavailable.
+    val additional = try { withContext(Dispatchers.Default) { campaignOffersFor(matches) } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (unauthorized: AcpUnauthorized) { throw unauthorized }
+        catch (_: Exception) { emptyMap() }
+    return withContext(Dispatchers.Default) {
+        matches.orderedByDiscount(order,additional,{ product,family -> validity[AcpOfferValidityStore.keyFor(product.description,family)] })
+    }
 }
 
 private suspend fun AcpApi.refreshProductFreshForUi(selected: AcpProduct, store: AcpSecureStore): AcpProduct {
