@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalExpressiveStyle
@@ -221,9 +224,13 @@ private fun MestreShortcutOrganizer(
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(action.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        IconButton(onClick = { draft = draft.togglePin(action) }) {
-                            Icon(Icons.Default.PushPin,
-                                if (action in draft.pinned) "Desafixar ${action.label}" else "Fixar ${action.label}",
+                        val pinDescription = if (action in draft.pinned) "Desafixar ${action.label}" else "Fixar ${action.label}"
+                        IconButton(
+                            onClick = { draft = draft.togglePin(action) },
+                            modifier = Modifier.testTag("mestre-pin-${action.name}")
+                                .semantics { contentDescription = pinDescription }
+                        ) {
+                            Icon(Icons.Default.PushPin, null,
                                 tint = if (action in draft.pinned) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant)
                         }

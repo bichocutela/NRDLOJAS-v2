@@ -1,7 +1,10 @@
 package com.example.ui
 
 import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.*
@@ -76,11 +79,16 @@ class MestreQuickActionsTest {
         val prefs = MestreShortcutPreferences(context)
         compose.setContent {
             MaterialTheme {
-                MestreQuickActions(ownerUid = uid, destinations = emptyMap())
+                Column(Modifier.fillMaxSize()) {
+                    MestreQuickActions(ownerUid = uid, destinations = emptyMap())
+                }
             }
         }
         compose.onNodeWithText("Organizar").performClick()
-        compose.onNodeWithContentDescription("Fixar Notificações").performScrollTo().performClick()
+        compose.onNodeWithText("Organizar acesso rápido").assertExists()
+        compose.onNodeWithTag("mestre-pin-NOTIFICATIONS")
+            .assertExists().assertContentDescriptionEquals("Fixar Notificações").performScrollTo().performClick()
+        compose.onNodeWithTag("mestre-pin-NOTIFICATIONS").assertContentDescriptionEquals("Desafixar Notificações")
         compose.runOnIdle { assertEquals(MestreShortcut.APPEARANCE, prefs.read(uid).visibleOrder().first()) }
         compose.onNodeWithText("Salvar").performClick()
         compose.runOnIdle { assertEquals(MestreShortcut.NOTIFICATIONS, prefs.read(uid).visibleOrder().first()) }
