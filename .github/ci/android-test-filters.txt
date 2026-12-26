@@ -53,3 +53,4 @@ com.example.ui.ProfileAvatarPickerTest
 com.example.ui.ProfileAvatarStoreTest
 com.example.ui.MestreQuickActionsTest
 com.example.ui.MestreGroupedSettingsTest
+com.example.ui.PersonalSettingsSectionTest

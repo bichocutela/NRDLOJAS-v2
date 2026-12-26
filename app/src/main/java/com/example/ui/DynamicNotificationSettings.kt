@@ -19,13 +19,11 @@ fun DynamicNotificationSettings() {
     var source by remember { mutableStateOf(NotificationAppearance.source(context)) }
     var style by remember { mutableStateOf(NotificationAppearance.style(context)) }
     fun save() = NotificationAppearance.save(context, enabled, source, style)
-    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    Text("Notificações dinâmicas", style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Usar a interface nativa do aparelho", Modifier.weight(1f))
         Switch(enabled, { enabled = it; save() })
     }
-    Text("A apresentação depende da marca, da versão do sistema e das permissões. Avisos de produtos continuam disponíveis na notificação normal.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("A interface depende do aparelho e das permissões. Os avisos normais continuam disponíveis.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (enabled) {
         NotificationChoice("Cor dos destaques", source, listOf("app" to "Tema do NRD", "system" to "Tema do celular")) { source = it; save() }
         NotificationChoice("Destaque do botão", style, listOf("solid" to "Neutro", "tonal" to "Tonal NRD", "gradient" to "Suave", "glass" to "Discreto")) { style = it; save() }
@@ -45,7 +43,7 @@ fun DynamicNotificationSettings() {
                 }
             }
         }
-        Text("O fundo e as letras seguem a superfície nativa. Na HyperIsland expandida, o fundo permanece escuro. O tema escolhido personaliza apenas os destaques permitidos pelo sistema.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Prévia ilustrativa: o sistema define fundo e texto; na HyperIsland expandida o fundo permanece escuro. O tema altera apenas os destaques disponíveis.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
