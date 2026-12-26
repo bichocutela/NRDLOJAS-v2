@@ -545,8 +545,16 @@ fun MestreScreen(
         ) {
             if (currentPage == MestrePanelPage.DASHBOARD) {
                 val importAvailable = !isParsingImport && !isImporting
+                val pendingCount = suggestions.count { it.status == com.example.data.ProductSuggestion.STATUS_PENDING }
+                if (pendingCount > 0) {
+                    MestreSuggestionsPreview(
+                        suggestions = suggestions,
+                        onViewAll = { openPage(MestrePanelPage.SUGGESTIONS) }
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
                 MestreDashboardOverview(
-                    pendingSuggestions = suggestions.count { it.status == com.example.data.ProductSuggestion.STATUS_PENDING },
+                    pendingSuggestions = pendingCount,
                     productCount = allProducts.size,
                     activeCategoryCount = categoryDefinitions.count { it.isActive },
                     categoryCount = categoryDefinitions.size,
@@ -579,11 +587,13 @@ fun MestreScreen(
                         )
                     )
                 )
-                Spacer(Modifier.height(16.dp))
-                MestreSuggestionsPreview(
-                    suggestions = suggestions,
-                    onViewAll = { openPage(MestrePanelPage.SUGGESTIONS) }
-                )
+                if (pendingCount == 0) {
+                    Spacer(Modifier.height(16.dp))
+                    MestreSuggestionsPreview(
+                        suggestions = suggestions,
+                        onViewAll = { openPage(MestrePanelPage.SUGGESTIONS) }
+                    )
+                }
                 Spacer(Modifier.height(18.dp))
                 MestrePanelAreaNavigation(
                     onOpenCatalog = { openPage(MestrePanelPage.CONTENT) },
