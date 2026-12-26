@@ -63,6 +63,17 @@ private fun drawerIcon(destination:DrawerDestination):ImageVector=when(destinati
     DrawerDestination.LOGOUT->Icons.AutoMirrored.Filled.ExitToApp
 }
 
+private fun drawerExpressiveAccent(destination:DrawerDestination):Color=when(destination) {
+    DrawerDestination.PRICES, DrawerDestination.SETTINGS, DrawerDestination.ABOUT->Color(0xFF1565C0)
+    DrawerDestination.PROMOTIONS, DrawerDestination.LOGOUT->Color(0xFFC62828)
+    DrawerDestination.CAMPAIGNS->Color(0xFF00796B)
+    DrawerDestination.FLYERS, DrawerDestination.STORES->Color(0xFF176B37)
+    DrawerDestination.NEW_PRODUCTS, DrawerDestination.MASTER, DrawerDestination.ADMIN->Color(0xFF6334BA)
+    DrawerDestination.CATEGORIES->Color(0xFFB81F56)
+    DrawerDestination.TRAINING->Color(0xFFB85D00)
+    DrawerDestination.VERSION->Color(0xFF1565C0)
+}
+
 @Composable
 internal fun OrganizedDrawerRow(destination:DrawerDestination,onClick:()->Unit,expanded:Boolean?=null) {
     val colors=MaterialTheme.colorScheme
@@ -75,7 +86,7 @@ internal fun OrganizedDrawerRow(destination:DrawerDestination,onClick:()->Unit,e
     val emphasized=destination==DrawerDestination.PRICES
     val showIcon=organizedDrawerShowsIcon(destination,foco,expressive)
     val accent=if(multi)multicolorDynamicFill(destination.colorIndex).first else colors.primary
-    val accentTile=if(expressive)expressiveFunctionIconColor(destination.label) else colors.primary
+    val accentTile=if(expressive)drawerExpressiveAccent(destination) else colors.primary
     val fill=when {
         emphasized->colors.primary
         foco->Color.Transparent
