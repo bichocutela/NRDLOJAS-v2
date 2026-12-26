@@ -6,12 +6,13 @@ on:
       - '.github/workflows/nrd-appearance-drive-20261109.yml'
       - '.github/data-jobs/churrasco-202612/links.json'
       - '.github/data-jobs/foco-reveillon-2026/**'
+      - '.github/data-jobs/foco-janeiro-2027/**'
   workflow_dispatch:
     inputs:
       campaign:
         description: Campanha para publicar
         type: choice
-        options: [hortifruti, churrasco, foco-reveillon]
+        options: [hortifruti, churrasco, foco-reveillon, foco-janeiro]
         default: hortifruti
 
 permissions:
@@ -47,7 +48,11 @@ jobs:
             fi
             changed=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/churrasco-202612/links.json)
             foco=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-reveillon-2026)
-            if [[ -n "$foco" ]]; then
+            janeiro=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-janeiro-2027)
+            if [[ -n "$janeiro" ]]; then
+              [[ -z "$changed" && -z "$foco" ]]
+              selected=foco-janeiro
+            elif [[ -n "$foco" ]]; then
               [[ -z "$changed" ]]
               selected=foco-reveillon
             elif [[ "$changed" == '.github/data-jobs/churrasco-202612/links.json' ]]; then
@@ -56,7 +61,7 @@ jobs:
               selected=hortifruti
             fi
           fi
-          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon ]]
+          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon || "$selected" == foco-janeiro ]]
           echo "name=$selected" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
@@ -78,6 +83,13 @@ jobs:
         run: |
           node --test .github/data-jobs/foco-reveillon-2026/publish.test.mjs
           node .github/data-jobs/foco-reveillon-2026/publish.mjs publish
+      - name: Testar e agendar as três artes normais Foco de janeiro
+        if: steps.campaign.outputs.name == 'foco-janeiro'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node --test .github/data-jobs/foco-janeiro-2027/publish.test.mjs
+          node .github/data-jobs/foco-janeiro-2027/publish.mjs publish
       - name: Guardar backup da agenda e recibo de publicação
         if: always() && steps.campaign.outputs.name == 'hortifruti'
         uses: actions/upload-artifact@v4
