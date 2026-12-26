@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.Button
@@ -35,6 +37,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.ProductSuggestion
@@ -220,96 +225,38 @@ internal fun MestreSuggestionsPreview(
     suggestions: List<ProductSuggestion>,
     onViewAll: () -> Unit
 ) {
-    val recentSuggestions = remember(suggestions) { recentSuggestionsForPanel(suggestions) }
-    val pendingSuggestions = remember(recentSuggestions) {
-        recentSuggestions.filter { it.status == ProductSuggestion.STATUS_PENDING }
-    }
-
-    MestreSectionHeader(
-        title = "Pendências recentes",
-        description = "Acompanhe as solicitações que precisam da sua atenção"
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    val previewExpressive = LocalExpressiveStyle.current.enabled
-    val previewProfile = rememberNrdScreenProfile()
-    val previewShape = if (previewExpressive) RoundedCornerShape(if (previewProfile.compact) 22.dp else 26.dp) else MaterialTheme.shapes.medium
-    OutlinedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassSoftShadow(previewShape)
-            .expressiveShadow(previewShape, 6.dp),
-        shape = previewShape
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Sugestões dos usuários", style = MaterialTheme.typography.titleSmall)
-                Badge(containerColor = if (pendingSuggestions.isEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) {
-                    Text(pendingSuggestions.size.toString())
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            if (pendingSuggestions.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Nenhuma pendência no momento.", style = MaterialTheme.typography.bodyMedium)
-                }
-            } else {
-                pendingSuggestions.take(3).forEachIndexed { index, suggestion ->
-                    SuggestionPreviewItem(suggestion)
-                    if (index < minOf(2, pendingSuggestions.lastIndex)) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-                }
-            }
-            if (recentSuggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                TextButton(onClick = onViewAll, modifier = Modifier.align(Alignment.End)) {
-                    Text(if (pendingSuggestions.isEmpty()) "Ver histórico" else "Ver todas")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SuggestionPreviewItem(suggestion: ProductSuggestion) {
+    val pending = remember(suggestions) { suggestions.count { it.status == ProductSuggestion.STATUS_PENDING } }
     val expressive = LocalExpressiveStyle.current.enabled
-    val profile = rememberNrdScreenProfile()
-    val shape = if (expressive) RoundedCornerShape(if (profile.compact) 18.dp else 22.dp) else MaterialTheme.shapes.medium
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassSoftShadow(shape)
-            .expressiveShadow(shape, 4.dp),
-        shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (expressive) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceVariant
-        )
+    val shape = RoundedCornerShape(if (expressive) 20.dp else 14.dp)
+    OutlinedCard(
+        onClick = onViewAll,
+        modifier = Modifier.fillMaxWidth().glassSoftShadow(shape).expressiveShadow(shape, 4.dp),
+        shape = shape
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(
-                suggestion.text,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                if (pending == 0) Icons.Default.CheckCircle else Icons.Default.Pending,
+                contentDescription = null,
+                tint = if (pending > 0) MaterialTheme.colorScheme.error
+                    else if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF81C784)
+                    else Color(0xFF2E7D32),
+                modifier = Modifier.size(28.dp)
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                "${suggestion.submittedBy} · ${formatSuggestionDate(suggestion.createdAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(Modifier.weight(1f)) {
+                Text("Pendências recentes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (pending == 0) "Nenhuma pendência no momento" else
+                        "$pending ${if (pending == 1) "solicitação aguardando" else "solicitações aguardando"} análise",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (pending > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (pending > 0) Badge(containerColor = MaterialTheme.colorScheme.error) { Text(pending.toString()) }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
