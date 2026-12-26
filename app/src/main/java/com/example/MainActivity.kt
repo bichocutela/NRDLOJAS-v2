@@ -68,6 +68,8 @@ import com.example.ui.theme.LocalExpressiveStyle
 import com.example.util.FcmTopicSubscription
 import com.example.util.CampaignNotificationRequest
 import com.example.util.CampaignNotifications
+import com.example.util.NewProductNotifications
+import com.example.util.NewProductNoticeRequest
 import com.google.firebase.auth.FirebaseAuth
 import com.example.util.NotificationHelper
 import androidx.lifecycle.lifecycleScope
@@ -103,8 +105,10 @@ class MainActivity : ComponentActivity() {
     private var productCodeFromNotification: String? = null
     private var productNotificationNavigationKey by mutableStateOf(0L)
     private var campaignNotificationRequest by mutableStateOf<CampaignNotificationRequest?>(null)
+    private var newProductNoticeRequest by mutableStateOf<NewProductNoticeRequest?>(null)
     private val campaignNotificationIdentity = FirebaseAuth.AuthStateListener {
         runCatching { CampaignNotifications.reconcileIdentity(applicationContext, it.currentUser?.uid) }
+        runCatching { NewProductNotifications.reconcileIdentity(applicationContext) }
     }
     private var quickAction by mutableStateOf<NrdQuickAction?>(null)
     private var sharedOrderPdfUri by mutableStateOf<String?>(null)
@@ -137,6 +141,7 @@ class MainActivity : ComponentActivity() {
         
         com.example.data.FirebaseService.initialize(this)
         campaignNotificationRequest = CampaignNotifications.consumeOpenRequest(intent)
+        newProductNoticeRequest = NewProductNotifications.consumeOpenRequest(intent)
         FirebaseAuth.getInstance().addAuthStateListener(campaignNotificationIdentity)
         productCodeFromNotification?.let(viewModel::updateSearchQuery)
 
@@ -353,6 +358,8 @@ class MainActivity : ComponentActivity() {
                                 productCodeFromNotification = productCodeFromNotification,
                                 campaignNotificationRequest = campaignNotificationRequest,
                                 onCampaignNotificationConsumed = { campaignNotificationRequest = null },
+                                newProductNoticeRequest = newProductNoticeRequest,
+                                onNewProductNoticeConsumed = { newProductNoticeRequest = null },
                                 quickAction = quickAction,
                                 onQuickActionConsumed = { quickAction = null },
                                 sharedOrderPdfUri = sharedOrderPdfUri,
@@ -396,6 +403,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         CampaignNotifications.consumeOpenRequest(intent)?.let { campaignNotificationRequest = it }
+        NewProductNotifications.consumeOpenRequest(intent)?.let { newProductNoticeRequest = it }
         captureNrdQuickAction(intent)
         if (intent.getBooleanExtra(EXTRA_INSTALL_READY_UPDATE, false)) {
             intent.removeExtra(EXTRA_INSTALL_READY_UPDATE)

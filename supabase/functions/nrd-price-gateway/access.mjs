@@ -7,6 +7,7 @@ export function createAuthorizer({verify, document, hash}) {
     const token = req.headers.get('x-firebase-token');
     let identity = null;
     if (token) identity = await verify(token);
+    if (scope === "new-products") return result(identity?.email === "mestre@nrdlojas.com",identity?.email === "mestre@nrdlojas.com");
     if (campaignsOnly) {
       const decision = (campaigns, master = false) => ({allowed: campaigns, master, campaigns, campaignsOnly: true});
       if (identity?.email === 'mestre@nrdlojas.com') return decision(true,true);

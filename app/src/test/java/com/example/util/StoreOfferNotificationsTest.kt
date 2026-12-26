@@ -30,6 +30,15 @@ class StoreOfferNotificationsTest {
         assertFalse(StoreOfferNotifications.matches(offer(60), StoreOfferNotifications.Mode.BELOW_60))
     }
 
+    @Test fun detailedHighDiscountShowsRealPriceAndOnlyDisclosedPrices() {
+        val body = StoreOfferNotifications.detailedDiscountBody(listOf(offer(60).copy(priceCents=147, originalPriceCents=369)))
+        assertTrue(body.contains("60% OFF"))
+        assertTrue(body.contains("3,69") && body.contains("1,47"))
+        val hidden = StoreOfferNotifications.detailedDiscountBody(listOf(offer(60).copy(showPrice=false)))
+        assertTrue(hidden.contains("Preço não informado"))
+        assertFalse(hidden.contains("1,00"))
+    }
+
     @Test fun cashbackIsSeparateFromPriceDiscount() {
         assertTrue(StoreOfferNotifications.matches(offer(0, "12% de cashback"), StoreOfferNotifications.Mode.CASHBACK))
         assertFalse(StoreOfferNotifications.matches(offer(70), StoreOfferNotifications.Mode.CASHBACK))

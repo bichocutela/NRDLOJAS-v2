@@ -1,3 +1,4 @@
+import {eventQuery,shapeProductEvent,recentWindow,summaryWindow,pageSize} from "./new-products.mjs";
 import {shapeCampaigns} from './master-campaigns.mjs';
 import {mergeCommercial, normalizeCommercial, notExpired} from './commercial.mjs';
 
@@ -202,7 +203,7 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
     if (boot?.user?.profile_id === 'device-pending') throw Error('ACPTECH_CAMPAIGN_DEVICE_PENDING');
     const storeId = boot?.user?.store_id;
     if (!storeId) throw Error('ACPTECH_STORE_NOT_FOUND');
-    return {storeId, token};
+    return {storeId, token, chainId:boot?.user?.chain_id ?? null};
   }
 
   async function masterCampaignRows(auth) {
@@ -649,7 +650,57 @@ export function createAcpTechClient({fetcher = fetch, boundedJson, credentials, 
     return promotionsCache;
   }
 
+  // Read only from the authenticated store's chain. The source timestamps are
+  // ACP catalogue timestamps, not proof of inventory entry at the store.
+  async function eventSession() {
+    const auth=await masterCampaignSession();
+    const rows=await table('stores',{select:'id,chain_id',id:'eq.'+auth.storeId,limit:'1'},auth.token);
+    if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==auth.storeId||!rows[0].chain_id||
+       (auth.chainId&&auth.chainId!==rows[0].chain_id)) throw Error('ACPTECH_CHAIN_NOT_FOUND');
+    return {...auth,chainId:rows[0].chain_id};
+  }
+  async function eventPage(auth,kind,window,limit,offset,withAliases) {
+    const {from,until}=window;
+    const result=await tablePage('chain_products',eventQuery({kind,chainId:auth.chainId,...window,limit,offset}),auth.token,'exact',true);
+    if(!Number.isSafeInteger(result.total)||result.total<0||result.rows.length!==Math.min(limit,Math.max(0,result.total-offset))) throw Error('ACPTECH_INCOMPLETE_RESULT');
+    const seen=new Set();
+    for(const row of result.rows){if(seen.has(String(row.id)))throw Error('ACPTECH_INCOMPLETE_RESULT');seen.add(String(row.id));}
+    const aliases=new Map();let aliasesComplete=true;
+    if(withAliases&&seen.size){
+      try {
+        const list=[];let expected=null;
+        for(let offset=0;offset<1000;offset+=250){
+          const result=await tablePage('chain_product_barcodes',{select:'chain_product_id,barcode',chain_product_id:'in.'+encodeIn([...seen]),order:'chain_product_id.asc,barcode.asc',limit:'250',offset:String(offset)},auth.token,'exact',true);
+          if(expected===null)expected=result.total;
+          if(result.total!==expected||expected>1000||result.rows.length!==Math.min(250,Math.max(0,expected-offset)))throw Error('ACPTECH_INCOMPLETE_RESULT');
+          list.push(...result.rows);if(list.length===expected)break;
+        }
+        if(list.length!==expected)throw Error('ACPTECH_INCOMPLETE_RESULT');
+        for(const row of list){const id=String(row.chain_product_id);if(!seen.has(id))throw Error('ACPTECH_INVALID_PRODUCT_SCOPE');const a=aliases.get(id)||[];a.push(row.barcode);aliases.set(id,a);}
+      }catch{aliasesComplete=false;aliases.clear();}
+    }
+    const items=result.rows.map(row=>shapeProductEvent(row,kind,auth.chainId,from,until,aliases.get(String(row.id))));
+    if(items.some((row,i)=>i>0&&row.eventAt>items[i-1].eventAt)) throw Error('ACPTECH_EVENT_ORDER_INVALID');
+    return {items,totalCount:result.total,aliasesComplete};
+  }
+
   return {
+    async newProducts(input) {
+      const auth=await eventSession(),window=recentWindow(input.days,now());
+      const result=await eventPage(auth,input.kind,window,pageSize,input.page*pageSize,true);
+      return {...result,kind:input.kind,page:input.page,pageSize,checkedAt:window.until,scope:'catalogo_rede_loja_12'};
+    },
+    async newProductSummary(input) {
+      if(input.since===0) return {checkedAt:now(),events:{}};
+      const window=summaryWindow(input.since,now());
+      if(window.until===window.from) return {checkedAt:window.until,events:{}};
+      const auth=await eventSession();
+      const entries=await Promise.all(input.kinds.map(async kind=>{
+        const result=await eventPage(auth,kind,window,6,0,false);
+        return [kind,{totalCount:result.totalCount,items:result.items.map(({name,code,id,eventAt})=>({id,name,code,eventAt}))}];
+      }));
+      return {checkedAt:window.until,events:Object.fromEntries(entries)};
+    },
     async testMasterCampaignAccess() {
       const auth=await masterCampaignSession();
       const result=await tablePage('campaigns',{select:'id,store_id',store_id:`eq.${auth.storeId}`,deleted_at:'is.null',limit:'1',order:'id.asc'},auth.token,'exact',true);

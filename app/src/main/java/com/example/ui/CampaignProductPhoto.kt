@@ -39,7 +39,7 @@ import kotlinx.coroutines.delay
 
 /** Used by a campaign LazyColumn item, never by campaign-wide prefetch. */
 @Composable
-internal fun CampaignProductPhoto(ean: String?, modifier: Modifier = Modifier, internalCode: String? = null) {
+internal fun CampaignProductPhoto(ean: String?, modifier: Modifier = Modifier, internalCode: String? = null, directUrl: String? = null) {
     val context = LocalContext.current
     val policy by ProductImageSources.updates.collectAsState(initial = ProductImageSources.Policy(enabled = emptySet()))
     val savedPhotos by ManualProductPhotos.updates.collectAsState(initial = emptyMap())
@@ -47,10 +47,10 @@ internal fun CampaignProductPhoto(ean: String?, modifier: Modifier = Modifier, i
     var resolvedGtin by remember(ean, internalCode) { mutableStateOf(originalGtin) }
     // A photo saved for the retail ERP code isn't proof of a different valid case GTIN.
     val manual = ManualProductPhotos.selected(savedPhotos, code = "", barcode = resolvedGtin.orEmpty())
-    var url by remember(ean, internalCode, manual, policy) { mutableStateOf<String?>(null) }
+    var url by remember(ean, internalCode, manual, policy, directUrl) { mutableStateOf<String?>(null) }
     var loaded by remember(ean, internalCode, url) { mutableStateOf(false) }
 
-    LaunchedEffect(ean, internalCode, manual, policy) {
+    LaunchedEffect(ean, internalCode, manual, policy, directUrl) {
         suspend fun display(candidate: String?): Boolean {
             if (candidate == null) return false
             val result = try {
@@ -70,6 +70,7 @@ internal fun CampaignProductPhoto(ean: String?, modifier: Modifier = Modifier, i
             ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
 
         if (display(savedUrl(manual))) return@LaunchedEffect
+        if (display(savedUrl(directUrl))) return@LaunchedEffect
         while (true) {
             // The storefront receives only an exact GTIN or an explicit ERP code, never campaign details.
             val storefront = StoreProductImageRepository.shared.lookupCampaignPhoto(ean, internalCode)
