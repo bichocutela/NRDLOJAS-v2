@@ -10,8 +10,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,13 +33,12 @@ private val mascotResources = listOf(
 @Composable
 internal fun ProfileAvatarCircle(
     avatarId: Int,
-    officialPhoto: Any?,
     size: Dp,
     onClick: (() -> Unit)? = null,
     description: String = "Escolher avatar"
 ) {
     val colors = MaterialTheme.colorScheme
-    val mascot = mascotResources.getOrNull(avatarId - 1)
+    val mascot = mascotResources.getOrNull(avatarId - 1) ?: R.drawable.nrd_avatar_default
     Box(
         modifier = Modifier.size(size).clip(CircleShape)
             .background(colors.primaryContainer)
@@ -51,20 +48,12 @@ internal fun ProfileAvatarCircle(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
-        if (mascot != null) {
-            Image(
-                painter = painterResource(mascot),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        } else {
-            NossaGenteProfileAvatar(
-                photoModel = officialPhoto, size = size, iconSize = size / 2,
-                shape = CircleShape, backgroundColor = colors.primaryContainer,
-                iconTint = colors.onPrimaryContainer
-            )
-        }
+        Image(
+            painter = painterResource(mascot),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
     }
 }
 
@@ -125,9 +114,14 @@ internal fun ProfileAvatarPicker(
                 ) {
                     RadioButton(selected = pending == DEFAULT_AVATAR, onClick = null)
                     Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.Person, null, tint = colors.onSurfaceVariant)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Usar perfil padrão")
+                    Image(
+                        painter = painterResource(R.drawable.nrd_avatar_default),
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text("Avatar padrão")
                 }
                 if (hasOfficialPhoto) {
                     TextButton(onClick = onViewOfficialPhoto) { Text("Ver foto oficial do perfil") }

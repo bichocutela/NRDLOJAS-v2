@@ -278,7 +278,6 @@ fun MyPointScreen(
                     IconButton(onClick = onChooseAvatar) {
                         ProfileAvatarCircle(
                             avatarId = avatarId,
-                            officialPhoto = employeePhotoModel,
                             size = 32.dp,
                             description = "Avatar"
                         )

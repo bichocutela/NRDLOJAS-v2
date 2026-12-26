@@ -131,7 +131,7 @@ internal fun OrganizedDrawerProfile(role:String,canOpen:Boolean,userName:String?
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             if(onChooseAvatar != null) {
                 ProfileAvatarCircle(
-                    avatarId = avatarId, officialPhoto = photoModel, size = 48.dp,
+                    avatarId = avatarId, size = 48.dp,
                     onClick = onChooseAvatar
                 )
             } else if(expressive||foco){
