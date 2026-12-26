@@ -1919,6 +1919,7 @@ internal fun expressiveGlassColorScheme(style: ExpressiveGlassStyle, darkTheme: 
 }
 
 val LocalFocoTheme = staticCompositionLocalOf { false }
+val LocalMulticolorTheme = staticCompositionLocalOf { false }
 
 internal fun focoColorScheme(dark: Boolean) = (if (dark) DefaultDarkColorScheme else DefaultLightColorScheme).copy(
     primary = Color(if (dark) 0xFFD7DFE9 else 0xFF2F3740),
@@ -2135,6 +2136,7 @@ fun MyApplicationTheme(
         LocalExpressiveGlassStyle provides expressiveGlassStyle,
         LocalExpressiveGlassMotion provides expressiveGlassMotion,
         LocalFocoTheme provides (appTheme == "foco"),
+        LocalMulticolorTheme provides (appTheme == "multicolor"),
         LocalNrdDarkMode provides darkTheme
     ) {
         MaterialTheme(

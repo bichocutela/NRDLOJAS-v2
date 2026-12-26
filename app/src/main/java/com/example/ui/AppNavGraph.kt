@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import kotlinx.coroutines.tasks.await
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
@@ -818,160 +817,6 @@ private fun androidx.navigation.NavHostController.navigateToSearch() {
 }
 
 @Composable
-private fun DrawerSectionLabel(
-    title: String,
-    icon: ImageVector? = null
-) {
-    val expressive = LocalExpressiveStyle.current.enabled
-    val profile = rememberNrdScreenProfile()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = if (expressive && profile.compact) 4.dp else 2.dp,
-                top = if (expressive) 6.dp else 0.dp,
-                bottom = if (expressive) 4.dp else 0.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (expressive && icon != null) {
-            Surface(
-                shape = RoundedCornerShape(if (profile.compact) 10.dp else 12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(if (profile.compact) 6.dp else 7.dp)
-                        .size(if (profile.compact) 16.dp else 18.dp)
-                )
-            }
-            Spacer(Modifier.width(if (profile.compact) 7.dp else 9.dp))
-        }
-        Text(
-            title,
-            style = if (expressive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleMedium,
-            fontWeight = if (expressive) FontWeight.ExtraBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-@Composable
-private fun DrawerActionButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    legacyOutlined: Boolean = false,
-    emphasized: Boolean = false,
-    photoModel: Any? = null,
-    onPhotoClick: (() -> Unit)? = null
-) {
-    val expressive = LocalExpressiveStyle.current.enabled
-    val profile = rememberNrdScreenProfile()
-    if (expressive) {
-        val shape = RoundedCornerShape(if (profile.compact) 18.dp else 22.dp)
-        Surface(
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = if (profile.compact) 46.dp else 50.dp)
-                .expressiveShadow(shape, if (emphasized) 6.dp else 4.dp),
-            shape = shape,
-            color = if (emphasized) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-            contentColor = if (emphasized) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            border = if (emphasized) {
-                null
-            } else {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-            }
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = if (profile.compact) 12.dp else 14.dp,
-                        vertical = if (profile.compact) 9.dp else 11.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (photoModel != null) {
-                    NossaGenteProfileAvatar(
-                        photoModel = photoModel,
-                        size = if (profile.compact) 29.dp else 33.dp,
-                        iconSize = if (profile.compact) 17.dp else 19.dp,
-                        shape = RoundedCornerShape(if (profile.compact) 11.dp else 13.dp),
-                        backgroundColor = if (emphasized) {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        },
-                        iconTint = if (emphasized) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        },
-                        onPhotoClick = onPhotoClick
-                    )
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(if (profile.compact) 11.dp else 13.dp),
-                        color = if (emphasized) {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        },
-                        contentColor = expressiveFunctionIconColor(label)
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = null,
-                            tint = expressiveFunctionIconColor(label),
-                            modifier = Modifier
-                                .padding(if (profile.compact) 6.dp else 7.dp)
-                                .size(if (profile.compact) 17.dp else 19.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.width(if (profile.compact) 9.dp else 11.dp))
-                Text(
-                    label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(if (profile.compact) 18.dp else 20.dp)
-                )
-            }
-        }
-    } else if (legacyOutlined) {
-        OutlinedButton(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text(label) }
-    } else {
-        Button(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)
-        ) { Text(label) }
-    }
-}
-
-@Composable
 private fun DrawerDynamicLink(
     label: String,
     onClick: () -> Unit
@@ -1064,7 +909,7 @@ fun LoginDrawerContent(
     val categoryPreferences = remember(context) { context.getSharedPreferences("drawer_preferences", android.content.Context.MODE_PRIVATE) }
     val categoryPreferenceKey = "categories_expanded_" + (signedInEmail ?: "guest")
     var categoriesExpanded by remember(categoryPreferenceKey) {
-        mutableStateOf(categoryPreferences.getBoolean(categoryPreferenceKey, true))
+        mutableStateOf(categoryPreferences.getBoolean(categoryPreferenceKey, false))
     }
     com.example.util.UpdateAvailabilityState.initialize(context)
     val drawerUpdateAvailable by com.example.util.UpdateAvailabilityState.available.collectAsState()
@@ -1082,7 +927,6 @@ fun LoginDrawerContent(
             referenceVersion = remoteHomeSettings.noveltyVersion
         )
     val expressive = LocalExpressiveStyle.current.enabled
-    val glassStyle = LocalGlassSoftStyle.current
     val screenProfile = rememberNrdScreenProfile()
 
     LaunchedEffect(isLoggedIn, userRole) {
@@ -1100,7 +944,12 @@ fun LoginDrawerContent(
         )
     }
 
-    val showAvaria = isLoggedIn && onGoToAvaria != null
+    val plan = organizedDrawerPlan(DrawerPermissions(
+        signedIn = isLoggedIn, role = userRole, prices = showPrices, promotions = showPromotions,
+        campaigns = onGoToCampaigns != null, flyers = showFlyers, newProducts = onGoToNewProducts != null,
+        training = showTraining, stores = showStores, avaria = onGoToAvaria != null
+    ))
+    val showAvaria = plan.pinAvaria
     val menuContent: @Composable (Modifier) -> Unit = { menuModifier ->
     Column(
         modifier = Modifier
@@ -1113,27 +962,19 @@ fun LoginDrawerContent(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (showMyProfile) {
-            if (expressive) {
-                DrawerActionButton(
-                    label = "Meu Perfil",
-                    icon = Icons.Default.Person,
-                    onClick = onGoToMyPoint,
-                    emphasized = true,
-                    photoModel = myProfilePhotoModel,
-                    onPhotoClick = if (myProfilePhotoModel != null) {
-                        { showMyProfilePhoto = true }
-                    } else null
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Meu Perfil", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(onClick = onGoToMyPoint, modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text("Meu Perfil") }
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(10.dp))
+        if (isLoggedIn) {
+            val loginName = signedInEmail?.takeIf { it.endsWith("@usuarios.nrdlojas.com") && userRole == "user" }
+                ?.substringBefore('@')?.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
+            OrganizedDrawerProfile(
+                role = userRole, canOpen = showMyProfile,
+                userName = myProfileName?.takeIf { showMyProfile } ?: loginName,
+                photoModel = myProfilePhotoModel?.takeIf { showMyProfile },
+                onPhotoClick = if (showMyProfile && myProfilePhotoModel != null) ({ showMyProfilePhoto = true }) else null,
+                onClick = onGoToMyPoint
+            )
+        } else if (showMyProfile) {
+            Button(onClick = onGoToMyPoint, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Meu Perfil")
             }
         }
         if (!isLoggedIn) {
@@ -1246,222 +1087,79 @@ fun LoginDrawerContent(
                 ) { Text(if (isLoading) "Autenticando..." else "Entrar") }
                 if (loginStatus != null) { Spacer(modifier = Modifier.height(8.dp)); Text(loginStatus!!, color = MaterialTheme.colorScheme.error) }
             }
-        } else {
-            Spacer(modifier = Modifier.height(8.dp))
-            val loginName = signedInEmail
-                ?.takeIf { it.endsWith("@usuarios.nrdlojas.com") && userRole == "user" }
-                ?.substringBefore('@')
-                ?.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
-            if (loginName != null) {
-                Text(
-                    text = "Olá, $loginName",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                Text(if (userRole == "mestre" || userRole == "admin") "Administrador" else "Usuário", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            if (userRole == "mestre" || userRole == "admin") {
-                if (expressive) {
-                    DrawerActionButton(
-                        label = if (userRole == "mestre") "Acessar Painel Mestre" else "Acessar Painel Administrativo",
-                        icon = Icons.Default.Settings,
-                        onClick = onGoToAdmin,
-                        emphasized = true
-                    )
-                } else {
-                    Button(onClick = onGoToAdmin, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(if (userRole == "mestre") "Acessar Painel Mestre" else "Acessar Painel Administrativo")
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            OutlinedButton(
-                onClick = { loginStatus = null; onLogout() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = if (expressive && screenProfile.compact) 44.dp else 48.dp),
-                shape = if (expressive) {
-                    RoundedCornerShape(if (screenProfile.compact) 18.dp else 22.dp)
-                } else {
-                    MaterialTheme.shapes.small
-                }
-            ) { Text("Sair") }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        HorizontalDivider()
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (showTraining) {
-            TextButton(onClick = onGoToTraining, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.School, contentDescription = null)
-                Spacer(Modifier.width(12.dp))
-                Text("Treinamento")
-            }
-            Spacer(Modifier.height(8.dp))
         }
         val dynamicTabs by viewModel.dynamicTabs.collectAsState()
         val supportedDynamicTabs = dynamicTabs.filter { tab ->
-            val supported = tab.type == "text" ||
-                tab.type == "image" ||
+            val supported = tab.type == "text" || tab.type == "image" ||
                 com.example.data.DynamicPageCodec.isPage(tab.content)
             supported && com.example.data.DynamicPageCodec.isVisible(tab)
         }
-        if (supportedDynamicTabs.isNotEmpty()) {
-            if (expressive) {
-                DrawerSectionLabel("Páginas e Cursos", Icons.Default.School)
-            } else {
-                Text("Páginas e Cursos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.Start))
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-            supportedDynamicTabs.sortedWith(compareBy<com.example.data.DynamicTab> { it.displayOrder }.thenBy { it.id }).forEach { tab ->
-                DrawerDynamicLink(label = tab.title, onClick = { onGoToDynamicTab(tab.id) })
-                Spacer(modifier = Modifier.height(if (expressive) 5.dp else 0.dp))
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            if (!expressive) HorizontalDivider()
-            Spacer(modifier = Modifier.height(8.dp))
+        val categoryToggle = {
+            categoriesExpanded = !categoriesExpanded
+            categoryPreferences.edit().putBoolean(categoryPreferenceKey, categoriesExpanded).apply()
         }
-
-        TextButton(
-            onClick = {
-                categoriesExpanded = !categoriesExpanded
-                categoryPreferences.edit().putBoolean(categoryPreferenceKey, categoriesExpanded).apply()
-            },
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-        ) {
-            Icon(Icons.Default.Category, contentDescription = null, tint = expressiveFunctionIconColor("Categorias"))
-            Spacer(Modifier.width(10.dp))
-            Text("Categorias", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                style = MaterialTheme.typography.titleMedium)
-            Icon(
-                if (categoriesExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (categoriesExpanded) "Recolher categorias" else "Expandir categorias"
-            )
-        }
-        androidx.compose.animation.AnimatedVisibility(
-            visible = categoriesExpanded,
-            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(250)) + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(250)) + androidx.compose.animation.fadeOut()
-        ) {
-            Column {
-                activeCategoryNames.forEach { categoryName ->
-                    CategoryItem(categoryName, viewModel, expandedCategory == categoryName) { expandedCategory = if (expandedCategory == categoryName) null else categoryName }
+        plan.groups.forEachIndexed { groupIndex, group ->
+            // Keep custom pages and courses distinct, and preserve their remote
+            // visibility/order independently of the reorganized fixed actions.
+            if (group.destinations.contains(DrawerDestination.SETTINGS) && supportedDynamicTabs.isNotEmpty()) {
+                OrganizedDrawerSection("Páginas e Cursos", groupIndex)
+                supportedDynamicTabs.sortedWith(compareBy<com.example.data.DynamicTab> { it.displayOrder }.thenBy { it.id }).forEach { tab ->
+                    DrawerDynamicLink(label = tab.title, onClick = { onGoToDynamicTab(tab.id) })
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        if (!expressive) {
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(10.dp))
-        }
-        if (showPrices) DrawerActionButton(
-            label = "Consultar Preços",
-            icon = Icons.Default.Search,
-            onClick = onGoToAcp,
-            emphasized = expressive
-        )
-        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        if (showPromotions) DrawerActionButton(
-            label = "Promoções",
-            icon = Icons.Default.LocalOffer,
-            onClick = onGoToPromotions
-        )
-        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        if (isLoggedIn && onGoToCampaigns != null) {
-            DrawerActionButton(label = "Campanhas", icon = Icons.Default.DateRange, onClick = onGoToCampaigns)
-            Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        }
-        if (showFlyers) DrawerActionButton(label = "Encartes", icon = Icons.Default.MenuBook, onClick = onGoToEncartes)
-        if (isLoggedIn && userRole == "mestre" && onGoToNewProducts != null) {
-            Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-            DrawerActionButton(label = "Produtos Novos", icon = Icons.Default.Category, onClick = onGoToNewProducts)
-        }
-        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (noveltyVisible) {
-                Surface(
-                    color = when (remoteHomeSettings.noveltyColor) {
-                        "blue" -> Color(0xFF1565C0)
-                        "green" -> Color(0xFF2E7D32)
-                        else -> Color(0xFFD91C1C)
-                    },
-                    shape = if (remoteHomeSettings.noveltyModel == "tag") RoundedCornerShape(10.dp) else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp, topEnd = 2.dp, bottomEnd = 2.dp),
-                    modifier = Modifier.weight(0.9f)
-                ) {
-                    Text(
-                        remoteHomeSettings.noveltyText.orEmpty(),
-                        color = Color.White,
-                        maxLines = 2,
-                        style = when (remoteHomeSettings.noveltySize) {
-                            "small" -> MaterialTheme.typography.labelSmall
-                            "large" -> MaterialTheme.typography.labelLarge
-                            else -> MaterialTheme.typography.labelMedium
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = if (remoteHomeSettings.noveltySize == "large") 10.dp else 8.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            Box(modifier = Modifier.weight(if (noveltyVisible) 1.1f else 1f)) {
-                DrawerActionButton(
-                    label = "Configurações",
-                    icon = Icons.Default.Settings,
-                    onClick = onGoToSettings
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        if (showStores) DrawerActionButton(label = "Nossas Lojas", icon = Icons.Default.LocationOn, onClick = onGoToStores)
-        Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
-        DrawerActionButton(
-            label = "Sobre",
-            icon = Icons.Default.Info,
-            onClick = onGoToAbout
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        val versionShape = if (expressive) {
-            RoundedCornerShape(if (screenProfile.compact) 18.dp else 22.dp)
-        } else {
-            RoundedCornerShape(14.dp)
-        }
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (expressive) Modifier.expressiveShadow(versionShape, 4.dp)
-                    else Modifier
-                ),
-            shape = versionShape,
-            color = if (expressive) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Versão instalada: v${com.example.BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (drawerUpdateAvailable) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = onGoToAbout,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = if (expressive) 42.dp else 40.dp),
-                        shape = if (expressive) RoundedCornerShape(16.dp) else MaterialTheme.shapes.small
-                    ) {
-                        Text("Existe Atualização", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            OrganizedDrawerSection(group.title, groupIndex)
+            group.destinations.forEach { destination ->
+                when (destination) {
+                    DrawerDestination.PRICES -> OrganizedDrawerRow(destination, onGoToAcp)
+                    DrawerDestination.PROMOTIONS -> OrganizedDrawerRow(destination, onGoToPromotions)
+                    DrawerDestination.CAMPAIGNS -> onGoToCampaigns?.let { OrganizedDrawerRow(destination, it) }
+                    DrawerDestination.FLYERS -> OrganizedDrawerRow(destination, onGoToEncartes)
+                    DrawerDestination.NEW_PRODUCTS -> onGoToNewProducts?.let { OrganizedDrawerRow(destination, it) }
+                    DrawerDestination.CATEGORIES -> {
+                        OrganizedDrawerRow(destination, categoryToggle, expanded = categoriesExpanded)
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = categoriesExpanded,
+                            enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(250)) + androidx.compose.animation.fadeIn(),
+                            exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(250)) + androidx.compose.animation.fadeOut()
+                        ) {
+                            Column(Modifier.padding(start = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                activeCategoryNames.forEach { categoryName ->
+                                    CategoryItem(categoryName, viewModel, expandedCategory == categoryName) {
+                                        expandedCategory = if (expandedCategory == categoryName) null else categoryName
+                                    }
+                                }
+                            }
+                        }
                     }
+                    DrawerDestination.TRAINING -> OrganizedDrawerRow(destination, onGoToTraining)
+                    DrawerDestination.STORES -> OrganizedDrawerRow(destination, onGoToStores)
+                    DrawerDestination.MASTER, DrawerDestination.ADMIN -> OrganizedDrawerRow(destination, onGoToAdmin)
+                    DrawerDestination.SETTINGS -> {
+                        if (noveltyVisible) {
+                            Surface(
+                                color = when (remoteHomeSettings.noveltyColor) {
+                                    "blue" -> Color(0xFF1565C0)
+                                    "green" -> Color(0xFF2E7D32)
+                                    else -> Color(0xFFD91C1C)
+                                },
+                                shape = if (remoteHomeSettings.noveltyModel == "tag") RoundedCornerShape(10.dp) else RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+                            ) {
+                                Text(remoteHomeSettings.noveltyText.orEmpty(), color = Color.White, maxLines = 2,
+                                    style = when (remoteHomeSettings.noveltySize) {
+                                        "small" -> MaterialTheme.typography.labelSmall
+                                        "large" -> MaterialTheme.typography.labelLarge
+                                        else -> MaterialTheme.typography.labelMedium
+                                    }, modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp))
+                            }
+                        }
+                        OrganizedDrawerRow(destination, onGoToSettings)
+                    }
+                    DrawerDestination.ABOUT -> OrganizedDrawerRow(destination, onGoToAbout)
+                    DrawerDestination.VERSION -> OrganizedDrawerVersion(drawerUpdateAvailable, onGoToAbout)
+                    DrawerDestination.LOGOUT -> OrganizedDrawerRow(destination, { loginStatus = null; onLogout() })
                 }
+                Spacer(Modifier.height(if (expressive) 4.dp else 3.dp))
             }
         }
     }
