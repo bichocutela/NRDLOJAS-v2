@@ -142,6 +142,41 @@ fun AppNavGraph(
     val initialRole = remember(firebaseAuth) { managementRoleForEmail(firebaseAuth.currentUser?.email) }
     var isLoggedIn by remember { mutableStateOf(firebaseAuth.currentUser != null) }
     var signedInEmail by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.email) }
+    var signedInUid by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.uid) }
+    val avatarOwnerUid = signedInUid?.takeIf { isLoggedIn }
+    val avatarStore = remember(context) { ProfileAvatarStore(context.applicationContext) }
+    var selectedAvatar by remember(avatarOwnerUid) { mutableIntStateOf(avatarStore.get(avatarOwnerUid)) }
+    var showAvatarPicker by remember(avatarOwnerUid) { mutableStateOf(false) }
+    var showAvatarOfficialPhoto by remember(avatarOwnerUid) { mutableStateOf(false) }
+    val canChooseAvatar = avatarOwnerUid != null
+    fun openAvatarPicker() {
+        if (avatarOwnerUid != null && firebaseAuth.currentUser?.uid == avatarOwnerUid) showAvatarPicker = true
+    }
+    if (showAvatarPicker && avatarOwnerUid != null) {
+        ProfileAvatarPicker(
+            currentAvatar = selectedAvatar,
+            hasOfficialPhoto = access.profile && drawerProfilePhotoModel != null,
+            onViewOfficialPhoto = {
+                showAvatarPicker = false
+                if (firebaseAuth.currentUser?.uid == avatarOwnerUid && access.profile) showAvatarOfficialPhoto = true
+            },
+            onDismiss = { showAvatarPicker = false },
+            onSelect = { choice ->
+                if (firebaseAuth.currentUser?.uid == avatarOwnerUid && avatarStore.save(avatarOwnerUid, choice)) {
+                    selectedAvatar = choice
+                }
+                showAvatarPicker = false
+            }
+        )
+    }
+    if (showAvatarOfficialPhoto && access.profile && firebaseAuth.currentUser?.uid == avatarOwnerUid) {
+        drawerProfilePhotoModel?.let { photo ->
+            NossaGenteProfilePhotoDialog(
+                photoModel = photo, userName = drawerEmployeeProfile?.name,
+                onDismiss = { showAvatarOfficialPhoto = false }
+            )
+        }
+    }
     var userRole by remember { mutableStateOf(initialRole ?: "user") }
     fun currentAvariaOwnerUid(): String? {
         val user = firebaseAuth.currentUser
@@ -207,6 +242,7 @@ fun AppNavGraph(
     DisposableEffect(firebaseAuth) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             signedInEmail = auth.currentUser?.email
+            signedInUid = auth.currentUser?.uid
             val authenticatedRole = managementRoleForEmail(signedInEmail)
             if (authenticatedRole != null) {
                 isLoggedIn = true
@@ -394,6 +430,8 @@ fun AppNavGraph(
                     onGoToTraining = { navController.navigate("training"); scope.launch { drawerState.close() } },
                     myProfilePhotoModel = drawerProfilePhotoModel,
                     myProfileName = drawerEmployeeProfile?.name,
+                    avatarId = selectedAvatar,
+                    onChooseAvatar = if (canChooseAvatar) ::openAvatarPicker else null,
                     onLoginSuccess = { role ->
                         if (role == "user") clearPersonalSession()
                         isLoggedIn = true
@@ -747,6 +785,8 @@ fun AppNavGraph(
                             api = nossaGenteApi,
                             focusSection = requestedProfileSection,
                             focusRequestKey = profileFocusRequestKey,
+                            avatarId = selectedAvatar,
+                            onChooseAvatar = if (canChooseAvatar) ::openAvatarPicker else null,
                             onNavigateBack = { navController.popBackStack() },
                             onSignOut = {
                                 if (firebaseAuth.currentUser?.email?.endsWith("@usuarios.nrdlojas.com") == true) {
@@ -894,7 +934,9 @@ fun LoginDrawerContent(
     onGoToTraining: () -> Unit = {},
     onGoToAvaria: (() -> Unit)? = null,
     onGoToCampaigns: (() -> Unit)? = null,
-    onGoToNewProducts: (() -> Unit)? = null
+    onGoToNewProducts: (() -> Unit)? = null,
+    avatarId: Int = 0,
+    onChooseAvatar: (() -> Unit)? = null
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -969,6 +1011,8 @@ fun LoginDrawerContent(
                 role = userRole, canOpen = showMyProfile,
                 userName = myProfileName?.takeIf { showMyProfile } ?: loginName,
                 photoModel = myProfilePhotoModel?.takeIf { showMyProfile },
+                avatarId = avatarId,
+                onChooseAvatar = onChooseAvatar,
                 onPhotoClick = if (showMyProfile && myProfilePhotoModel != null) ({ showMyProfilePhoto = true }) else null,
                 onClick = onGoToMyPoint
             )

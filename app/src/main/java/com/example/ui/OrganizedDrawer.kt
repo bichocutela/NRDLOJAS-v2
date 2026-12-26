@@ -120,7 +120,7 @@ internal fun OrganizedDrawerRow(destination:DrawerDestination,onClick:()->Unit,e
 }
 
 @Composable
-internal fun OrganizedDrawerProfile(role:String,canOpen:Boolean,userName:String?,photoModel:Any?,onPhotoClick:(()->Unit)?,onClick:()->Unit) {
+internal fun OrganizedDrawerProfile(role:String,canOpen:Boolean,userName:String?,photoModel:Any?,avatarId:Int=0,onChooseAvatar:(()->Unit)?=null,onPhotoClick:(()->Unit)?,onClick:()->Unit) {
     val colors=MaterialTheme.colorScheme
     val expressive=LocalExpressiveStyle.current.enabled
     val foco=LocalFocoTheme.current
@@ -129,7 +129,12 @@ internal fun OrganizedDrawerProfile(role:String,canOpen:Boolean,userName:String?
     val shape=RoundedCornerShape(if(expressive)20.dp else 14.dp)
     val content: @Composable ()->Unit={
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(expressive||foco){
+            if(onChooseAvatar != null) {
+                ProfileAvatarCircle(
+                    avatarId = avatarId, size = 48.dp,
+                    onClick = onChooseAvatar
+                )
+            } else if(expressive||foco){
                 NossaGenteProfileAvatar(photoModel=photoModel,size=48.dp,iconSize=26.dp,shape=CircleShape,
                     backgroundColor=colors.primaryContainer,iconTint=colors.onPrimaryContainer,onPhotoClick=onPhotoClick)
             }
