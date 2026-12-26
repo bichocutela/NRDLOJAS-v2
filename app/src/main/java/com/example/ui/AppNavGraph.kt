@@ -578,7 +578,16 @@ fun AppNavGraph(
                 }
                 composable("mestre") {
                     ProtectedManagementRoute(isLoggedIn, userRole, setOf("mestre"), { navController.navigateToSearch() }) {
-                        MestreScreen(viewModel, { navController.navigate("admin") }, { navController.navigate("manage_tabs") }, { navController.navigate("manage_products") }, { navController.popBackStack() }, onNavigateToTraining = { navController.navigate("training_admin") })
+                        MestreScreen(
+                            viewModel = viewModel,
+                            onNavigateToAdmin = { navController.navigate("admin") },
+                            onNavigateToManageTabs = { navController.navigate("manage_tabs") },
+                            onNavigateToManageProducts = { navController.navigate("manage_products") },
+                            onNavigateBack = { navController.popBackStack() },
+                            onNavigateToTraining = { navController.navigate("training_admin") },
+                            onNavigateToEncartes = if (access.flyers) { { navController.navigate("encartes") } } else null,
+                            quickActionsOwnerUid = firebaseAuth.currentUser?.uid
+                        )
                     }
                 }
                 composable("mestre/banner/{themeKey}") { backStackEntry ->
@@ -591,7 +600,9 @@ fun AppNavGraph(
                             onNavigateToManageProducts = { navController.navigate("manage_products") },
                             onNavigateBack = { navController.popBackStack() },
                             onNavigateToTraining = { navController.navigate("training_admin") },
-                            quickEditThemeKey = themeKey
+                            quickEditThemeKey = themeKey,
+                            onNavigateToEncartes = if (access.flyers) { { navController.navigate("encartes") } } else null,
+                            quickActionsOwnerUid = firebaseAuth.currentUser?.uid
                         )
                     }
                 }

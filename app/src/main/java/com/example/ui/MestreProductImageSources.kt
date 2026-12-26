@@ -9,13 +9,15 @@ import com.example.data.promotions.ProductImageSources
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun MestreProductImageSources() {
+internal fun MestreProductImageSources(visible: Boolean = true) {
     val saved by remember { ProductImageSources.updates }.collectAsState(initial = ProductImageSources.Policy())
     var draft by remember(saved) { mutableStateOf(saved) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
+    // Keep the editor state and any in-flight save alive when its parent group is collapsed.
+    if (!visible) return
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { expanded = !expanded }) {

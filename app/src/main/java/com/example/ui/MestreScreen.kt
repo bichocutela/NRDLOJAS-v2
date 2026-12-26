@@ -127,7 +127,9 @@ fun MestreScreen(
     onNavigateToManageProducts: () -> Unit,
     onNavigateBack: () -> Unit,
     quickEditThemeKey: String? = null,
-    onNavigateToTraining: () -> Unit = {}
+    onNavigateToTraining: () -> Unit = {},
+    onNavigateToEncartes: (() -> Unit)? = null,
+    quickActionsOwnerUid: String? = null
 ) {
     var pageStack by rememberSaveable(quickEditThemeKey) {
         mutableStateOf(
@@ -541,45 +543,65 @@ fun MestreScreen(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (currentPage == MestrePanelPage.DASHBOARD || currentPage == MestrePanelPage.SETTINGS) {
-                OutlinedButton(onClick = onNavigateToTraining, modifier = Modifier.fillMaxWidth()) { Text("Aba Treinamento") }
-                Spacer(Modifier.height(12.dp))
-            }
             if (currentPage == MestrePanelPage.DASHBOARD) {
-                FilledTonalButton(
-                    onClick = { openPage(MestrePanelPage.CAMPAIGNS) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Campanhas")
+                val importAvailable = !isParsingImport && !isImporting
+                val pendingCount = suggestions.count { it.status == com.example.data.ProductSuggestion.STATUS_PENDING }
+                if (pendingCount > 0) {
+                    MestreSuggestionsPreview(
+                        suggestions = suggestions,
+                        onViewAll = { openPage(MestrePanelPage.SUGGESTIONS) }
+                    )
+                    Spacer(Modifier.height(16.dp))
                 }
-                Spacer(Modifier.height(12.dp))
                 MestreDashboardOverview(
-                    pendingSuggestions = suggestions.count { it.status == com.example.data.ProductSuggestion.STATUS_PENDING },
+                    pendingSuggestions = pendingCount,
                     productCount = allProducts.size,
                     activeCategoryCount = categoryDefinitions.count { it.isActive },
                     categoryCount = categoryDefinitions.size,
                     latestBackupAt = catalogSnapshots.maxOfOrNull { it.createdAt },
-                    importEnabled = !isParsingImport && !isImporting,
-                    onOpenCatalog = { openPage(MestrePanelPage.CONTENT) },
-                    onOpenCategories = { openPage(MestrePanelPage.CATEGORIES) },
-                    onManageTabs = onNavigateToManageTabs,
-                    onImportProducts = { importLauncher.launch("text/*") }
+                    ownerUid = quickActionsOwnerUid,
+                    quickActions = mapOf(
+                        MestreShortcut.APPEARANCE to listOf(
+                            MestreShortcutDestination("Fundos por tema e agendamentos") { openPage(MestrePanelPage.APPEARANCE_SETTINGS) },
+                            MestreShortcutDestination("Ícones e agendamentos") { openPage(MestrePanelPage.LAUNCHER_ICON_SETTINGS) },
+                            MestreShortcutDestination("Aparência Consultar Produtos") { openPage(MestrePanelPage.CONSULTATION_APPEARANCE_SETTINGS) }
+                        ),
+                        MestreShortcut.ACCESS to listOf(
+                            MestreShortcutDestination("Cadastros e Acessos") { openPage(MestrePanelPage.ACCESS_SETTINGS) }
+                        ),
+                        MestreShortcut.CATALOG to listOf(
+                            MestreShortcutDestination("Gerenciar catálogo") { openPage(MestrePanelPage.CONTENT) },
+                            MestreShortcutDestination("Categorias") { openPage(MestrePanelPage.CATEGORIES) },
+                            MestreShortcutDestination("Importar planilha", if (importAvailable) { { importLauncher.launch("text/*") } } else null)
+                        ),
+                        MestreShortcut.CAMPAIGNS to listOf(
+                            MestreShortcutDestination("Campanhas") { openPage(MestrePanelPage.CAMPAIGNS) },
+                            MestreShortcutDestination("Consultar encartes", onNavigateToEncartes)
+                        ),
+                        MestreShortcut.NOTIFICATIONS to listOf(
+                            MestreShortcutDestination("Notificações globais") { openPage(MestrePanelPage.NOTIFICATION_SETTINGS) }
+                        ),
+                        MestreShortcut.CONTENT to listOf(
+                            MestreShortcutDestination("Abas do aplicativo", onNavigateToManageTabs),
+                            MestreShortcutDestination("Treinamentos", onNavigateToTraining)
+                        )
+                    )
                 )
-                Spacer(modifier = Modifier.height(24.dp))
-
-                MestreSuggestionsPreview(
-                    suggestions = suggestions,
-                    onViewAll = { openPage(MestrePanelPage.SUGGESTIONS) }
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+                if (pendingCount == 0) {
+                    Spacer(Modifier.height(16.dp))
+                    MestreSuggestionsPreview(
+                        suggestions = suggestions,
+                        onViewAll = { openPage(MestrePanelPage.SUGGESTIONS) }
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
                 MestrePanelAreaNavigation(
                     onOpenCatalog = { openPage(MestrePanelPage.CONTENT) },
                     onOpenSettings = { openPage(MestrePanelPage.SETTINGS) },
+                    onOpenAccess = { openPage(MestrePanelPage.ACCESS_SETTINGS) },
                     onOpenAdvanced = { openPage(MestrePanelPage.ADVANCED) }
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
             }
 
             if (currentPage == MestrePanelPage.SUGGESTIONS) {
@@ -609,7 +631,7 @@ fun MestreScreen(
             }
 
             if (currentPage == MestrePanelPage.SETTINGS) {
-                MestreSettingsHub(
+                MestreGroupedSettingsHub(
                     onOpenHome = { openPage(MestrePanelPage.HOME_SETTINGS) },
                     onOpenAppearance = { openPage(MestrePanelPage.APPEARANCE_SETTINGS) },
                     onOpenCardAppearance = { openPage(MestrePanelPage.CARD_APPEARANCE_SETTINGS) },
@@ -623,7 +645,8 @@ fun MestreScreen(
                     onOpenLogins = { openPage(MestrePanelPage.INTEGRATION_LOGINS) },
                     onOpenUpdates = { openPage(MestrePanelPage.UPDATE_SETTINGS) },
                     onOpenPwa = { openPage(MestrePanelPage.PWA_SETTINGS) },
-                    onOpenPromotionStores = { openPage(MestrePanelPage.PROMOTION_STORES) }
+                    onOpenPromotionStores = { openPage(MestrePanelPage.PROMOTION_STORES) },
+                    onOpenTraining = onNavigateToTraining
                 )
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -697,6 +720,8 @@ fun MestreScreen(
                     onRefreshCatalogHistory = { viewModel.refreshCatalogHistory() },
                     onRestoreSnapshot = { snapshotToRestore = it }
                 )
+                Spacer(Modifier.height(16.dp))
+                MestreGeminiConnectionCard()
             }
 
             if (currentPage == MestrePanelPage.HOME_SETTINGS) {

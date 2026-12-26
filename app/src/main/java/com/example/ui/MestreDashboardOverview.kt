@@ -1,10 +1,13 @@
 package com.example.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -46,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +84,7 @@ import com.example.ui.theme.LocalGlassSoftStyle
 import com.example.ui.theme.glassSoftShadow
 import com.example.ui.theme.expressiveShadow
 import java.text.SimpleDateFormat
+import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -89,59 +96,75 @@ internal fun MestreDashboardOverview(
     activeCategoryCount: Int,
     categoryCount: Int,
     latestBackupAt: Long?,
-    importEnabled: Boolean,
-    onOpenCatalog: () -> Unit,
-    onOpenCategories: () -> Unit,
-    onManageTabs: () -> Unit,
-    onImportProducts: () -> Unit
+    ownerUid: String?,
+    quickActions: Map<MestreShortcut, List<MestreShortcutDestination>>
 ) {
-    val profile = rememberNrdScreenProfile()
     val expressive = LocalExpressiveStyle.current.enabled
+    val shape = RoundedCornerShape(if (expressive) 24.dp else 16.dp)
     Text(
         "Visão geral",
         style = MaterialTheme.typography.titleLarge,
-        fontWeight = if (expressive) FontWeight.ExtraBold else FontWeight.Normal
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth()
     )
-    Text(
-        "Acompanhe o aplicativo e acesse as tarefas mais usadas.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(modifier = Modifier.height(8.dp))
+    Spacer(Modifier.height(10.dp))
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().glassSoftShadow(shape).expressiveShadow(shape, 4.dp),
+        shape = shape
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                DashboardMetricCell("Pendências", pendingSuggestions.toString(), Icons.Default.PendingActions,
+                    Modifier.weight(1f), alert = pendingSuggestions > 0)
+                DashboardMetricDivider()
+                DashboardMetricCell("Produtos", NumberFormat.getIntegerInstance(Locale("pt", "BR")).format(productCount),
+                    Icons.Default.Inventory, Modifier.weight(1f))
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                DashboardMetricCell("Categorias", "$activeCategoryCount/$categoryCount",
+                    Icons.Default.Category, Modifier.weight(1f))
+                DashboardMetricDivider()
+                DashboardMetricCell("Último backup", latestBackupAt?.let(::formatDashboardDate) ?: "Nenhum",
+                    Icons.Default.Backup, Modifier.weight(1f))
+            }
+        }
+    }
 
-    NrdTwoActionLayout(
-        stackOnCompact = true,
-        first = { m -> DashboardMetricCard("Pendências", pendingSuggestions.toString(), Icons.Default.PendingActions, m) },
-        second = { m -> DashboardMetricCard("Produtos", productCount.toString(), Icons.Default.Inventory, m) }
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    NrdTwoActionLayout(
-        stackOnCompact = true,
-        first = { m -> DashboardMetricCard("Categorias ativas", "$activeCategoryCount de $categoryCount", Icons.Default.Category, m) },
-        second = { m -> DashboardMetricCard("Último backup", latestBackupAt?.let(::formatDashboardDate) ?: "Nenhum", Icons.Default.Backup, m) }
-    )
-
-    Spacer(modifier = Modifier.height(14.dp))
-    Text("Ações rápidas", style = MaterialTheme.typography.titleMedium)
-    Spacer(modifier = Modifier.height(6.dp))
-    NrdTwoActionLayout(
-        stackOnCompact = true,
-        first = { m -> DashboardQuickAction("Produtos", "Gerenciar catálogo", Icons.Default.Inventory, onOpenCatalog, modifier = m) },
-        second = { m -> DashboardQuickAction("Categorias", "Organizar grupos", Icons.Default.Category, onOpenCategories, modifier = m) }
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    NrdTwoActionLayout(
-        stackOnCompact = true,
-        first = { m -> DashboardQuickAction("Abas", "Organizar conteúdo", Icons.Default.ViewCarousel, onManageTabs, modifier = m) },
-        second = { m -> DashboardQuickAction("Importar", if (importEnabled) "CSV ou TSV" else "Aguarde...", Icons.Default.UploadFile, onImportProducts, enabled = importEnabled, modifier = m) }
-    )
-
-    Spacer(modifier = Modifier.height(14.dp))
-    MestreGeminiConnectionCard()
+    Spacer(Modifier.height(18.dp))
+    MestreQuickActions(ownerUid = ownerUid, destinations = quickActions)
 }
 
 @Composable
-private fun MestreGeminiConnectionCard() {
+private fun DashboardMetricDivider() {
+    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+}
+
+@Composable
+private fun DashboardMetricCell(
+    title: String, value: String, icon: ImageVector, modifier: Modifier, alert: Boolean = false
+) {
+    val expressive = LocalExpressiveStyle.current.enabled
+    Column(
+        modifier = modifier.heightIn(min = 82.dp).padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Icon(
+            imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp),
+            tint = when {
+                alert -> MaterialTheme.colorScheme.error
+                expressive -> expressiveFunctionIconColor(title)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun MestreGeminiConnectionCard() {
     val coroutineScope = rememberCoroutineScope()
     var isTesting by remember { mutableStateOf(false) }
     var resultText by remember { mutableStateOf<String?>(null) }
@@ -227,30 +250,37 @@ private fun MestreGeminiConnectionCard() {
 internal fun MestrePanelAreaNavigation(
     onOpenCatalog: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAccess: () -> Unit,
     onOpenAdvanced: () -> Unit
 ) {
-    Text("Áreas do painel", style = MaterialTheme.typography.titleMedium)
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Conteúdo e catálogo",
-        description = "Produtos, categorias, abas e importação",
-        icon = Icons.Default.Inventory,
-        onClick = onOpenCatalog
+    Text(
+        "Gerenciamento", style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth()
     )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Configuração do aplicativo",
-        description = "Home, aparência e notificações globais",
-        icon = Icons.Default.Settings,
-        onClick = onOpenSettings
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Ferramentas avançadas",
-        description = "Diagnóstico, sincronização e backups",
-        icon = Icons.Default.CloudSync,
-        onClick = onOpenAdvanced
-    )
+    Spacer(Modifier.height(8.dp))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        MestreManagementRow("Conteúdo e catálogo", Icons.Default.Inventory, onOpenCatalog)
+        MestreManagementRow("Configuração do aplicativo", Icons.Default.Settings, onOpenSettings)
+        MestreManagementRow("Usuários e acessos", Icons.Default.ManageAccounts, onOpenAccess)
+        MestreManagementRow("Ferramentas avançadas", Icons.Default.Build, onOpenAdvanced)
+    }
+}
+
+@Composable
+private fun MestreManagementRow(title: String, icon: ImageVector, onClick: () -> Unit) {
+    val expressive = LocalExpressiveStyle.current.enabled
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(if (expressive) 20.dp else 14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(icon, null, Modifier.size(24.dp),
+                tint = if (expressive) expressiveFunctionIconColor(title) else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
@@ -330,106 +360,6 @@ internal fun MestreContentHub(
     )
     Spacer(modifier = Modifier.height(6.dp))
     FlyerImportEntryCard()
-}
-
-@Composable
-internal fun MestreSettingsHub(
-    onOpenHome: () -> Unit,
-    onOpenAppearance: () -> Unit,
-    onOpenCardAppearance: () -> Unit,
-    onOpenBubbles: () -> Unit,
-    onOpenConsultationAppearance: () -> Unit,
-    onOpenNotifications: () -> Unit,
-    onOpenLauncherIcons: () -> Unit,
-    onOpenNovelties: () -> Unit,
-    onOpenWorkSchedule: () -> Unit,
-    onOpenAccess: () -> Unit,
-    onOpenLogins: () -> Unit,
-    onOpenUpdates: () -> Unit,
-    onOpenPwa: () -> Unit,
-    onOpenPromotionStores: () -> Unit
-) {
-    Text("Escolha o que deseja configurar", style = MaterialTheme.typography.titleMedium)
-    Text(
-        "Cada alteração global é publicada separadamente para todos os usuários.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(modifier = Modifier.height(8.dp))
-    MestreProductImageSources()
-    Spacer(modifier = Modifier.height(8.dp))
-    PanelAreaCard(
-        title = "Tela Home",
-        description = "Seções, quantidade de produtos e carrossel",
-        icon = Icons.Default.Home,
-        onClick = onOpenHome
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Aparência global",
-        description = "Tema, modo visual e fundos programados",
-        icon = Icons.Default.Palette,
-        onClick = onOpenAppearance
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Aparência Cartão",
-        description = "Fundo do cartão-convênio por tema",
-        icon = Icons.Default.CreditCard,
-        onClick = onOpenCardAppearance
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Movimentos das Bolhas",
-        description = "Velocidade e trajetos do Glass Expressivo",
-        icon = Icons.Default.Waves,
-        onClick = onOpenBubbles
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Aparência Consultar Produtos",
-        description = "Fundos e enquadramento exclusivos da consulta",
-        icon = Icons.Default.Palette,
-        onClick = onOpenConsultationAppearance
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Notificações globais",
-        description = "Políticas aplicadas aos aparelhos dos usuários",
-        icon = Icons.Default.Notifications,
-        onClick = onOpenNotifications
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Ícones",
-        description = "Visualizar artes e programar o ícone para todos os usuários",
-        icon = Icons.Default.Palette,
-        onClick = onOpenLauncherIcons
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Inserir Novidade",
-        description = "Crie avisos visuais por versão do aplicativo",
-        icon = Icons.Default.NewReleases,
-        onClick = onOpenNovelties
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(
-        title = "Inserir Escala",
-        description = "Ler foto, conferir matrículas na Área Restrita e publicar folgas",
-        icon = Icons.Default.CalendarMonth,
-        onClick = onOpenWorkSchedule
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(title = "Cadastros e Acessos", description = "Criar login e escolher as abas permitidas", icon = Icons.Default.ManageAccounts, onClick = onOpenAccess)
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(title = "Logins", description = "Testar e trocar os acessos de Ofertas, Sistema e Sistema Tech", icon = Icons.Default.Key, onClick = onOpenLogins)
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(title = "Atualização do aplicativo", description = "Escolher a versão mínima permitida", icon = Icons.Default.SystemUpdate, onClick = onOpenUpdates)
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(title = "Habilitar lojas", description = "Habilitar lojas e publicar documentos Visual Mix de promoções", icon = Icons.Default.Storefront, onClick = onOpenPromotionStores)
-    Spacer(modifier = Modifier.height(6.dp))
-    PanelAreaCard(title = "PWA", description = "Mostrar ou ocultar Promoções e Consultar Preços na versão web", icon = Icons.Default.Language, onClick = onOpenPwa)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -846,85 +776,6 @@ internal fun MestreNoveltySettings() {
 }
 
 @Composable
-private fun DashboardMetricCard(
-    title: String,
-    value: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier
-) {
-    val expressive = LocalExpressiveStyle.current.enabled
-    val profile = rememberNrdScreenProfile()
-    val shape = if (expressive) RoundedCornerShape(if (profile.compact) 20.dp else 24.dp) else MaterialTheme.shapes.medium
-    ElevatedCard(
-        modifier = modifier
-            .heightIn(min = if (expressive && profile.compact) 76.dp else 84.dp)
-            .glassSoftShadow(shape)
-            .expressiveShadow(shape, 6.dp),
-        shape = shape
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = expressiveFunctionIconColor(title),
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                title,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun DashboardQuickAction(
-    title: String,
-    description: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    val expressive = LocalExpressiveStyle.current.enabled
-    val profile = rememberNrdScreenProfile()
-    val shape = if (expressive) RoundedCornerShape(if (profile.compact) 20.dp else 24.dp) else MaterialTheme.shapes.medium
-    OutlinedCard(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
-            .heightIn(min = if (expressive && profile.compact) 72.dp else 78.dp)
-            .glassSoftShadow(shape)
-            .expressiveShadow(shape, 5.dp),
-        shape = shape
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = expressiveFunctionIconColor(title),
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun PanelAreaCard(
     title: String,
     description: String,
@@ -983,4 +834,4 @@ private fun PanelAreaCard(
 }
 
 private fun formatDashboardDate(timestamp: Long): String =
-    SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date(timestamp))
+    SimpleDateFormat("dd/MM • HH:mm", Locale("pt", "BR")).format(Date(timestamp))
