@@ -1,3 +1,4 @@
+import {validProductEvents} from "./new-products.mjs";
 import { validSync } from './promotion-sync.mjs';
 import { resolvePromotions } from '../nordestao-catalog-resolver/handler.mjs';
 import { providerOrder } from './provider-routing.mjs';
@@ -63,8 +64,8 @@ export function clean(value, depth = 0) {
 }
 export function validate(input) {
   if (!input || Array.isArray(input) || typeof input !== 'object') return false;
-  if (validSync(input)) return true;
-  if (['access','provider_status','health','health_promotions','health_sync','health_categories','health_catalog','health_search','promotion_tick','master_campaigns_snapshot','master_campaigns_tick'].includes(input.operation)) return Object.keys(input).length === 1;
+  if (validSync(input) || validProductEvents(input)) return true;
+  if (['access','provider_status','health','health_promotions','health_sync','health_categories','health_catalog','health_search','health_new_products','promotion_tick','master_campaigns_snapshot','master_campaigns_tick'].includes(input.operation)) return Object.keys(input).length === 1;
   if (Object.keys(input).some(k => !['path','parameters'].includes(k)) || !routes.has(input.path) || !Array.isArray(input.parameters) || input.parameters.length > 24) return false;
   if (input.path === "Promotion/all" && input.parameters.some(pair => !["pageSize","pageIndex"].includes(pair?.[0]))) return false;
   const seen = new Set();
@@ -289,12 +290,26 @@ export function createHandler({authorize, credentials, fetcher = fetch, enrichPr
     if (!validate(input)) return reply(400,{error:'INVALID_REQUEST'});
     if (identity.promotionsOnly && !['access','promotion_status','promotion_sync','promotion_refresh'].includes(input.operation) && input.path !== 'Promotion/all') return reply(403,{error:'ACCESS_DENIED'});
     if (identity.scheduler && !['promotion_tick','master_campaigns_tick'].includes(input.operation)) return reply(403,{error:'ACCESS_DENIED'});
+    if (req.headers.get('x-nrd-scope') === 'new-products' &&
+        !['master_new_products','master_new_products_summary'].includes(input.operation)) return reply(403,{error:'ACCESS_DENIED'});
+    if (['master_new_products','master_new_products_summary'].includes(input.operation)) {
+      if (!identity.master || identity.promotionsOnly || identity.scheduler || identity.probe || req.headers.get('x-nrd-scope') !== 'new-products')
+        return reply(403,{error:'ACCESS_DENIED'});
+      try {
+        const result = input.operation === 'master_new_products' ? await acpTechClient?.newProducts(input) : await acpTechClient?.newProductSummary(input);
+        return result ? reply(200,result) : reply(503,{error:'PRODUCT_EVENTS_UNAVAILABLE'});
+      } catch(error) {
+        if (error?.message === 'ACPTECH_EVENT_BASELINE_EXPIRED') return reply(409,{error:'PRODUCT_EVENTS_BASELINE_EXPIRED'});
+        console.warn('ACPTECH_PRODUCT_EVENTS', /^[A-Z0-9_]+$/.test(String(error?.message))?error.message:'UNAVAILABLE');
+        return reply(503,{error:'PRODUCT_EVENTS_UNAVAILABLE'});
+      }
+    }
     if (req.headers.get('x-nrd-scope') === 'campaigns' && input.operation !== 'master_campaigns_snapshot')
       return reply(403,{error:'ACCESS_DENIED'});
     if (input.operation === 'promotion_tick' && !identity.scheduler) return reply(403,{error:'ACCESS_DENIED'});
     // CI may exercise exactly one fixed read to validate migration readiness, never arbitrary queries.
-    if (identity.probe && !['health','health_promotions','health_sync','health_categories','health_catalog','health_search'].includes(input.operation)) return reply(403,{error:'ACCESS_DENIED'});
-    if (['health','health_promotions','health_sync','health_categories','health_catalog','health_search'].includes(input.operation) && !identity.probe) return reply(403,{error:'ACCESS_DENIED'});
+    if (identity.probe && !['health','health_promotions','health_sync','health_categories','health_catalog','health_search','health_new_products'].includes(input.operation)) return reply(403,{error:'ACCESS_DENIED'});
+    if (['health','health_promotions','health_sync','health_categories','health_catalog','health_search','health_new_products'].includes(input.operation) && !identity.probe) return reply(403,{error:'ACCESS_DENIED'});
     if (input.operation === 'master_campaigns_snapshot' || input.operation === 'master_campaigns_tick') {
       const tick = input.operation === 'master_campaigns_tick';
       if (tick ? !identity.scheduler : (!identity.master && identity.campaigns !== true)) return reply(403,{error:'ACCESS_DENIED'});
@@ -323,6 +338,15 @@ export function createHandler({authorize, credentials, fetcher = fetch, enrichPr
       const primary = selected === 'legacy' && legacyEnabled || selected === 'acptech' && acpTechEnabled
         ? selected : acpTechEnabled ? 'acptech' : 'legacy';
       return reply(200,{legacyEnabled,acpTechEnabled,primary});
+    }
+    if (input.operation === 'health_new_products') {
+      // Existing signed CI probe may validate a fixed recent window. Never exposes
+      // names, codes, source tokens, or caller-controlled searches.
+      try {
+        const sample=await acpTechClient?.newProductSummary({since:Date.now()-6*86400000,kinds:['new','updated','removed']});
+        if(!sample?.events)throw Error('PRODUCT_EVENTS_UNAVAILABLE');
+        return reply(200,{ok:true,counts:Object.fromEntries(['new','updated','removed'].map(k=>[k,sample.events[k].totalCount]))});
+      } catch {return reply(503,{error:'PRODUCT_EVENTS_UNAVAILABLE'});}
     }
     if (!(await enabledProviderOrder()).length) return reply(503,{error:'SERVICE_NOT_READY'});
     if (input.operation === 'access') return reply(200,{ok:true});

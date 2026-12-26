@@ -68,6 +68,9 @@ jobs:
           status, body = post({'operation':'health_catalog'}, {'x-github-oidc-token':token})
           assert status == 200 and body == {'ok':True}, f'Catalog image readiness failed for code 2021000: HTTP {status}, {body.get("error", "invalid result")}'
           print('Catalog code 2021000: exact internal-code match and official image HEAD passed.')
+          status, body = post({'operation':'health_new_products'}, {'x-github-oidc-token':token})
+          assert status == 200 and body.get('ok') is True and set(body.get('counts',{})) == {'new','updated','removed'}, f'Product event source readiness failed: HTTP {status}'
+          print('Product event source: bounded counts only', json.dumps(body['counts']))
           status, body = post({'operation':'health_sync'}, {'x-github-oidc-token':token})
           if status == 429 and body == {'error':'SYNC_RATE_LIMITED'}:
               pending.append('Differential sync')

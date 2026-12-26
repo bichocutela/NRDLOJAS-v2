@@ -65,6 +65,18 @@ class AcpGatewayClientTest {
         assertEquals(2, body.getJSONArray("parameters").length())
         assertFalse(body.has("password")); assertFalse(body.has("login"))
     }
+    @Test fun newProductsUseDedicatedMasterScopeAndNeverFallBack() = runBlocking {
+        val server=Server()
+        gateway(server).newProducts(ProductEventKind.NEW,7,0)
+        val request=server.requests.single()
+        assertEquals("new-products",request.header("x-nrd-scope"))
+        val buffer=okio.Buffer();request.body!!.writeTo(buffer)
+        assertEquals("master_new_products",JSONObject(buffer.readUtf8()).getString("operation"))
+        server.status=403
+        assertTrue(runCatching{gateway(server).newProducts(ProductEventKind.NEW,7,0)}.exceptionOrNull() is AcpUnauthorized)
+        assertEquals(2,server.requests.size)
+    }
+
     @Test fun productionApiUsesGatewayForConfirmationAndReads() = runBlocking {
         val server = Server(); val api = AcpApi(Store(), gateway = gateway(server))
         assertTrue(api.hasCredentials()); api.confirmAccess(); api.get("Product/all", emptyList())

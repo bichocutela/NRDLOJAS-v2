@@ -10,6 +10,10 @@ import com.example.data.NordestaoStoreOffer
 import com.example.data.NordestaoStoreOffersSnapshot
 import com.example.data.UserPreferences
 import kotlinx.coroutines.flow.first
+import java.math.BigDecimal
+import java.text.NumberFormat
+import java.util.Locale
+import com.example.data.ProductStandards
 
 /**
  * Per-device notifications for the OFFICIAL Nossas Lojas > Ofertas catalog.
@@ -72,6 +76,27 @@ object StoreOfferNotifications {
         }
     }
 
+    internal fun detailedDiscountBody(offers: List<NordestaoStoreOffer>): String {
+        val currency = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"))
+        fun brl(cents: Long) = currency.format(BigDecimal.valueOf(cents, 2))
+        val top = offers.sortedWith(compareByDescending<NordestaoStoreOffer> { it.discount }.thenBy { it.description })
+        return buildString {
+            append(if (top.size == 1) "1 oferta na sua loja" else "${top.size} ofertas na sua loja")
+            top.take(6).forEach { offer ->
+                append("\n• ").append(ProductStandards.formatProductName(offer.description).take(90))
+                append(" — ").append(offer.discount).append("% OFF")
+                if (offer.showPrice && offer.priceCents > 0L) {
+                    if (offer.originalPriceCents > offer.priceCents) append(" | De ").append(brl(offer.originalPriceCents)).append(" por ")
+                    else append(" | ")
+                    append(brl(offer.priceCents))
+                } else append(" | Preço não informado")
+                if (offer.validity.isNotBlank()) append(" • até ").append(offer.validity)
+                if (offer.activationRequired) append(" • requer ativação")
+            }
+            if (top.size > 6) append("\n+ ").append(top.size - 6).append(" ofertas no aplicativo.")
+        }
+    }
+
     suspend fun notifyIfNew(context: Context, snapshot: NordestaoStoreOffersSnapshot) {
         if (mode(context) == Mode.OFF || !UserPreferences(context).notificationsEnabled.first()) return
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -87,6 +112,7 @@ object StoreOfferNotifications {
         val names = top.take(2).joinToString("; ") { it.description }
         val body = newOffers.size.toString() + (if (newOffers.size == 1) " oferta na sua loja: " else " ofertas na sua loja: ") +
             names + (if (newOffers.size > 2) " e outras." else ".")
-        NotificationHelper.showNotification(context, "STORE_OFFER_ALERT", title, body)
+        val detailed = if (selected == Mode.ABOVE_50 || selected == Mode.ABOVE_60) detailedDiscountBody(top) else body
+        NotificationHelper.showNotification(context, "STORE_OFFER_ALERT", title, detailed)
     }
 }

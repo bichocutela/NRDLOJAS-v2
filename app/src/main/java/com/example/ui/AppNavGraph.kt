@@ -64,6 +64,10 @@ import com.example.data.RemoteHomeSettings
 import com.example.data.FirebaseService
 import com.example.data.avaria.avariaOwnerForSession
 import com.example.data.acp.campaignsOwnerForSession
+import com.example.data.acp.exactMasterCampaignUid
+import com.example.data.acp.ProductEventKind
+import com.example.util.NewProductNotifications
+import com.example.util.NewProductNoticeRequest
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.example.entrypoints.NrdQuickAction
 import com.example.util.CampaignNotificationRequest
@@ -88,6 +92,8 @@ fun AppNavGraph(
     productCodeFromNotification: String? = null,
     campaignNotificationRequest: CampaignNotificationRequest? = null,
     onCampaignNotificationConsumed: () -> Unit = {},
+    newProductNoticeRequest: NewProductNoticeRequest? = null,
+    onNewProductNoticeConsumed: () -> Unit = {},
     quickAction: NrdQuickAction? = null,
     onQuickActionConsumed: () -> Unit = {},
     sharedOrderPdfUri: String? = null,
@@ -162,6 +168,19 @@ fun AppNavGraph(
             android.widget.Toast.makeText(context, "Este aviso não está disponível para esta conta.", android.widget.Toast.LENGTH_LONG).show()
         }
         onCampaignNotificationConsumed()
+    }
+    fun currentNewProductsOwner(): String? = firebaseAuth.currentUser?.let { user ->
+        if (isLoggedIn && userRole == "mestre") exactMasterCampaignUid(user.email,user.uid) else null
+    }
+    val newProductsOwnerUid = currentNewProductsOwner()
+    LaunchedEffect(newProductNoticeRequest, newProductsOwnerUid) {
+        val request = newProductNoticeRequest ?: return@LaunchedEffect
+        if (newProductsOwnerUid != null && NewProductNotifications.matches(context,request)) {
+            navController.navigate("new_products/${request.kind.wire}") { launchSingleTop = true }
+            onNewProductNoticeConsumed()
+        } else if (newProductsOwnerUid != null || firebaseAuth.currentUser == null || managementRoleForEmail(firebaseAuth.currentUser?.email) != "mestre") {
+            onNewProductNoticeConsumed()
+        }
     }
     val glassSoftStyle = LocalGlassSoftStyle.current
     val expressiveStyle = LocalExpressiveStyle.current
@@ -400,6 +419,10 @@ fun AppNavGraph(
                         scope.launch { drawerState.close() }
                         openProfileSection("profile")
                     },
+                    onGoToNewProducts = if (newProductsOwnerUid != null) ({
+                        scope.launch { drawerState.close() }
+                        navController.navigate("new_products/new") { launchSingleTop = true }
+                    }) else null,
                     onGoToEncartes = { scope.launch { drawerState.close() }; navController.navigate("encartes") { launchSingleTop = true } },
                     onGoToStores = { scope.launch { drawerState.close() }; navController.navigate("nordestao_stores") { launchSingleTop = true } },
                     onGoToSettings = { scope.launch { drawerState.close() }; navController.navigate("settings") },
@@ -464,6 +487,15 @@ fun AppNavGraph(
                             navController.navigate("mestre/banner/$themeKey") { launchSingleTop = true }
                         }
                     )
+                }
+                composable("new_products/{kind}") { entry ->
+                    RestrictedRoute(false,newProductsOwnerUid != null,{ navController.navigateToSearch() }) {
+                        newProductsOwnerUid?.let { uid -> key(uid) {
+                            NewProductsScreen(uid, { currentNewProductsOwner() == uid },
+                                ProductEventKind.fromWire(entry.arguments?.getString("kind")) ?: ProductEventKind.NEW,
+                                onBack = { navController.popBackStack() })
+                        } }
+                    }
                 }
                 composable("acp_campaigns") {
                     RestrictedRoute(access.loading && campaignsOwnerUid == null, campaignsOwnerUid != null, {
@@ -1016,7 +1048,8 @@ fun LoginDrawerContent(
     showTraining: Boolean = false,
     onGoToTraining: () -> Unit = {},
     onGoToAvaria: (() -> Unit)? = null,
-    onGoToCampaigns: (() -> Unit)? = null
+    onGoToCampaigns: (() -> Unit)? = null,
+    onGoToNewProducts: (() -> Unit)? = null
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -1343,6 +1376,10 @@ fun LoginDrawerContent(
             Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         }
         if (showFlyers) DrawerActionButton(label = "Encartes", icon = Icons.Default.MenuBook, onClick = onGoToEncartes)
+        if (isLoggedIn && userRole == "mestre" && onGoToNewProducts != null) {
+            Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
+            DrawerActionButton(label = "Produtos Novos", icon = Icons.Default.Category, onClick = onGoToNewProducts)
+        }
         Spacer(modifier = Modifier.height(if (expressive) 6.dp else 8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
