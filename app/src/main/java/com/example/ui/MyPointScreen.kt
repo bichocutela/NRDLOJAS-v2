@@ -118,7 +118,9 @@ fun MyPointScreen(
     onNavigateBack: () -> Unit,
     onSignOut: () -> Unit,
     focusSection: String? = null,
-    focusRequestKey: Long = 0L
+    focusRequestKey: Long = 0L,
+    avatarId: Int = 0,
+    onChooseAvatar: (() -> Unit)? = null
 ) {
     val configuration = LocalConfiguration.current
     val expressiveStyle = LocalExpressiveStyle.current
@@ -272,6 +274,16 @@ fun MyPointScreen(
             },
             navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.Default.ArrowBack, "Voltar") } },
             actions = {
+                if (onChooseAvatar != null) {
+                    IconButton(onClick = onChooseAvatar) {
+                        ProfileAvatarCircle(
+                            avatarId = avatarId,
+                            officialPhoto = employeePhotoModel,
+                            size = 32.dp,
+                            description = "Avatar"
+                        )
+                    }
+                }
                 IconButton(
                     onClick = ::load,
                     enabled = !loading,
