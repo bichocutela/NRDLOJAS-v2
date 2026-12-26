@@ -5,12 +5,13 @@ on:
     paths:
       - '.github/workflows/nrd-appearance-drive-20261109.yml'
       - '.github/data-jobs/churrasco-202612/links.json'
+      - '.github/data-jobs/foco-reveillon-2026/**'
   workflow_dispatch:
     inputs:
       campaign:
         description: Campanha para publicar
         type: choice
-        options: [hortifruti, churrasco]
+        options: [hortifruti, churrasco, foco-reveillon]
         default: hortifruti
 
 permissions:
@@ -45,13 +46,17 @@ jobs:
               git fetch --no-tags --depth=1 origin "$BEFORE"
             fi
             changed=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/churrasco-202612/links.json)
-            if [[ "$changed" == '.github/data-jobs/churrasco-202612/links.json' ]]; then
+            foco=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-reveillon-2026)
+            if [[ -n "$foco" ]]; then
+              [[ -z "$changed" ]]
+              selected=foco-reveillon
+            elif [[ "$changed" == '.github/data-jobs/churrasco-202612/links.json' ]]; then
               selected=churrasco
             else
               selected=hortifruti
             fi
           fi
-          [[ "$selected" == hortifruti || "$selected" == churrasco ]]
+          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon ]]
           echo "name=$selected" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
@@ -66,6 +71,13 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: node .github/data-jobs/churrasco-202612/publish.mjs publish
+      - name: Testar e publicar apenas os três fundos Foco de Réveillon
+        if: steps.campaign.outputs.name == 'foco-reveillon'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node --test .github/data-jobs/foco-reveillon-2026/publish.test.mjs
+          node .github/data-jobs/foco-reveillon-2026/publish.mjs publish
       - name: Guardar backup da agenda e recibo de publicação
         if: always() && steps.campaign.outputs.name == 'hortifruti'
         uses: actions/upload-artifact@v4
