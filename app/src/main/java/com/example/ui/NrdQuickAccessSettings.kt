@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,12 +31,14 @@ import com.example.entrypoints.NrdQuickAction
 internal fun NrdQuickAccessSettings() {
     val context = LocalContext.current
     var expanded by rememberSaveable { mutableStateOf(false) }
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "Ocultar atalhos e widget" else "Atalhos e widget")
-            }
-            if (expanded) {
+    PersonalSettingsSection(
+        title = "Atalhos e widgets",
+        summary = "Tela inicial e painel rápido do Android",
+        expanded = expanded,
+        onToggle = { expanded = !expanded }
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Widgets", style = MaterialTheme.typography.titleSmall)
                 Text("Abra a busca, o leitor ou os encartes direto da tela inicial.",
                     modifier = Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = {
@@ -65,6 +67,8 @@ internal fun NrdQuickAccessSettings() {
                     ).show()
                 }) { Text("Adicionar widget Encarte Natal/RN") }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    HorizontalDivider()
+                    Text("Atalhos da tela inicial", style = MaterialTheme.typography.titleSmall)
                     NrdQuickAction.entries.forEach { action ->
                         TextButton(onClick = {
                             if (!NrdQuickAccess.pinShortcut(context, action)) Toast.makeText(
@@ -73,6 +77,8 @@ internal fun NrdQuickAccessSettings() {
                         }) { Text("Fixar: ${stringResource(action.label)}") }
                     }
                 }
+                HorizontalDivider()
+                Text("Painel rápido do Android", style = MaterialTheme.typography.titleSmall)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     TextButton(onClick = {
                         NrdQuickAccess.requestTile(context) { result ->
@@ -88,7 +94,6 @@ internal fun NrdQuickAccessSettings() {
                 }
                 Text("Você também pode editar as Configurações rápidas do Android e adicionar Escanear com NRD.",
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }

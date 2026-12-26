@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -102,6 +103,11 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
     val appearanceExpanded by viewModel.userPreferences.settingsAppearanceExpanded.collectAsState(initial = false)
     val notificationsExpanded by viewModel.userPreferences.settingsNotificationsExpanded.collectAsState(initial = false)
     val feedbackExpanded by viewModel.userPreferences.settingsFeedbackExpanded.collectAsState(initial = false)
+    var textExpanded by rememberSaveable { mutableStateOf(false) }
+    var textAdvancedExpanded by rememberSaveable { mutableStateOf(false) }
+    var dynamicExpanded by rememberSaveable { mutableStateOf(false) }
+    var vibrationExpanded by rememberSaveable { mutableStateOf(false) }
+    var historyExpanded by rememberSaveable { mutableStateOf(false) }
 
     var showSuggestionDialog by remember { mutableStateOf(false) }
     var suggestionText by remember { mutableStateOf("") }
@@ -147,126 +153,17 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             
-            NrdQuickAccessSettings()
-            SettingsSectionHeader(
+            PersonalSettingsSection(
                 title = "Aparência",
-                summary = "Fonte, temas, modo de aparência e vibração",
+                summary = "${personalThemeLabel(appTheme)} · ${personalAppearanceModeLabel(appearanceMode)}",
                 expanded = appearanceExpanded,
                 onToggle = { coroutineScope.launch { viewModel.userPreferences.setSettingsAppearanceExpanded(!appearanceExpanded) } }
-            )
-            if (appearanceExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Escala da interface",
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                "Ajusta em conjunto letras, espaçamentos, cards, ícones e botões para manter tudo enquadrado.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Slider(
-                    value = interfaceScaleDraft,
-                    onValueChange = { interfaceScaleDraft = it },
-                    onValueChangeFinished = {
-                        coroutineScope.launch {
-                            viewModel.userPreferences.setFontScale(interfaceScaleDraft)
-                        }
-                    },
-                    valueRange = 0.75f..1.30f,
-                    steps = 10,
-                    colors = expressiveSliderColors,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    String.format("%.2fx", interfaceScaleDraft),
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
-            Button(
-                onClick = {
-                    interfaceScaleDraft = 1.0f
-                    coroutineScope.launch { viewModel.userPreferences.setFontScale(1.0f) }
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
-            ) {
-                Text("Restaurar Padrão")
-            }
-
-            Text("Tamanho do número do código", style = MaterialTheme.typography.titleSmall)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Slider(
-                    value = barcodeNumberScale,
-                    onValueChange = { coroutineScope.launch { viewModel.userPreferences.setBarcodeNumberScale(it) } },
-                    valueRange = 0.8f..1.6f,
-                    steps = 7,
-                    colors = expressiveSliderColors,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(String.format("%.1fx", barcodeNumberScale), style = MaterialTheme.typography.labelLarge)
-            }
-            Text("Controla o número exibido acima do código de barras.", style = MaterialTheme.typography.bodySmall)
-
-            Text("Tamanho do título do produto", style = MaterialTheme.typography.titleSmall)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Slider(
-                    value = barcodeTitleScale,
-                    onValueChange = { coroutineScope.launch { viewModel.userPreferences.setBarcodeTitleScale(it) } },
-                    valueRange = 0.8f..1.5f,
-                    steps = 6,
-                    colors = expressiveSliderColors,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(String.format("%.1fx", barcodeTitleScale), style = MaterialTheme.typography.labelLarge)
-            }
-            Text("Controla somente o título no diálogo do código de barras.", style = MaterialTheme.typography.bodySmall)
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Aumentar letras da tela inicial", modifier = Modifier.weight(1f))
-                Switch(checked = largeText, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setLargeText(it) } }, colors = expressiveSwitchColors)
-            }
-            
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Letras em contorno negrito", modifier = Modifier.weight(1f))
-                Switch(checked = boldOutline, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setBoldOutline(it) } }, colors = expressiveSwitchColors)
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Outros textos em maiúsculas e negrito", modifier = Modifier.weight(1f))
-                Switch(checked = uppercaseBold, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setUppercaseBold(it) } }, colors = expressiveSwitchColors)
-            }
-            
-            HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-            
             Text("Tema do Aplicativo", style = MaterialTheme.typography.titleMedium, color = getDynamicThemeColor(1, appTheme, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary).first)
             
             var expandedThemeMenu by remember { mutableStateOf(false) }
-            val themeOptions = listOf(
-                "multicolor" to "Multicolorido",
-                "red" to "Vermelho",
-                "gold" to "Dourado",
-                "green" to "Verde",
-                "blue" to "Azul",
-                "orange" to "Laranja",
-                "glass" to "Glass Soft",
-                "expressive" to "Expressivo",
-                "foco" to "Foco (Fosco)"
-            )
-            
+            val themeOptions = personalThemeOptions
+
             Box(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = themeOptions.find { it.first == appTheme }?.second ?: "Multicolorido",
@@ -295,6 +192,73 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Modo de aparência",
+                style = MaterialTheme.typography.titleMedium,
+                color = getDynamicThemeColor(2, appTheme, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary).first
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            val normalizedAppearanceMode = appearanceMode.takeIf { it in setOf("light", "dark", "system") } ?: "system"
+            val appearanceOptions = listOf(
+                "light" to "Claro",
+                "dark" to "Escuro",
+                "system" to "Padrão"
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                appearanceOptions.forEach { (modeKey, modeLabel) ->
+                    val isSelected = normalizedAppearanceMode == modeKey
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .glassSoftShadow(MaterialTheme.shapes.medium, 4.dp)
+                            .clickable {
+                                coroutineScope.launch {
+                                    viewModel.userPreferences.setAppearanceMode(modeKey)
+                                }
+                            },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        ),
+                        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(modeLabel, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+            Text(
+                if (normalizedAppearanceMode == "dark") {
+                    "Modo escuro ativo: os destaques seguem a cor predominante do tema selecionado."
+                } else if (normalizedAppearanceMode == "system") {
+                    "Padrão segue a configuração de aparência do telefone."
+                } else {
+                    "Modo claro ativo."
+                },
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             if (appTheme == "expressive") {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -691,102 +655,122 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                 }
             }
             
-                        Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                "Modo de aparência",
-                style = MaterialTheme.typography.titleMedium,
-                color = getDynamicThemeColor(2, appTheme, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary).first
-            )
-            Text(
-                "Escolha como as cores do aplicativo serão exibidas.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-
-            val normalizedAppearanceMode = appearanceMode.takeIf { it in setOf("light", "dark", "system") } ?: "system"
-            val appearanceOptions = listOf(
-                "light" to "Claro",
-                "dark" to "Escuro",
-                "system" to "Padrão"
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                appearanceOptions.forEach { (modeKey, modeLabel) ->
-                    val isSelected = normalizedAppearanceMode == modeKey
-                    Card(
-                        modifier = Modifier
-                            .weight(1f)
-                            .glassSoftShadow(MaterialTheme.shapes.medium, 4.dp)
-                            .clickable {
-                                coroutineScope.launch {
-                                    viewModel.userPreferences.setAppearanceMode(modeKey)
-                                }
-                            },
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            contentColor = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        ),
-                        border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(modeLabel, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
             }
+
+            PersonalSettingsSection(
+                title = "Texto e acessibilidade",
+                summary = "Escala da interface, letras e código de barras",
+                expanded = textExpanded,
+                onToggle = { textExpanded = !textExpanded }
+            ) {
             Text(
-                if (normalizedAppearanceMode == "dark") {
-                    "Modo escuro ativo: os destaques seguem a cor predominante do tema selecionado."
-                } else {
-                    "Padrão segue a configuração de aparência do telefone."
-                },
-                modifier = Modifier.padding(top = 4.dp),
+                "Escala da interface",
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                "Ajusta letras, espaçamentos, cartões, ícones e botões.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
-            Text("Vibração", style = MaterialTheme.typography.titleMedium, color = getDynamicThemeColor(3, appTheme, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary).first)
-
-            
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Vibrar ao clicar no balão", modifier = Modifier.weight(1f))
-                Switch(checked = vibrateOnClick, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setVibrateOnClick(it) } }, colors = expressiveSwitchColors)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Slider(
+                    value = interfaceScaleDraft,
+                    onValueChange = { interfaceScaleDraft = it },
+                    onValueChangeFinished = {
+                        coroutineScope.launch {
+                            viewModel.userPreferences.setFontScale(interfaceScaleDraft)
+                        }
+                    },
+                    valueRange = 0.75f..1.30f,
+                    steps = 10,
+                    colors = expressiveSliderColors,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    String.format("%.2fx", interfaceScaleDraft),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            TextButton(
+                onClick = {
+                    interfaceScaleDraft = 1.0f
+                    coroutineScope.launch { viewModel.userPreferences.setFontScale(1.0f) }
+                },
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
+                Text("Restaurar Padrão")
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Vibrar ao achar produto", modifier = Modifier.weight(1f))
-                Switch(checked = vibrateOnFound, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setVibrateOnFound(it) } }, colors = expressiveSwitchColors)
+                Text("Aumentar letras da tela inicial", modifier = Modifier.weight(1f))
+                Switch(checked = largeText, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setLargeText(it) } }, colors = expressiveSwitchColors)
             }
             
-                            }
+                PersonalSettingsSection(
+                    title = "Ajustes avançados de texto",
+                    summary = "Tamanho do código, título, contorno e negrito",
+                    expanded = textAdvancedExpanded,
+                    onToggle = { textAdvancedExpanded = !textAdvancedExpanded }
+                ) {
+            Text("Tamanho do número do código", style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Slider(
+                    value = barcodeNumberScale,
+                    onValueChange = { coroutineScope.launch { viewModel.userPreferences.setBarcodeNumberScale(it) } },
+                    valueRange = 0.8f..1.6f,
+                    steps = 7,
+                    colors = expressiveSliderColors,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(String.format("%.1fx", barcodeNumberScale), style = MaterialTheme.typography.labelLarge)
+            }
+            Text("Controla o número exibido acima do código de barras.", style = MaterialTheme.typography.bodySmall)
+
+            Text("Tamanho do título do produto", style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Slider(
+                    value = barcodeTitleScale,
+                    onValueChange = { coroutineScope.launch { viewModel.userPreferences.setBarcodeTitleScale(it) } },
+                    valueRange = 0.8f..1.5f,
+                    steps = 6,
+                    colors = expressiveSliderColors,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(String.format("%.1fx", barcodeTitleScale), style = MaterialTheme.typography.labelLarge)
+            }
+            Text("Controla somente o título no diálogo do código de barras.", style = MaterialTheme.typography.bodySmall)
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Letras em contorno negrito", modifier = Modifier.weight(1f))
+                Switch(checked = boldOutline, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setBoldOutline(it) } }, colors = expressiveSwitchColors)
             }
 
-            SettingsSectionHeader(
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Outros textos em maiúsculas e negrito", modifier = Modifier.weight(1f))
+                Switch(checked = uppercaseBold, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setUppercaseBold(it) } }, colors = expressiveSwitchColors)
+            }
+            
+                }
+            }
+
+            PersonalSettingsSection(
                 title = "Notificações",
                 summary = if (notificationsEnabled) "Ativadas" else "Desativadas",
                 expanded = notificationsExpanded,
                 onToggle = { coroutineScope.launch { viewModel.userPreferences.setSettingsNotificationsExpanded(!notificationsExpanded) } }
-            )
-            if (notificationsExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-
-            
+            ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Notificações Gerais", modifier = Modifier.weight(1f))
                 Switch(
@@ -803,7 +787,6 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                     }
                 )
             }
-            DynamicNotificationSettings()
             if (notificationsEnabled) {
                 Text("Preferências de notificações", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
                 Row(modifier = Modifier.fillMaxWidth().padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -814,20 +797,44 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                     Text("Produto adicionado", modifier = Modifier.weight(1f))
                     Switch(checked = notificationsProductAddedEnabled, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setNotificationsProductAddedEnabled(it) } }, colors = expressiveSwitchColors)
                 }
-                        }
+            }
+                PersonalSettingsSection(
+                    title = "Personalização dinâmica",
+                    summary = "Interface do aparelho, cores e prévia",
+                    expanded = dynamicExpanded,
+                    onToggle = { dynamicExpanded = !dynamicExpanded }
+                ) {
+                    DynamicNotificationSettings()
                 }
             }
 
+            NrdQuickAccessSettings()
+
+            PersonalSettingsSection(
+                title = "Vibração",
+                summary = if (vibrateOnClick || vibrateOnFound) "Ao tocar ou encontrar produtos" else "Desativada",
+                expanded = vibrationExpanded,
+                onToggle = { vibrationExpanded = !vibrationExpanded }
+            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Vibrar ao clicar no balão", modifier = Modifier.weight(1f))
+                Switch(checked = vibrateOnClick, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setVibrateOnClick(it) } }, colors = expressiveSwitchColors)
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Vibrar ao achar produto", modifier = Modifier.weight(1f))
+                Switch(checked = vibrateOnFound, onCheckedChange = { coroutineScope.launch { viewModel.userPreferences.setVibrateOnFound(it) } }, colors = expressiveSwitchColors)
+            }
+            
+            }
+
             val feedbackColors = getDynamicThemeColor(4, appTheme, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-            SettingsSectionHeader(
+            PersonalSettingsSection(
                 title = "Ajuda e feedback",
                 summary = "Enviar sugestões e consultar o histórico",
                 expanded = feedbackExpanded,
                 onToggle = { coroutineScope.launch { viewModel.userPreferences.setSettingsFeedbackExpanded(!feedbackExpanded) } }
-            )
-            if (feedbackExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-
+            ) {
             Button(
                 onClick = { showSuggestionDialog = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -845,11 +852,12 @@ fun SettingsScreen(viewModel: MainViewModel, onNavigateBack: () -> Unit) {
                     onClick = { selectedCorrectedSuggestion = suggestion }
                 )
             }
-            Text(
-                "Histórico de sugestões",
-                style = MaterialTheme.typography.titleMedium,
-                color = feedbackColors.first
-            )
+                PersonalSettingsSection(
+                    title = "Histórico de sugestões",
+                    summary = if (publicSuggestions.isEmpty()) "Nenhuma sugestão registrada" else "Consulte sugestões anteriores",
+                    expanded = historyExpanded,
+                    onToggle = { historyExpanded = !historyExpanded }
+                ) {
             Text(
                 "Consulte antes de enviar uma nova sugestão para evitar pedidos repetidos.",
                 style = MaterialTheme.typography.bodySmall
@@ -1075,7 +1083,7 @@ private fun GlassExpressiveLivePreview(
 }
 
 @Composable
-private fun SettingsSectionHeader(
+internal fun SettingsSectionHeader(
     title: String,
     summary: String,
     expanded: Boolean,
@@ -1092,7 +1100,8 @@ private fun SettingsSectionHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
