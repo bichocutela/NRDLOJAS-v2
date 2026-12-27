@@ -34,7 +34,7 @@ internal class StoreProductImageRepository(
         val barcode: String,
         val mode: LookupMode = LookupMode.FLEXIBLE
     )
-    private enum class LookupMode { FLEXIBLE, EXACT_EAN, CAMPAIGN_GTIN, CAMPAIGN_ERP }
+    private enum class LookupMode { FLEXIBLE, EXACT_EAN, EXACT_PHOTO_GTIN, CAMPAIGN_GTIN, CAMPAIGN_ERP }
     private val entries = linkedMapOf<Identity, Entry>()
     private val indexGate = Mutex()
     private val authenticationGate = Mutex()
@@ -45,6 +45,15 @@ internal class StoreProductImageRepository(
 
     suspend fun find(code: String, description: String = "", barcode: String = ""): String? =
         lookup(code, description, barcode).url
+
+    /**
+     * A product that already supplies a GTIN must be resolved by that GTIN,
+     * not through a different ERP code or a name-based match.
+     */
+    suspend fun lookupExactPhotoCode(barcode: String): Lookup {
+        val ean = barcode.trim().takeIf(Gtin::validPhotoCode) ?: return Lookup(null)
+        return lookup(Identity("", "", ean, LookupMode.EXACT_PHOTO_GTIN))
+    }
 
     /** No category filter: every visible category shares this cache and bounded request pool. */
     suspend fun lookup(code: String, description: String = "", barcode: String = ""): Lookup =
@@ -128,6 +137,14 @@ internal class StoreProductImageRepository(
                 val ean = identity.barcode
                 val matches = search(ean).filter { it.optString("codigo_barras").trim() == ean }
                 return Lookup(photo(matches), ean = ean.takeIf { matches.size == 1 })
+            }
+            LookupMode.EXACT_PHOTO_GTIN -> {
+                val ean = identity.barcode
+                for (alias in Gtin.photoCodes(ean)) {
+                    val matches = search(alias).filter { Gtin.samePhotoCode(ean, it.optString("codigo_barras")) }
+                    photo(matches)?.let { return Lookup(it, ean = ean) }
+                }
+                return Lookup(null, ean = ean)
             }
             LookupMode.CAMPAIGN_GTIN -> {
                 val gtin = identity.barcode
