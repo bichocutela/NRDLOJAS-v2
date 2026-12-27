@@ -87,7 +87,8 @@ internal fun CampaignProductPhoto(ean: String?, modifier: Modifier = Modifier, i
                     if (source == "promofarma") PromofarmaImageRepository.get(context).lookup(code)
                     else StructuredEanImageRepository.get(context).lookup(source, code)
                 },
-                display = { display(it) }
+                display = { display(it) },
+                    onDisplayFailure = { source, code, url -> ProductImageSources.markUndisplayable(context, source, code, url) }
             )
             if (selection.displayed) return@LaunchedEffect
             val retryAt = listOfNotNull(storefront.retryAt, selection.retryAt).minOrNull() ?: return@LaunchedEffect

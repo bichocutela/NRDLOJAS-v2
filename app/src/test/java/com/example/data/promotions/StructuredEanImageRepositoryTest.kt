@@ -179,4 +179,79 @@ class StructuredEanImageRepositoryTest {
         assertEquals(listOf("0$ean", ean), queries)
         assertNull(StructuredEanImageRepository.exactImage(product(image = market), "0$ean", "mercadolivre"))
     }
+
+    @Test fun raiaSearchChecksFifthAndSixthResultWithoutUsingListingImages() = runBlocking {
+        val calls = mutableListOf<String>()
+        val catalog = (1..6).joinToString(",") { """{"url":"/candidate-$it.html?origin=search","image":"$raia"}""" }
+        val repository = StructuredEanImageRepository(context, client { request ->
+            calls += request.url.encodedPath
+            when (request.url.encodedPath) {
+                "/search" -> 200 to """<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"pageProps":{"results":{"products":[$catalog]}}}}}</script>"""
+                "/candidate-6.html" -> 200 to product()
+                else -> 200 to product(code = "7897622317608")
+            }
+        })
+        assertEquals(raia, repository.lookup("raia", ean).url)
+        assertEquals(listOf("/search") + (1..6).map { "/candidate-$it.html" }, calls)
+    }
+
+    @Test fun malformedRaiaCatalogIsTransientInsteadOfSevenDayMiss() = runBlocking {
+        var clock = 1L
+        var calls = 0
+        val repository = StructuredEanImageRepository(context, client { _ ->
+            calls++
+            if (calls == 1) 200 to """<script id="__NEXT_DATA__">{"props":{"pageProps":{"changed":true}}}</script>"""
+            else 200 to product()
+        }, { clock })
+        assertEquals(300_001L, repository.lookup("raia", ean).retryAt)
+        assertNull(repository.lookup("raia", ean).url)
+        assertEquals(1, calls)
+        clock += 300_001L
+        assertEquals(raia, repository.lookup("raia", ean).url)
+    }
+
+    @Test fun raiaV2RechecksOldMissAndReplacesUnreadableImageWithVerifiedAlternative() = runBlocking {
+        var clock = 1L
+        val alternative = "https://product-data.raiadrogasil.io/images/4650989.webp"
+        context.getSharedPreferences("structured_ean_images_v1", Context.MODE_PRIVATE).edit()
+            .putString("gtin:raia:$ean", """{"url":"","expires":999999999,"retryAt":0}""").commit()
+        val paths = mutableListOf<String>()
+        val repository = StructuredEanImageRepository(context, client { request ->
+            paths += request.url.encodedPath
+            when (request.url.encodedPath) {
+                "/search" -> 200 to """<script id="__NEXT_DATA__">{"props":{"pageProps":{"pageProps":{"results":{"products":[{"url":"/first.html"},{"url":"/second.html"}]}}}}}</script>"""
+                "/first.html" -> 200 to product()
+                else -> 200 to product(image = alternative)
+            }
+        }, { clock })
+        assertEquals(raia, repository.lookup("raia", ean).url)
+        assertEquals(300_001L, repository.markUndisplayable("raia", ean, raia))
+        assertEquals(300_001L, repository.lookup("raia", ean).retryAt)
+        assertEquals(listOf("/search", "/first.html"), paths)
+        clock += 300_001L
+        assertEquals(alternative, repository.lookup("raia", ean).url)
+        assertEquals(listOf("/search", "/first.html", "/search", "/first.html", "/second.html"), paths)
+        // An outdated UI failure must not invalidate the newer cached URL.
+        assertNull(repository.markUndisplayable("raia", ean, raia))
+        assertEquals(alternative, repository.lookup("raia", ean).url)
+    }
+
+
+    @Test fun cosmosSuccessfulHttpWithInvalidImageDoesNotBlockAnotherEan() = runBlocking {
+        val codes = mutableListOf<String>()
+        val png = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGMMqFjAwMDAxMDAwMDAAAAQugFsZnyF3gAAAABJRU5ErkJggg==")
+        val otherEan = "7891910000197"
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val code = chain.request().url.pathSegments.last()
+            codes += code
+            val payload = if (code == ean) "error code: 502".toByteArray() else png
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body(payload.toResponseBody(null)).build()
+        }.build()
+        val repository = StructuredEanImageRepository(context, http)
+        assertNotNull(repository.lookup("cosmos", ean).retryAt)
+        assertNull(repository.lookup("cosmos", ean).url)
+        assertNotNull(repository.lookup("cosmos", otherEan).url)
+        assertEquals(listOf(ean, otherEan), codes)
+    }
 }

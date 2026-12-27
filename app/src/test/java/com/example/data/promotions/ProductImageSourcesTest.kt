@@ -135,4 +135,26 @@ class ProductImageSourcesTest {
         assertEquals(reordered, saved.order)
         assertEquals(setOf("varanda", "cosmos"), saved.enabled)
     }
+
+    @Test fun unreadablePhotoIsInvalidatedWithoutSkippingNextEnabledSource() = kotlinx.coroutines.runBlocking {
+        val requests = mutableListOf<String>()
+        val failures = mutableListOf<Triple<String, String, String>>()
+        val order = listOf("raia", "cosmos", "promofarma", "mateus")
+        val code = "7891033777358"
+        val result = ProductImageSources.select(
+            ProductImageSources.Policy(order, setOf("raia", "promofarma", "mateus")), code,
+            lookup = { source, ean ->
+                assertEquals(code, ean)
+                requests += source
+                PromofarmaImageRepository.Lookup(source)
+            },
+            display = { it == "mateus" },
+            now = { 1L },
+            onDisplayFailure = { source, ean, url -> failures += Triple(source, ean, url); 300_001L }
+        )
+        assertTrue(result.displayed)
+        assertEquals(listOf("raia", "promofarma", "mateus"), requests)
+        assertEquals(listOf(Triple("raia", code, "raia"), Triple("promofarma", code, "promofarma")), failures)
+    }
+
 }

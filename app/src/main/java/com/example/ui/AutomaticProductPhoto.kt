@@ -86,7 +86,8 @@ internal fun rememberOfficialProductImage(
                         if (source == "promofarma") com.example.data.promotions.PromofarmaImageRepository.get(context).lookup(exactEan)
                         else com.example.data.promotions.StructuredEanImageRepository.get(context).lookup(source, exactEan)
                     },
-                    display = { display(it) }
+                    display = { display(it) },
+                    onDisplayFailure = { source, code, url -> com.example.data.promotions.ProductImageSources.markUndisplayable(context, source, code, url) }
                 )
                 if (secondary.displayed) break
                 secondary.retryAt?.let(retries::add)
