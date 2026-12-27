@@ -56,25 +56,64 @@ class AcpConsultationSearchTest {
         val server = Server((0..300).reversed().map { row(it, "Água %04d 1L".format(it)) })
         val api = server.api()
         val first = api.searchProducts(AcpSearchField.DESCRIPTION, "agua", null, 0)
+        val requestsAfterFirst = server.queries.size
         val second = api.searchProducts(AcpSearchField.DESCRIPTION, "agua", null, 1)
         assertEquals("Água 0000 1L", first.items.first().description)
         assertEquals("Água 0020 1L", second.items.first().description)
         assertEquals(301, first.totalCount)
         assertEquals(16, first.totalPages)
-        assertEquals(2, server.queries.size)
-        assertTrue(server.queries.all { it.url.queryParameter("description") == "agua" && it.url.queryParameter("pageSize") == "250" })
+        assertEquals(requestsAfterFirst, server.queries.size)
+        assertEquals(2, server.queries.count { it.url.queryParameter("description") == "agua" })
+        assertTrue(server.queries.all { it.url.queryParameter("pageSize") == "250" })
+        assertFalse(first.partial)
         assertTrue((first.items + second.items).all { it.provider == "legacy" })
     }
 
-    @Test fun liveSuggestionReadsOnlyTheFirstServerPage() = runBlocking {
+    @Test fun liveSuggestionReadsABoundedNumberOfFirstPages() = runBlocking {
         val server = Server((0..300).reversed().map { row(it, "KitKat ${it}g") })
         val result = server.api().searchProductsSuggestion("kitkat")
         assertEquals(20, result.items.size)
-        assertEquals(301, result.totalCount)
-        assertEquals(16, result.totalPages)
-        assertEquals(1, server.queries.size)
-        assertEquals("20", server.queries.single().url.queryParameter("pageSize"))
-        assertEquals("kitkat", server.queries.single().url.queryParameter("description"))
+        assertTrue(result.partial)
+        assertTrue(result.totalCount in 20..301)
+        assertTrue(server.queries.size in 1..6)
+        assertTrue(server.queries.all { it.url.queryParameter("pageSize") == "250" })
+        assertEquals("kitkat", server.queries.first().url.queryParameter("description"))
+    }
+
+
+    @Test fun accentedAndUnaccentedDescriptionsMergeWithoutDuplicateProducts() = runBlocking {
+        val data = (1..242).map { row(it, "Nordestao produto %04d".format(it)) } +
+            (243..377).map { row(it, "Nordestão produto %04d".format(it)) } + row(378, "Nordeste")
+        val server = Server(data, filter = { req, item ->
+            item.getString("description").contains(req.url.queryParameter("description").orEmpty(), ignoreCase = true)
+        })
+        val api = server.api()
+        val plain = api.searchProducts(AcpSearchField.DESCRIPTION, "nordestao", null, 0)
+        val accented = api.searchProducts(AcpSearchField.DESCRIPTION, "Nordestão", null, 0)
+        assertEquals(377, plain.totalCount)
+        assertEquals(377, accented.totalCount)
+        assertEquals(plain.items.map { it.id }, accented.items.map { it.id })
+        assertFalse(plain.partial)
+        assertFalse(accented.partial)
+        val plainPreview = api.searchProductsSuggestion("nordestao")
+        val accentPreview = api.searchProductsSuggestion("Nordestão")
+        assertEquals(plainPreview.items.map { it.id }, accentPreview.items.map { it.id })
+        assertEquals(plainPreview.totalCount, accentPreview.totalCount)
+        assertEquals(acpDescriptionSeeds("nordestao"), acpDescriptionSeeds("Nordestão"))
+    }
+
+    @Test fun genericAccentSearchIncludesCedillaAndAccentedVowels() = runBlocking {
+        val server = Server(listOf(row(1, "Açúcar"), row(2, "Acucar"), row(3, "Maçã"), row(4, "Maca"),
+            row(5, "Café"), row(6, "Cafe"), row(7, "Açaí"), row(8, "Acai"), row(9, "Feijão"), row(10, "Feijao")),
+            filter = { req, item -> item.getString("description").contains(req.url.queryParameter("description").orEmpty(), ignoreCase = true) })
+        val api = server.api()
+        for ((plain, accented) in listOf("acucar" to "açúcar", "maca" to "maçã", "cafe" to "café", "acai" to "açaí", "feijao" to "feijão")) {
+            val first = api.searchProducts(AcpSearchField.DESCRIPTION, plain, null, 0)
+            val second = api.searchProducts(AcpSearchField.DESCRIPTION, accented, null, 0)
+            assertEquals(2, first.totalCount)
+            assertEquals(first.items.map { it.id }, second.items.map { it.id })
+            assertFalse(first.partial)
+        }
     }
 
     @Test fun hashFilterFindsMatchesInLaterUpstreamPagesWithoutAnEmptyFirstPage() = runBlocking {
