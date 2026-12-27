@@ -439,7 +439,14 @@ private fun OfficialOfferPhoto(offer: NordestaoStoreOffer, modifier: Modifier) {
     Box(modifier,contentAlignment=Alignment.Center) {
         if(position < urls.size) AsyncImage(model=urls[position],contentDescription=offer.description,
             contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize(),onError={position++})
-        else Text("Imagem não disponível",style=MaterialTheme.typography.bodySmall)
+        else {
+            val fallback = rememberOfficialProductImage(offer.code, offer.description, offer.barcode)
+            var failed by remember(fallback) { mutableStateOf(false) }
+            if (!fallback.isNullOrBlank() && !failed) {
+                AsyncImage(model = fallback, contentDescription = offer.description,
+                    contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(), onError = { failed = true })
+            } else Text("Imagem não disponível",style=MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

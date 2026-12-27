@@ -30,7 +30,8 @@ internal object ProductImageSources {
         ean: String?,
         lookup: suspend (String, String) -> PromofarmaImageRepository.Lookup,
         display: suspend (String) -> Boolean,
-        now: () -> Long = System::currentTimeMillis
+        now: () -> Long = System::currentTimeMillis,
+        onDisplayFailure: suspend (String, String, String) -> Long? = { _, _, _ -> null }
     ): Selection {
         if (ean == null || !Gtin.validPhotoCode(ean)) return Selection(false)
         val retries = mutableListOf<Long>()
@@ -40,12 +41,16 @@ internal object ProductImageSources {
                 val url = result.url
                 if (url != null && display(url)) return Selection(true)
                 result.retryAt?.let(retries::add)
-                if (url != null) retries += now() + 60_000
+                if (url != null) retries += onDisplayFailure(source, ean, url) ?: (now() + 60_000)
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
             catch (_: Exception) { retries += now() + 300_000 }
         }
         return Selection(false, retries.minOrNull())
     }
+    suspend fun markUndisplayable(context: android.content.Context, source: String, ean: String, url: String): Long? =
+        if (source == "promofarma") PromofarmaImageRepository.get(context).markUndisplayable(ean, url)
+        else StructuredEanImageRepository.get(context).markUndisplayable(source, ean, url)
+
     private fun document() = FirebaseFirestore.getInstance().collection("config").document("product_image_sources")
     val updates = callbackFlow {
         if (!FirebaseService.isFirebaseConfigured()) { trySend(Policy()); close(); return@callbackFlow }

@@ -31,6 +31,31 @@ internal class StructuredEanImageRepository(
     private val locks = Array(32) { Mutex() }
     private val slots = Semaphore(2)
     private val unavailableUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    // An invalid raster on one EAN is not proof that the provider is down.
+    private class InvalidProductImageException(message: String) : IOException(message)
+
+    // Raia's previous cache could retain a false miss for seven days.
+    private fun cacheKey(source: String, code: String) = when (source) {
+        "mercadolivre" -> "$source:$code"
+        "raia" -> "gtin-v2:$source:$code"
+        else -> "gtin:$source:$code"
+    }
+
+    /** A URL can expire or become unreadable after the catalog lookup succeeded. */
+    suspend fun markUndisplayable(source: String, ean: String, url: String): Long? = withContext(Dispatchers.IO) {
+        val key = cacheKey(source, ean.trim())
+        locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+            val entry = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+                ?: return@withLock null
+            if (entry.optString("url") != url) {
+                return@withLock entry.optLong("retryAt").takeIf { it > now() }
+            }
+            val retry = now() + 300_000L
+            cache.edit().putString(key, JSONObject().put("url", "").put("expires", retry)
+                .put("retryAt", retry).put("rejectedUrl", url).toString()).apply()
+            retry
+        }
+    }
 
     suspend fun lookup(source: String, ean: String?): PromofarmaImageRepository.Lookup = withContext(Dispatchers.IO) {
         val code = ean?.trim().orEmpty()
@@ -38,7 +63,7 @@ internal class StructuredEanImageRepository(
             else Gtin.photoCodes(code, includeLegacyUpc = source in setOf("cosmos", "ciawhisky"))
         if (source !in listOf("raia", "mercadolivre", "cosmos", "carone", "mateus", "varanda", "ciawhisky") || codes.isEmpty()) return@withContext PromofarmaImageRepository.Lookup(null)
         // Recheck misses from before the GTIN lookup change. Mercado Livre is unchanged.
-        val key = if (source == "mercadolivre") "$source:$code" else "gtin:$source:$code"
+        val key = cacheKey(source, code)
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             val entry = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             if (entry != null && entry.optLong("expires") > now()) {
@@ -49,13 +74,16 @@ internal class StructuredEanImageRepository(
                 }
             }
             unavailableUntil[source]?.takeIf { it > now() }?.let { return@withLock PromofarmaImageRepository.Lookup(null, it) }
+            val rejected = entry?.optString("rejectedUrl")?.takeIf { it.isNotBlank() }
             var transient = false
-            val image = try { slots.withPermit { codes.firstNotNullOfOrNull { fetch(source, it) } } }
+            val image = try { slots.withPermit { codes.firstNotNullOfOrNull { fetch(source, it, rejected) } } }
                 catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: InvalidProductImageException) { transient = true; null }
                 catch (_: Exception) { transient = true; unavailableUntil[source] = now() + 300_000; null }
-            val until = now() + when { transient -> 300_000L; image == null -> if (source == "cosmos") 86_400_000L else 7 * 86_400_000L; else -> 30 * 86_400_000L }
+            val until = now() + when { transient -> 300_000L; image == null -> if (source in setOf("cosmos", "raia")) 86_400_000L else 7 * 86_400_000L; else -> 30 * 86_400_000L }
             cache.edit().putString(key, JSONObject().put("url", image.orEmpty()).put("expires", until)
-                .put("retryAt", if (transient) until else 0).toString()).apply()
+                .put("retryAt", if (transient) until else 0)
+                .put("rejectedUrl", if (image == null) rejected.orEmpty() else "").toString()).apply()
             PromofarmaImageRepository.Lookup(image, until.takeIf { transient })
         }
     }
@@ -68,6 +96,8 @@ internal class StructuredEanImageRepository(
             val target = response.request.url
             if (target.scheme != "https" || !allowedPage(source, target.host)) throw IOException("Unexpected redirect")
             if (source == "ciawhisky" && target.encodedPath == "/sem-resultados-na-busca") return null
+            if (source == "mercadolivre" && target.encodedPath.startsWith("/gz/account-verification"))
+                throw IOException("Product source requires verification")
             val body = response.body ?: throw IOException("Empty page")
             // Bound page memory; blocked or truncated pages are retried, not cached as misses.
             val bytes = boundedBytes(body)
@@ -145,10 +175,10 @@ internal class StructuredEanImageRepository(
             if (!response.isSuccessful || response.request.url.toString() != url) throw IOException("Image source unavailable")
             val body = response.body ?: throw IOException("Empty image")
             val bytes = boundedBytes(body)
-            if (!rasterSignature(bytes)) throw IOException("Response is not a product image")
+            if (!rasterSignature(bytes)) throw InvalidProductImageException("Response is not a product image")
             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth !in 1..10000 || bounds.outHeight !in 1..10000) throw IOException("Invalid image")
+            if (bounds.outWidth !in 1..10000 || bounds.outHeight !in 1..10000) throw InvalidProductImageException("Invalid image")
             // Display the validated bytes, avoiding a second download with missing MIME metadata.
             if (!imageDirectory.isDirectory && !imageDirectory.mkdirs() && !imageDirectory.isDirectory) {
                 throw IOException("Image cache unavailable")
@@ -214,7 +244,7 @@ internal class StructuredEanImageRepository(
             .distinct().singleOrNull()
     }
 
-    private fun fetch(source: String, ean: String): String? {
+    private fun fetch(source: String, ean: String, rejectedUrl: String?): String? {
         if (source == "cosmos") return cosmosImage(ean)
         if (source == "carone" || source == "varanda") return vtexImage(ean, source)
         if (source == "ciawhisky") return ciaWhiskyImage(ean)
@@ -222,15 +252,31 @@ internal class StructuredEanImageRepository(
         val search = if (source == "raia") "https://www.drogaraia.com.br/search?w=$ean"
             else "https://lista.mercadolivre.com.br/$ean"
         val html = page(search, source) ?: return null
-        exactImage(html, ean, source)?.let { return it }
-        val links = if (source == "raia") raiaLinks(html) else marketLinks(html)
-        if (links.isEmpty() && (source == "mercadolivre" || !html.contains("__NEXT_DATA__")))
-            throw IOException("No verifiable search response")
-        for (link in links.take(4)) {
-            val detail = page(link, source) ?: continue
-            val found = exactImage(detail, ean, source)
-            if (found != null) return found
+        val direct = exactImage(html, ean, source)
+        if (source != "raia") {
+            if (direct != null) return direct
+            val links = marketLinks(html)
+            if (links.isEmpty()) throw IOException("No verifiable search response")
+            for (link in links.take(4)) {
+                val detail = page(link, source) ?: continue
+                exactImage(detail, ean, source)?.let { return it }
+            }
+            return null
         }
+        if (direct != null && direct != rejectedUrl) return direct
+        // More than four candidates may be returned even for an exact EAN search.
+        // Prefer an alternate verified image after the previous URL failed to display.
+        var previous = direct
+        val links = raiaLinks(html)
+        for (link in links.take(8)) {
+            val detail = page(link, source) ?: continue
+            val found = exactImage(detail, ean, source) ?: continue
+            if (found != rejectedUrl) return found
+            previous = found
+        }
+        // A temporary CDN failure is not proof the exact product disappeared.
+        if (previous != null) return previous
+        if (links.size > 8) throw IOException("Incomplete product search")
         return null
     }
 
@@ -299,14 +345,21 @@ internal class StructuredEanImageRepository(
             return results.singleOrNull()
         }
         private fun raiaLinks(html: String): List<String> {
-            val raw = Regex("<script\\b[^>]*id=[\"']__NEXT_DATA__[\"'][^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
-                .find(html)?.groupValues?.get(1) ?: return emptyList()
+            val raw = Regex("<script\\b[^>]*id\\s*=\\s*[\"']__NEXT_DATA__[\"'][^>]*>(.*?)</script>",
+                setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .find(html)?.groupValues?.get(1) ?: throw IOException("Unrecognized Raia search")
             val products = runCatching { JSONObject(raw).getJSONObject("props").getJSONObject("pageProps")
-                .getJSONObject("pageProps").getJSONObject("results").getJSONArray("products") }.getOrNull() ?: return emptyList()
-            return (0 until products.length()).mapNotNull { i ->
-                "https://www.drogaraia.com.br".toHttpUrl().resolve(products.optJSONObject(i)?.optString("url").orEmpty())
-                    ?.takeIf { it.host == "www.drogaraia.com.br" && it.encodedPath.endsWith(".html") }?.toString()
+                .getJSONObject("pageProps").getJSONObject("results").getJSONArray("products") }.getOrNull()
+                ?: throw IOException("Unrecognized Raia catalog")
+            val links = (0 until products.length()).mapNotNull { i ->
+                val candidate = products.optJSONObject(i)?.optString("url")?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                "https://www.drogaraia.com.br".toHttpUrl().resolve(candidate)
+                    ?.takeIf { it.scheme == "https" && it.host == "www.drogaraia.com.br" &&
+                        it.username.isEmpty() && it.password.isEmpty() && it.encodedPath.endsWith(".html") }?.toString()
             }.distinct()
+            if (products.length() > 0 && links.isEmpty()) throw IOException("Raia catalog without recognizable links")
+            return links
         }
         private fun marketLinks(html: String): List<String> = Regex("href=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
             .findAll(html).mapNotNull { it.groupValues[1].replace("&amp;", "&").toHttpUrlOrNull() }

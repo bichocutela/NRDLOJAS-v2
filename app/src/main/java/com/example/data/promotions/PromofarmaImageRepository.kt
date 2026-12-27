@@ -27,6 +27,21 @@ internal class PromofarmaImageRepository(
     private val locks = Array(32) { Mutex() }
     private val slots = Semaphore(2)
 
+    suspend fun markUndisplayable(ean: String, url: String): Long? = withContext(Dispatchers.IO) {
+        val key = "gtin:${ean.trim()}"
+        locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+            val entry = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+                ?: return@withLock null
+            if (entry.optString("url") != url) {
+                return@withLock entry.optLong("retryAt").takeIf { it > now() }
+            }
+            val retry = now() + 300_000L
+            cache.edit().putString(key, JSONObject().put("url", "").put("expires", retry)
+                .put("retryAt", retry).toString()).apply()
+            retry
+        }
+    }
+
     suspend fun lookup(ean: String?): Lookup = withContext(Dispatchers.IO) {
         val code = ean?.trim().orEmpty()
         val codes = Gtin.photoCodes(code)

@@ -61,7 +61,11 @@ internal fun rememberOfficialProductImage(
         }
         while (isActive) {
             try {
-                val result = try { StoreProductImageRepository.shared.lookup(code, name, barcode) }
+                val result = try {
+                    val known = barcode.trim().takeIf(com.example.data.promotions.Gtin::validPhotoCode)
+                    if (known != null) StoreProductImageRepository.shared.lookupExactPhotoCode(known)
+                    else StoreProductImageRepository.shared.lookup(code, name, barcode)
+                }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { StoreProductImageRepository.Lookup(null, System.currentTimeMillis() + 60_000, barcode.takeIf(com.example.data.promotions.Gtin::valid)) }
                 if (!result.ean.isNullOrBlank()) resolvedEan = result.ean
@@ -86,7 +90,8 @@ internal fun rememberOfficialProductImage(
                         if (source == "promofarma") com.example.data.promotions.PromofarmaImageRepository.get(context).lookup(exactEan)
                         else com.example.data.promotions.StructuredEanImageRepository.get(context).lookup(source, exactEan)
                     },
-                    display = { display(it) }
+                    display = { display(it) },
+                    onDisplayFailure = { source, code, url -> com.example.data.promotions.ProductImageSources.markUndisplayable(context, source, code, url) }
                 )
                 if (secondary.displayed) break
                 secondary.retryAt?.let(retries::add)

@@ -417,4 +417,32 @@ class StoreProductImageRepositoryTest {
         assertEquals(StoreProductImageRepository.Lookup(null), repository.lookupCampaignPhoto("123", null))
         assertEquals(StoreProductImageRepository.Lookup(null), repository.lookupCampaignPhoto(null, "000"))
     }
+
+    @Test fun existingPromotionGtinDoesNotUseAnUnrelatedErpOrNameForOfficialPhoto() = runBlocking {
+        val ean = "7891132165674"
+        val other = "7891132165407"
+        val terms = mutableListOf<String>()
+        val repository = StoreProductImageRepository(client { request ->
+            if (request.method == "POST") 200 to """{"data":"$session"}"""
+            else {
+                val term = request.url.pathSegments[request.url.pathSegments.lastIndex - 1]
+                terms += term
+                200 to catalog("""{"codigo_erp":"$ean","codigo_barras":"$other","descricao":"Tempero Sazón","imagem":"wrong.jpg"}""")
+            }
+        })
+        val result = repository.lookupExactPhotoCode(ean)
+        assertEquals(ean, result.ean)
+        assertNull(result.url)
+        assertTrue(terms.isNotEmpty())
+        assertTrue(terms.all { Gtin.samePhotoCode(ean, it) })
+    }
+
+    @Test fun explicitGtinReturnsOnlyTheMatchingOfficialProduct() = runBlocking {
+        val ean = "7896045111824"
+        val repository = StoreProductImageRepository(client { request ->
+            200 to if (request.method == "POST") """{"data":"$session"}"""
+            else catalog("""{"codigo_erp":"$ean","codigo_barras":"7891132165407","imagem":"wrong.jpg"},{"codigo_erp":"2035056","codigo_barras":"$ean","imagem":"$photo"}""")
+        })
+        assertTrue(repository.lookupExactPhotoCode(ean).url.orEmpty().endsWith("/$photo"))
+    }
 }

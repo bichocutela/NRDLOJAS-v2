@@ -96,4 +96,24 @@ class PromofarmaImageRepositoryTest {
         assertEquals(image, repository.lookup("0$ean").url)
         assertEquals(listOf("alternateIds_Ean:0$ean", "alternateIds_Ean:$ean"), terms)
     }
+
+    @Test fun failedImageUrlRefreshesAfterCooldownInsteadOfStickingForThirtyDays() = runBlocking {
+        var clock = 1L
+        var calls = 0
+        val currentImage = "https://promofarma.vteximg.com.br/arquivos/ids/203452/Mockup-Lenco.png"
+        val repository = PromofarmaImageRepository(context, client {
+            calls++
+            200 to catalog(sku(photo = if (calls == 1) image else currentImage))
+        }, { clock })
+        assertEquals(image, repository.lookup(ean).url)
+        assertEquals(300_001L, repository.markUndisplayable(ean, image))
+        assertEquals(300_001L, repository.lookup(ean).retryAt)
+        assertEquals(1, calls)
+        clock += 300_001L
+        assertEquals(currentImage, repository.lookup(ean).url)
+        assertNull(repository.markUndisplayable(ean, image))
+        assertEquals(currentImage, repository.lookup(ean).url)
+        assertEquals(2, calls)
+    }
+
 }
