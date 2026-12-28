@@ -70,6 +70,7 @@ internal class StructuredEanImageRepository(
                 val cachedUrl = entry.optString("url").takeIf { it.isNotBlank() }
                 if (source != "cosmos" || cachedUrl == null ||
                     android.net.Uri.parse(cachedUrl).path?.let { java.io.File(it).isFile } == true) {
+                    if (source == "cosmos" && cachedUrl != null) android.net.Uri.parse(cachedUrl).path?.let { VerifiedImageDiskBudget.touch(java.io.File(it), now()) }
                     return@withLock PromofarmaImageRepository.Lookup(cachedUrl, entry.optLong("retryAt").takeIf { it > 0 })
                 }
             }
@@ -197,6 +198,8 @@ internal class StructuredEanImageRepository(
             } finally {
                 temporary.delete()
             }
+            VerifiedImageDiskBudget.touch(target, now())
+            VerifiedImageDiskBudget.trim(imageDirectory, keep = target, now = now())
             return android.net.Uri.fromFile(target).toString()
         }
     }

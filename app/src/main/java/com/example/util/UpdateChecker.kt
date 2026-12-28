@@ -467,6 +467,44 @@ object UpdateChecker {
         }
     }
 
+    /**
+     * Reclaim only installer files belonging to our package and already installed versions.
+     * Newer and incomplete APKs are kept so installing or retrying an update still works.
+     */
+    @Synchronized
+    internal fun cleanupInstalledUpdateApks(context: Context): Long {
+        val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.canonicalFile ?: return 0L
+        val installed = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
+        val prefs = context.getSharedPreferences("nrd_ready_apk", Context.MODE_PRIVATE)
+        val ready = prefs.getString("path", null)
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        var freed = 0L
+        directory.listFiles().orEmpty().forEach { file ->
+            if (!file.isFile || !file.name.matches(Regex("update_[a-zA-Z0-9._+-]+\\.apk", RegexOption.IGNORE_CASE))) return@forEach
+            if (runCatching { file.canonicalFile != file.absoluteFile || file.canonicalFile.parentFile != directory }.getOrDefault(true)) return@forEach
+            if (ready == file.absolutePath) {
+                val id = prefs.getLong("downloadId", -1)
+                val status = if (id < 0) null else runCatching { queryApkDownload(context, ApkDownloadHandle(id, file.absolutePath))?.status }.getOrNull()
+                if (status in listOf(DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED)) return@forEach
+            }
+            val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull() ?: return@forEach
+            if (!expiredUpdateApk(context.packageName, installed, archive.packageName, androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(archive))) return@forEach
+            val length = file.length()
+            if (file.delete()) {
+                freed += length
+                if (prefs.getString("path", null) == file.absolutePath) {
+                    val id = prefs.getLong("downloadId", -1)
+                    if (id >= 0) runCatching { manager.remove(id) }
+                    prefs.edit().remove("downloadId").remove("path").apply()
+                }
+            }
+        }
+        return freed
+    }
+
+    internal fun expiredUpdateApk(packageName: String, installedVersion: Long, archivePackage: String?, archiveVersion: Long): Boolean =
+        archivePackage == packageName && archiveVersion > 0 && archiveVersion <= installedVersion
+
     private fun cleanupOldUpdateApks(downloadDir: File?) {
         downloadDir?.listFiles { file ->
             file.isFile && file.name.startsWith("update_") && file.name.endsWith(".apk", ignoreCase = true)
