@@ -87,6 +87,15 @@ export function createHandler({authorize, credentials, fetcher = fetch, enrichPr
   background = work => { void work.catch(() => {}); }, catalogSearchBudgetMs = 75,
   provider = 'legacy', providerSettings = async () => ({}), acpTechClient = null, masterCampaigns = null}) {
   const catalogDelivery = {background, budgetMs:catalogSearchBudgetMs};
+  function deliveryFor(input, payload) {
+    if(input.path!=='Product/all')return null;
+    // Exact, small code lookups can wait briefly for the official photo.
+    // Text searches and bulk lists retain their original fast response budget.
+    const exact=(input.parameters??[]).some(([key,value])=>['code','barCode'].includes(key)&&/^\d{1,30}$/.test(value));
+    return exact && Array.isArray(payload?.items) && payload.items.length<=3
+      ? {...catalogDelivery,budgetMs:Math.max(catalogSearchBudgetMs,2500)}
+      : catalogDelivery;
+  }
   // ACP session shared only inside this server instance. Login is serialized, not per product.
   let session = null, sessionAt = 0, signingIn = null, sessionRevision;
   let dePorCategory = null, dePorCategoryAt = 0;
@@ -145,7 +154,7 @@ export function createHandler({authorize, credentials, fetcher = fetch, enrichPr
           try { sanitized.items = await enrichPromotions(sanitized.items); } catch { /* enrichment is optional */ }
         }
         return ['Product/all','Promotion/all'].includes(input.path)
-          ? enrichCatalog(sanitized, loadCatalog, catalogMinScore, catalogLookup, input.path === 'Product/all' ? catalogDelivery : null) : sanitized;
+          ? enrichCatalog(sanitized, loadCatalog, catalogMinScore, catalogLookup, deliveryFor(input,sanitized)) : sanitized;
       }
       attempts: for (let attempt = 0; attempt < 2; attempt++) {
         const auth = await signIn();
@@ -197,7 +206,7 @@ export function createHandler({authorize, credentials, fetcher = fetch, enrichPr
           try { sanitized.items = await enrichPromotions(sanitized.items); } catch { /* fallback on client */ }
         }
         return ['Product/all','Promotion/all'].includes(input.path)
-          ? enrichCatalog(sanitized, loadCatalog, catalogMinScore, catalogLookup, input.path === 'Product/all' ? catalogDelivery : null) : sanitized;
+          ? enrichCatalog(sanitized, loadCatalog, catalogMinScore, catalogLookup, deliveryFor(input,sanitized)) : sanitized;
       }
     throw Error('UPSTREAM_FAILURE');
   }

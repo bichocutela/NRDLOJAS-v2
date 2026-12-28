@@ -397,3 +397,16 @@ test('promotion snapshot retries the whole read on one source instead of mixing 
  assert.ok(body.items.every(item=>String(item.id).startsWith('legacy-')));
  assert.equal(body.items.some(item=>item.id==='tech-only'),false);
 });
+
+test('single exact store-code price consultation includes verified official photo without changing ACP identity',async()=>{
+ const photo='https://produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com/250x250/biscoito.jpg';
+ const handler=createHandler({authorize:allow,credentials:secret,provider:'acptech',
+  acpTechClient:{consult:async()=>({items:[{code:'250228',barCode:'2250228000001',description:'Biscoito Polvilho Nordestão Queijo 100g',value:7.59}]})},
+  catalogSearchBudgetMs:5,catalogLookup:async()=>{await new Promise(r=>setTimeout(r,30));return [{produto_id:'1',codigo_interno:'250228',codigo_barras:'7898065900457',descricao:'Biscoito Polvilho Nordestão Queijo 100g',imagem:photo}];}
+ });
+ const r=await handler(req({path:'Product/all',parameters:[['code','250228'],['barCode','2250228000001']]}));
+ assert.equal(r.status,200);
+ const product=(await r.json()).items[0];
+ assert.equal(product.imageUrl,photo);assert.equal(product.value,7.59);
+ assert.equal(product.code,'250228');assert.equal(product.barCode,'2250228000001');
+});

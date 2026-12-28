@@ -134,3 +134,23 @@ test('temporary catalog errors back off five minutes without retaining errors fo
  now+=2*60_000;await run();assert.equal(searches,1);
  now+=4*60_000;await run();assert.equal(searches,2);
 });
+
+test('verified local label resolves the exact ERP article despite a different online GTIN',async()=>{
+ const searches=[];
+ const fetcher=async url=>{
+  if(url.includes('/auth/'))return login();
+  if(url.includes('/departamentos/arvore'))return Response.json({data:[]});
+  const term=decodeURIComponent(new URL(url).pathname.split('/termo/')[1].split('/rapida')[0]);
+  searches.push(term);
+  return Response.json({data:{produtos:term==='250228'?[{...record('250228'),codigo_barras:'7898065900457',descricao:'Biscoito Polvilho Nordestão Queijo 100g'}]:[]}});
+ };
+ const lookup=createLiveCatalogLookup({boundedJson,fetcher});
+ const rows=await lookup([{code:'250228',barCode:'2250228000001'}]);
+ assert.equal(rows.length,1);assert.equal(rows[0].codigo_barras,'7898065900457');
+ assert.deepEqual(searches,['250228']);
+ const {resolvePromotions}=await import('../nordestao-catalog-resolver/handler.mjs');
+ const match=resolvePromotions([{code:'250228',barCode:'2250228000001',value:7.59}],rows)[0];
+ assert.equal(match.promotion.imagem,rows[0].imagem);assert.equal(match.promotion.value,7.59);
+ assert.equal(match.promotion.barCode,'2250228000001');
+ assert.equal(resolvePromotions([{code:'250228',barCode:'7891132165674'}],rows)[0].resolution.matched,false);
+});

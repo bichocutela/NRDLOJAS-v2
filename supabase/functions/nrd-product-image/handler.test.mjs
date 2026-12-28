@@ -17,3 +17,20 @@ test('strict official mode rejects conflicting or missing EAN and does not use d
  assert.deepEqual(await response.json(),{images:[good],barcode:'7891132165674'});
  assert.equal((await handler(request({source:'official',code:'123',barcode:'7891132165674',description:'name only'}))).status,400);
 });
+
+test('official Nordestão resolves verified in-store label by the exact internal code',async()=>{
+ const good='https://produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com/250x250/biscoito.jpg';
+ const handler=createImageHandler({lookup:async()=>[{codigo_interno:'250228',codigo_barras:'7898065900457',imagem:good}]});
+ const response=await handler(request({source:'official',code:'250228',barcode:'2250228000001',description:''}));
+ assert.deepEqual(await response.json(),{images:[good],barcode:'7898065900457'});
+ for(const [code,barcode] of [['250229','2250228000001'],['250228','7891132165674']]){
+  const result=await handler(request({source:'official',code,barcode,description:''}));
+  assert.deepEqual((await result.json()).images,[]);
+ }
+});
+test('unique exact internal code can return a photo when online record lacks a barcode',async()=>{
+ const good='https://produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com/250x250/a.jpg';
+ const handler=createImageHandler({lookup:async()=>[{codigo_interno:'250228',codigo_barras:null,imagem:good}]});
+ const result=await handler(request({source:'official',code:'250228',barcode:'7891132165674',description:''}));
+ assert.deepEqual(await result.json(),{images:[good],barcode:'7891132165674'});
+});
