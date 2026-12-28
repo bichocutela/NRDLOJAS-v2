@@ -4,6 +4,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TimeClockTest {
+    @Test fun fiveByTwoPresetKeepsStartAndBreakAndComputesExit() {
+        val existing = WorkHours(13 * 60 + 5, 22 * 60, 70)
+        val updated = existing.withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES)
+        assertEquals(existing.start, updated.start)
+        assertEquals(existing.breakMinutes, updated.breakMinutes)
+        assertEquals(22 * 60 + 39, updated.end)
+        assertEquals(504, updated.expectedMinutes)
+        assertEquals(2520, 5 * updated.expectedMinutes)
+        assertEquals(465, WorkHours().expectedMinutes)
+    }
+    @Test fun fiveByTwoPresetSupportsOvernightWithoutChangingOldDay() {
+        val oldDay = Workday("2026-12-27", expectedMinutes = 465)
+        val updated = WorkHours(20 * 60, 4 * 60, 60).withDailyTarget(504)
+        assertEquals(5 * 60 + 24, updated.end)
+        assertEquals(504, updated.expectedMinutes)
+        assertEquals(465, oldDay.expectedMinutes)
+    }
     private fun day(vararg times: String) = Workday("2026-10-11", TimeClock.normalize(times.map(TimeClock::parseTime)))
     @Test fun exampleDeductsLunchAndHasZeroBalance() {
         assertEquals(465, WorkHours().expectedMinutes)
