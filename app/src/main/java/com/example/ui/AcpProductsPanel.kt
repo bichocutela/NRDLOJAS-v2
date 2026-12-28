@@ -609,7 +609,7 @@ internal fun AcpProductsPanel(
                     error = null
                 },
                 placeholder = { Text(searchPlaceholder) },
-                supportingText = { Text("Trecho do código, código de barras ou produto#marca") },
+                supportingText = { Text("Código, EAN, produto#marca ou marca#produto") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -786,7 +786,7 @@ internal fun AcpProductsPanel(
         }
 
         if (result == null && !busy && error == null) {
-            item { Text("Digite parte de um código ou busque por produto#marca, como chocolate#kitkat.") }
+            item { Text("Digite parte de um código ou use produto#marca em qualquer ordem, como chocolate#kitkat.") }
         }
         if (result != null && result.items.isEmpty() && result.codeHints.isEmpty() && !busy && error == null) {
             item {
@@ -796,6 +796,7 @@ internal fun AcpProductsPanel(
                         "Nenhum EAN ou código interno compatível nos resultados disponíveis."
                     '#' in query && lastExplicitQuery != clean ->
                         "Nenhuma sugestão nesta página. Toque em Pesquisar produto para consultar todos os resultados."
+                    result.partial -> "Nenhum resultado confirmado nesta busca limitada. Refine os termos ou toque em Pesquisar produto."
                     else -> "Nenhum produto compatível. Confira se digitou o código, o produto ou a marca corretamente."
                 })
             }

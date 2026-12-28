@@ -133,9 +133,12 @@ class AcpConsultationSearchTest {
         ))
         val api = server.api()
         val query = "chocolate#kitkat"
-        assertEquals(listOf("1", "4"), api.searchProductsSuggestion(query).items.map { it.id })
+        assertEquals(setOf("1", "4"), api.searchProductsSuggestion(query).items.map { it.id }.toSet())
         assertEquals(setOf("1", "4"), api.searchProducts(AcpSearchField.DESCRIPTION, query, null, 0).items.map { it.id }.toSet())
-        assertTrue(server.queries.all { it.url.queryParameter("description") == "chocolate" })
+        assertTrue(server.queries.any { it.url.queryParameter("description") == "chocolate" })
+        assertTrue(server.queries.any { it.url.queryParameter("description") == "kitkat" })
+        assertEquals(api.searchProducts(AcpSearchField.DESCRIPTION, query, null, 0).items.map { it.id },
+            api.searchProducts(AcpSearchField.DESCRIPTION, "kitkat#chocolate", null, 0).items.map { it.id })
     }
 
     @Test fun accentSensitiveProviderFindsFeijaoHashTioJoaoByShortSeed() = runBlocking {
@@ -149,7 +152,57 @@ class AcpConsultationSearchTest {
         assertEquals(listOf("1"), api.searchProductsSuggestion("Feijao#tiojoao").items.map { it.id })
         val result = api.searchProducts(AcpSearchField.DESCRIPTION, "Feijao#tiojoao", null, 0)
         assertEquals(listOf("1"), result.items.map { it.id })
-        assertEquals(listOf("feijao", "feij", "feijao", "feij"), server.queries.map { it.url.queryParameter("description") })
+        assertTrue(server.queries.any { it.url.queryParameter("description") == "feijao" })
+        assertTrue(server.queries.any { it.url.queryParameter("description") == "feij" })
+        assertTrue(server.queries.size <= 46)
+    }
+
+
+    @Test fun hashSearchIsSymmetricAcrossAccentsAndSeparateBrandFields() = runBlocking {
+        val rows = listOf(
+            row(1, "Feijão Nordestão Carioca"), row(2, "Feijao Nordestao Preto"),
+            row(3, "Feijão Carioca").put("brand", JSONObject().put("name", "Nordestão")),
+            row(4, "Feijão Outra Marca"), row(5, "Arroz Nordestão"), row(6, "Feijão Nordestãozinho")
+        )
+        val server = Server(rows, filter = { req, item ->
+            item.getString("description").contains(req.url.queryParameter("description").orEmpty(), ignoreCase = true)
+        })
+        val api = server.api()
+        val keys = acpHashSeeds(listOf("feijao", "nordestao"))
+        assertEquals(keys, acpHashSeeds(listOf("Nordestão", "Feijão")))
+        var expectedOrder: List<String>? = null
+        for (query in listOf("feijao#nordestao", "nordestao#feijao", "FEIJÃO#NORDESTÃO", "Nordestão#feijão")) {
+            val result = api.searchProducts(AcpSearchField.DESCRIPTION, query, null, 0)
+            val ids = result.items.map { it.id }
+            assertEquals(setOf("1", "2", "3"), ids.toSet())
+            if (expectedOrder == null) expectedOrder = ids else assertEquals(expectedOrder, ids)
+            assertEquals(ids.toSet(), api.searchProductsSuggestion(query).items.map { it.id }.toSet())
+        }
+    }
+
+    @Test fun hashSearchReachesLaterPagesAndBothSpellings() = runBlocking {
+        val rows = (1..270).map { row(it, "Feijao Outra Marca $it") } +
+            (271..540).map { row(it, "Nordestao Arroz $it") } +
+            listOf(row(541, "Feijao Nordestao"), row(542, "Feijão Nordestão"))
+        val server = Server(rows, filter = { req, item ->
+            item.getString("description").contains(req.url.queryParameter("description").orEmpty(), ignoreCase = true)
+        })
+        val result = server.api().searchProducts(AcpSearchField.DESCRIPTION, "Nordestão#Feijão", null, 0)
+        assertEquals(setOf("541","542"), result.items.map { it.id }.toSet())
+        assertTrue(server.queries.any { it.url.queryParameter("pageIndex") == "1" })
+    }
+
+    @Test fun hashSearchPreservesWholeCompoundBrandForDarkKitKat() = runBlocking {
+        val rows = listOf(row(1, "Chocolate Kit Kat Dark"), row(2, "Chocolate KitKat Dark"),
+            row(3, "Chocolate KitKater Dark"), row(4, "Chocolate Kit Kat branco"),
+            row(5, "Chocolate Kit recheio Kat Dark"), row(6, "Chocolate Dark").put("brand", "Kit Kat"))
+        val api = Server(rows, filter = { req, item ->
+            item.getString("description").contains(req.url.queryParameter("description").orEmpty(), ignoreCase = true)
+        }).api()
+        for (query in listOf("dark#kitkat", "kitkat#dark", "DARK#KIT KAT", "kit kat#dark")) {
+            val result = api.searchProducts(AcpSearchField.DESCRIPTION, query, null, 0)
+            assertEquals(setOf("1","2","6"), result.items.map { it.id }.toSet())
+        }
     }
 
     @Test fun incompleteCodeOffersKnownMatchesOnAnEmptyAcpResponseWithoutInventingPrice() = runBlocking {
