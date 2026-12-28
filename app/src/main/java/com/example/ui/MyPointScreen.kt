@@ -120,7 +120,13 @@ fun MyPointScreen(
     focusSection: String? = null,
     focusRequestKey: Long = 0L,
     avatarId: Int = 0,
-    onChooseAvatar: (() -> Unit)? = null
+    onChooseAvatar: (() -> Unit)? = null,
+    profileName: String = "Meu perfil",
+    profileLabel: String = "Perfil local",
+    profileLinked: Boolean = false,
+    canUseOffers: Boolean = false,
+    onProfileLogin: (() -> Unit)? = null,
+    onProfileAction: ((String) -> Unit)? = null
 ) {
     val configuration = LocalConfiguration.current
     val expressiveStyle = LocalExpressiveStyle.current
@@ -176,7 +182,17 @@ fun MyPointScreen(
     val pendingClockReminders = remember(clockSettingsRevision) { clockRepository.pendingReminders() }
     val manualDayOffReminders = remember(clockSettingsRevision) { clockRepository.dayOffReminders() }
     val manualDaysOff = remember(context) { com.example.data.ManualDaysOffRepository(context.applicationContext) }
-    val researchRepository = remember(context) { com.example.data.ResearchRepository(context.applicationContext) }
+    val researchOwnerUid = remember(clockSettingsRevision) { com.example.data.personalProfileAccountUid() }
+    val researchRepository = remember(context, researchOwnerUid) { com.example.data.ResearchRepository(context.applicationContext, researchOwnerUid) }
+    var researchSyncStatus by remember(researchOwnerUid) { mutableStateOf(if (researchOwnerUid == null) "Salvo neste aparelho" else "Sincronizando pesquisas…") }
+    suspend fun syncResearch() {
+        if (researchOwnerUid != null) {
+            researchSyncStatus = "Sincronizando pesquisas…"
+            researchSyncStatus = if (researchRepository.sync()) "Pesquisas sincronizadas" else "Salvo no aparelho · sincronização pendente"
+            researchRevision++
+        }
+    }
+    LaunchedEffect(researchRepository) { syncResearch() }
     LaunchedEffect(manualDaysOff) {
         manualDaysOff.observe().collect { workSchedules = it }
     }
@@ -257,7 +273,7 @@ fun MyPointScreen(
             com.example.util.ProfileNotificationRouting.SECTION_PROFILE -> profileListState.animateScrollToItem(0)
             com.example.util.ProfileNotificationRouting.SECTION_DAYS_OFF -> daysOffRequester.bringIntoView()
             com.example.util.ProfileNotificationRouting.SECTION_HOURS -> hoursRequester.bringIntoView()
-            com.example.util.ProfileNotificationRouting.SECTION_POINT -> hoursRequester.bringIntoView()
+            com.example.util.ProfileNotificationRouting.SECTION_POINT, "reports" -> hoursRequester.bringIntoView()
             com.example.util.ProfileNotificationRouting.SECTION_BENEFIT -> benefitRequester.bringIntoView()
         }
     }
@@ -284,7 +300,7 @@ fun MyPointScreen(
                     }
                 }
                 IconButton(
-                    onClick = ::load,
+                    onClick = { load(); scope.launch { syncResearch() }; if (profileLinked) onProfileAction?.invoke("sync") },
                     enabled = !loading,
                     modifier = if (isExpressive) Modifier.background(
                         MaterialTheme.colorScheme.primaryContainer,
@@ -322,6 +338,24 @@ fun MyPointScreen(
     }) { padding ->
             LazyColumn(state = profileListState, modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
+                    if (onChooseAvatar != null) {
+                        PersonalProfileHeader(employeeProfile?.name?.takeIf { it.isNotBlank() } ?: profileName, profileLabel, avatarId, onChooseAvatar, onProfileLogin)
+                        val today = com.example.data.timeclock.TimeClock.today()
+                        val folgas = workSchedules.flatMap { schedule ->
+                            schedule.employees.flatMap { employee -> employee.daysOff.map { day ->
+                                "${schedule.monthKey}-${day.toString().padStart(2, '0')}"
+                            } }
+                        }.toSet()
+                        val next = folgas.filter { it >= today }.minOrNull()?.let { com.example.data.timeclock.TimeClock.displayDate(it) }
+                        val closing = clockRepository.closingDay()
+                        val period = com.example.data.timeclock.TimeClock.periodDates(com.example.data.timeclock.TimeClock.competence(today, closing), closing).toSet()
+                        val days = clockRepository.days().filter { it.date in period }.map { if (it.date in folgas) it.copy(dayOff = true, absent = false) else it }
+                        val total = com.example.data.timeclock.TimeClock.totals(days).withAdjustments(clockRepository.adjustments().filter { it.date in period })
+                        PersonalProfileSummary(next, com.example.data.timeclock.TimeClock.duration(total.balance, true),
+                            onDaysOff = { daysOffExpanded = true; scope.launch { daysOffRequester.bringIntoView() } },
+                            onPoint = { onProfileAction?.invoke("point") })
+                        ProfileSectionTitle("MINHA ROTINA")
+                    }
                     employeeProfile?.let { profile ->
                         EmployeeProfileCard(
                             profile = profile,
@@ -342,12 +376,15 @@ fun MyPointScreen(
                         onToggle = { daysOffExpanded = !daysOffExpanded },
                         onSelectMonth = { selectedScheduleKey = it }
                     )
-                    ResearchCard(
-                        repository = researchRepository,
-                        revision = researchRevision,
-                        palette = profilePalette,
-                        onChanged = { researchRevision++ }
-                    )
+                    androidx.compose.runtime.key(researchOwnerUid) {
+                        ResearchCard(
+                            repository = researchRepository,
+                            revision = researchRevision,
+                            syncStatus = researchSyncStatus,
+                            palette = profilePalette,
+                            onChanged = { researchRevision++; scope.launch { syncResearch() } }
+                        )
+                    }
                     benefit?.takeIf { cardAppearance.benefitCardEnabled }?.let { summary ->
                         BenefitCardSurface(
                             modifier = Modifier
@@ -364,6 +401,10 @@ fun MyPointScreen(
                         )
                     }
                     ManualTimeClockCard(profilePalette, workSchedules, Modifier.bringIntoViewRequester(hoursRequester), focusRequestKey, focusSection)
+                    onProfileAction?.let { action ->
+                        TextButton(onClick = { action("reports") }, modifier = Modifier.fillMaxWidth()) { Text("Relatórios pessoais do ponto") }
+                        PersonalProfileShortcutGroups(profileLinked, canUseOffers, action)
+                    }
                 }
 
             }
@@ -615,6 +656,7 @@ private fun DaysOffCalendarDialog(year: Int, month: Int, selectedDay: Int, onDis
 private fun ResearchCard(
     repository: com.example.data.ResearchRepository,
     revision: Int,
+    syncStatus: String,
     palette: ProfileThemePalette? = null,
     onChanged: () -> Unit
 ) {
@@ -622,6 +664,7 @@ private fun ResearchCard(
     var expanded by remember { mutableStateOf(false) }
     var selectorExpanded by remember { mutableStateOf(false) }
     var settingsExpanded by remember { mutableStateOf(false) }
+    var confirmImport by remember { mutableStateOf(false) }
     val now = remember { java.util.Calendar.getInstance() }
     var selectedYear by remember { mutableIntStateOf(now.get(java.util.Calendar.YEAR)) }
     var selectedMonth by remember { mutableIntStateOf(now.get(java.util.Calendar.MONTH) + 1) }
@@ -639,6 +682,8 @@ private fun ResearchCard(
                 }
             }
             if (expanded) {
+                Text(syncStatus, style = MaterialTheme.typography.bodySmall, color = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                if (repository.hasLocalRecordsToImport()) TextButton(onClick = { confirmImport = true }) { Text("Importar pesquisas deste aparelho") }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.OutlinedButton(onClick = { selectorExpanded = true }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -687,6 +732,13 @@ private fun ResearchCard(
             }
         }
     }
+    if (confirmImport) AlertDialog(
+        onDismissRequest = { confirmImport = false },
+        title = { Text("Importar pesquisas locais?") },
+        text = { Text("Confirme que estes registros pertencem a você. Eles serão copiados para esta conta, sem apagar os originais nem substituir registros já sincronizados.") },
+        confirmButton = { TextButton(onClick = { confirmImport = false; if (repository.importLocalRecords()) onChanged() }) { Text("Importar") } },
+        dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancelar") } }
+    )
     selectedDay?.let { day ->
         ResearchDayDialog(
             year = selectedYear,

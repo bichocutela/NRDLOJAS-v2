@@ -3,23 +3,28 @@ package com.example.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.text.Normalizer
 import java.util.Locale
 
 class ProductRepository(
     private val dao: ProductDao,
-    private val dynamicTabDao: DynamicTabDao? = null
+    private val dynamicTabDao: DynamicTabDao? = null,
+    context: android.content.Context? = null
 ) {
     fun getAllTabs() = dynamicTabDao?.getAllTabs() ?: kotlinx.coroutines.flow.flowOf(emptyList())
     suspend fun insertTab(tab: DynamicTab) { dynamicTabDao?.insertTab(tab) }
     suspend fun updateTab(tab: DynamicTab) { dynamicTabDao?.updateTab(tab) }
     suspend fun deleteTab(tab: DynamicTab) { dynamicTabDao?.deleteTab(tab) }
 
-    val allProducts: Flow<List<Product>> = dao.getAllProducts()
-    val favorites: Flow<List<Product>> = dao.getFavorites()
+    private val personal = context?.applicationContext?.let(::AccountCatalogActivity)
+    val allProducts: Flow<List<Product>> = personal?.let { account ->
+        combine(dao.getAllProducts(), account.snapshots) { products, snapshot -> account.project(products, snapshot) }
+    } ?: dao.getAllProducts()
+    val favorites: Flow<List<Product>> = allProducts.map { products -> products.filter { it.isFavorite }.sortedBy { it.name } }
     fun mostUsed(limit: Int): Flow<List<Product>> = dao.getMostUsed(limit)
-    val history: Flow<List<Product>> = dao.getHistory()
+    val history: Flow<List<Product>> = allProducts.map { products -> products.filter { it.lastSearchedAt > 0 }.sortedByDescending { it.lastSearchedAt }.take(10) }
     val productsCountByCategory: Flow<List<CategoryCount>> = dao.getAllProducts().map { products ->
         products
             .flatMap { product -> product.categoryNames().distinct().map { category -> category to product.code } }
@@ -31,7 +36,7 @@ class ProductRepository(
     val latestProductLocal = dao.getLatestProduct()
 
     fun searchProducts(query: String): Flow<List<Product>> =
-        dao.getAllProducts().map { products ->
+        allProducts.map { products ->
             if (query.isBlank()) emptyList() else withContext(Dispatchers.Default) {
                 rankProductsByRelevance(products, query)
             }
@@ -40,16 +45,27 @@ class ProductRepository(
     suspend fun getAllProductsSync() = dao.getAllProductsSync()
     suspend fun getProductByCodeSync(code: String) = dao.getProductByCodeSync(code)
     suspend fun cleanDuplicates() = dao.deleteDuplicates()
-    suspend fun clearHistory() = dao.clearHistory()
+    suspend fun clearHistory(owner: String? = personalProfileAccountUid()) {
+        if (personal != null && owner != personalProfileAccountUid()) return
+        if (personal != null && owner != null) personal.clear(owner) else dao.clearHistory()
+    }
+
+    suspend fun syncPersonalActivity(owner: String) { personal?.sync(owner) }
+
+    suspend fun hasLocalActivityToImport(owner: String): Boolean =
+        personal?.canImport(owner) == true && dao.getAllProductsSync().any { it.isFavorite || it.lastSearchedAt > 0 }
+
+    suspend fun importLocalActivity(owner: String) { personal?.importLocal(owner, dao.getAllProductsSync()) }
 
     suspend fun searchProductsSync(query: String): List<Product> {
-        val products = dao.getAllProductsSync()
+        val raw = dao.getAllProductsSync()
+        val products = personal?.project(raw, personal.snapshot()) ?: raw
         return if (query.isBlank()) products else withContext(Dispatchers.Default) {
             rankProductsByRelevance(products, query)
         }
     }
 
-    fun getProductsByCategory(category: String): Flow<List<Product>> = dao.getAllProducts().map { products ->
+    fun getProductsByCategory(category: String): Flow<List<Product>> = allProducts.map { products ->
         products.filter { product -> product.categoryNames().any { it.equals(category, ignoreCase = true) } }
             .sortedBy { it.name }
     }
@@ -61,12 +77,18 @@ class ProductRepository(
             }
         }
 
-    suspend fun toggleFavorite(product: Product) {
-        dao.updateProduct(product.copy(isFavorite = !product.isFavorite))
+    suspend fun toggleFavorite(product: Product, owner: String? = personalProfileAccountUid()) {
+        if (personal != null && owner != personalProfileAccountUid()) return
+        if (personal != null && owner != null) personal.toggle(owner, product.code)
+        else dao.updateProduct(product.copy(isFavorite = !product.isFavorite))
     }
 
-    suspend fun registerSearch(product: Product) {
-        dao.registerProductView(product.code, System.currentTimeMillis())
+    suspend fun registerSearch(product: Product, owner: String? = personalProfileAccountUid()) {
+        if (personal != null && owner != personalProfileAccountUid()) return
+        if (personal != null && owner != null) {
+            personal.record(owner, product.code)
+            dao.incrementProductViewCount(product.code)
+        } else dao.registerProductView(product.code, System.currentTimeMillis())
     }
 
     suspend fun updateGlobalUsageCount(code: String, searchCount: Int) {

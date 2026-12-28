@@ -63,7 +63,10 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
     private val recentlyCountedProducts = mutableMapOf<String, Long>()
     private val _globalMostUsed = MutableStateFlow(GlobalMostUsedState())
     private val _latestAdded = MutableStateFlow<List<Product>>(emptyList())
-    val latestAdded: StateFlow<List<Product>> = _latestAdded.asStateFlow()
+    val latestAdded: StateFlow<List<Product>> = combine(_latestAdded, repository.favorites) { products, favorites ->
+        val codes = favorites.map { it.code }.toSet()
+        products.map { it.copy(isFavorite = it.code in codes) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val remoteHomeSettings = FirebaseService.observeHomeSettings()
         .onStart { emit(RemoteHomeSettings()) }
@@ -105,9 +108,11 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
     val favorites = repository.favorites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val mostUsed = combine(
         homeSettings.map { it.mostUsedLimit }.distinctUntilChanged(),
-        _globalMostUsed
-    ) { limit, globalMostUsed ->
-        globalMostUsed.products.take(limit)
+        _globalMostUsed,
+        repository.favorites
+    ) { limit, globalMostUsed, favorites ->
+        val codes = favorites.map { it.code }.toSet()
+        globalMostUsed.products.take(limit).map { it.copy(isFavorite = it.code in codes) }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val history = repository.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -226,19 +231,25 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
     }
 
     fun onProductSearched(product: Product) {
+        val owner = com.example.data.personalProfileAccountUid()
         val now = android.os.SystemClock.elapsedRealtime()
-        val lastCountedAt = recentlyCountedProducts[product.code]
+        val activityKey = "${owner.orEmpty()}:${product.code}"
+        val lastCountedAt = recentlyCountedProducts[activityKey]
         if (lastCountedAt != null && now - lastCountedAt < GLOBAL_VIEW_DEBOUNCE_MS) return
-        recentlyCountedProducts[product.code] = now
+        recentlyCountedProducts[activityKey] = now
         viewModelScope.launch {
-            repository.registerSearch(product)
+            repository.registerSearch(product, owner)
             FirebaseService.registerGlobalProductView(product.code)
         }
     }
 
     fun clearHistory() {
-        viewModelScope.launch { repository.clearHistory() }
+        val owner = com.example.data.personalProfileAccountUid()
+        viewModelScope.launch { repository.clearHistory(owner) }
     }
+    suspend fun syncPersonalActivity(owner: String) = repository.syncPersonalActivity(owner)
+    suspend fun hasLocalActivityToImport(owner: String) = repository.hasLocalActivityToImport(owner)
+    suspend fun importLocalActivity(owner: String) = repository.importLocalActivity(owner)
 
     fun markNotificationRead(id: Long) {
         viewModelScope.launch { userPreferences.markNotificationRead(id) }
@@ -249,18 +260,8 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
     }
 
     fun toggleFavorite(product: Product) {
-        val favorite = !product.isFavorite
-        viewModelScope.launch {
-            repository.toggleFavorite(product)
-            _globalMostUsed.value = _globalMostUsed.value.copy(
-                products = _globalMostUsed.value.products.map { item ->
-                    if (item.code == product.code) item.copy(isFavorite = favorite) else item
-                }
-            )
-            _latestAdded.value = _latestAdded.value.map { item ->
-                if (item.code == product.code) item.copy(isFavorite = favorite) else item
-            }
-        }
+        val owner = com.example.data.personalProfileAccountUid()
+        viewModelScope.launch { repository.toggleFavorite(product, owner) }
     }
 
     fun getProductsByCategory(category: String) = repository.getProductsByCategory(category)

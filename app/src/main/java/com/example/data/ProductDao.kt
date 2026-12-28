@@ -59,6 +59,9 @@ interface ProductDao {
     @Query("UPDATE products SET searchCount = searchCount + 1, lastSearchedAt = :viewedAt WHERE code = :code")
     suspend fun registerProductView(code: String, viewedAt: Long)
 
+    @Query("UPDATE products SET searchCount = searchCount + 1 WHERE code = :code")
+    suspend fun incrementProductViewCount(code: String)
+
     @Query("UPDATE products SET searchCount = :searchCount WHERE code = :code")
     suspend fun updateGlobalUsageCount(code: String, searchCount: Int)
 
