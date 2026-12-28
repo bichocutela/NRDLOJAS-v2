@@ -328,7 +328,7 @@ internal fun AcpProductsPanel(
             try {
                 val result = if (interactive) {
                     // Busca explícita sempre vai direto ao ACP. As sugestões em segundo plano
-                    // consultam somente a primeira página; a busca completa fica para o botão.
+                    // consultam um conjunto limitado de páginas; a busca completa fica para o botão.
                     api.searchProductsUnifiedFresh(searchText, index, freshStore, forceDescriptionRefresh = index == 0 && sortOverride == null, discountOrder = selectedOrder, validity = offerValidityByKey)
                 } else {
                     val clean = com.example.data.storeProductLookupCode(searchText)
@@ -751,6 +751,7 @@ internal fun AcpProductsPanel(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Consulta: ${acpQueryTime(result.queriedAtMillis)}", style = MaterialTheme.typography.bodySmall)
+                        if (result.partial) Text("Resultados parciais · refine a busca ou toque em Pesquisar produto.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         if (result.items.isNotEmpty()) {
                             val label = if (result.items.size == 1) "resultado nesta página" else "resultados nesta página"
                             Text("${result.items.size} $label", style = MaterialTheme.typography.labelMedium)

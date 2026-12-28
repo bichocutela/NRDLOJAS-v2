@@ -16,7 +16,7 @@ import com.example.data.OFFER_BANNER_WHOLESALE
 
 internal enum class AcpSearchField(val parameter: String, val label: String) { BARCODE("barCode", "Cód. barras"), CODE("code", "Código"), DESCRIPTION("description", "Descrição") }
 internal data class AcpCategory(val id: String, val description: String)
-internal data class AcpProductPage(val items: List<AcpProduct>, val pageIndex: Int, val totalPages: Int, val totalCount: Int, val queriedAtMillis: Long = System.currentTimeMillis(), val codeHints: List<AcpCodeHint> = emptyList())
+internal data class AcpProductPage(val items: List<AcpProduct>, val pageIndex: Int, val totalPages: Int, val totalCount: Int, val queriedAtMillis: Long = System.currentTimeMillis(), val codeHints: List<AcpCodeHint> = emptyList(), val partial: Boolean = false)
 internal data class AcpOffer(val title: String, val detail: String, val price: BigDecimal? = null, val referencePrice: BigDecimal? = null, val headline: String? = null,
     val validFrom: String? = null, val validTo: String? = null, val enabled: Boolean = true)
 internal data class AcpFeaturedOffer(val product: AcpProduct, val offer: AcpOffer)
@@ -444,9 +444,8 @@ internal suspend fun AcpApi.searchConsultationCodes(query: String, page: Int): A
 }
 
 /**
- * Fast first-page lookup for the live suggestions shown while the user types.
- * The complete description search deliberately walks every upstream page to return a stable,
- * alphabetically ordered result set; autocomplete must not wait for the whole description search.
+ * Bounded lookup for live suggestions shown while the user types.
+ * Full description search uses a larger page budget; autocomplete never waits for the whole catalog.
  * Numeric suggestions use the same bounded, dual-field lookup as explicit numeric consultation.
  */
 internal suspend fun AcpApi.searchProductsSuggestion(query: String, page: Int = 0): AcpProductPage {
@@ -455,8 +454,8 @@ internal suspend fun AcpApi.searchProductsSuggestion(query: String, page: Int = 
     if (clean.all { it in '0'..'9' }) return searchConsultationCodes(clean, page)
     val field = AcpSearchField.DESCRIPTION
     val request = acpSearchRequest(clean)
-    if (request.qualifiers.isEmpty() && request.sizeValue == null && '#' !in clean) {
-        return searchProductsOnce(field, clean, null, page)
+    if (request.qualifiers.isEmpty() && '#' !in clean) {
+        return collectAccentDescription(clean, request, null, preview = true).page(page)
     }
     val seed = request.query
     var preview = searchProductsOnce(field, seed, null, page)
