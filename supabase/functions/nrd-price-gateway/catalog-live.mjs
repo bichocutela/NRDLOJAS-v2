@@ -2,7 +2,7 @@ const BASE = 'https://services.vipcommerce.com.br/api-admin/v1';
 const DOMAIN = 'nordestaomaisvoce.com.br';
 const PUBLIC_KEY = 'df072f85df9bf7dd71b6811c34bdbaa4f219d98775b56cff9dfa5f8ca1bf8469';
 const IMAGE_BASE = 'https://produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com';
-import {OFFICIAL_DEPARTMENTS,normalizeText,resolvePromotions} from '../nordestao-catalog-resolver/handler.mjs';
+import {OFFICIAL_DEPARTMENTS,normalizeText,resolvePromotions,linkedStoreBarcode} from '../nordestao-catalog-resolver/handler.mjs';
 import {VERIFIED_DEPARTMENT_MAP} from './department-map.mjs';
 const first = (...values) => values.map(value => String(value ?? '').trim()).find(Boolean) ?? '';
 export function catalogIdentity(item) {
@@ -33,7 +33,7 @@ export function vipRecord(product,departments=VERIFIED_DEPARTMENT_MAP) {
 }
 async function identityKey(identity) {
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(identity))));
-  return 'catalog_v2_'+Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('');
+  return (linkedStoreBarcode(identity.code,identity.ean)?'catalog_local_v3_':'catalog_v2_')+Array.from(bytes).map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 /** Durable associations cover every page; only unresolved/stale products consume the lookup budget. */
 export function createLiveCatalogLookup({boundedJson,fetcher=fetch,now=Date.now,maxItems=80,store=null,

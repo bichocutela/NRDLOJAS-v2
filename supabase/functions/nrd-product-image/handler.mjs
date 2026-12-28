@@ -1,5 +1,6 @@
 import { boundedJson } from '../nrd-price-gateway/handler.mjs';
 import { knownProviders, validPhotoCode } from './provider-images.mjs';
+import { linkedStoreBarcode } from '../nordestao-catalog-resolver/handler.mjs';
 const photoKey=code=>validPhotoCode(code)?code.padStart(14,'0'):'';
 export function createImageHandler({lookup,providerLookup}){
  const headers={'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'};
@@ -26,7 +27,13 @@ export function createImageHandler({lookup,providerLookup}){
    let records=await lookup([{code:input.code,barCode:input.barcode,description:strict?'':input.description.trim()}]);
    if(strict){
     const ean=photoKey(input.barcode);
-    records=records.filter(r=>ean?photoKey(String(r.codigo_barras??''))===ean:!!input.code&&String(r.codigo_interno??'')===input.code);
+    records=records.filter(r=>{
+      const exactCode=!!input.code&&String(r.codigo_interno??'').trim()===input.code;
+      const officialEan=photoKey(String(r.codigo_barras??''));
+      // A verified in-store label can identify the exact ERP item even when
+      // its online GTIN is different. A conflicting commercial GTIN cannot.
+      return ean ? officialEan===ean || (exactCode && (!officialEan || linkedStoreBarcode(input.code,input.barcode))) : exactCode;
+    });
    }
    const images=[...new Set(records.map(r=>r.imagem).filter(value=>{try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='produto-assets-vipcommerce-com-br.br-se1.magaluobjects.com'&&!url.username&&!url.password&&/\.(jpg|jpeg|png|webp)$/i.test(url.pathname);}catch{return false;}}))];
    const codes=[...new Set(records.map(r=>String(r.codigo_barras??'')).filter(validPhotoCode))];

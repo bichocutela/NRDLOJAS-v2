@@ -20,6 +20,15 @@ export function normalizeEan(value) {
 }
 
 
+// Nordestão's store labels use 2 + six-digit internal code + six digits
+// (including the check digit). They are not the nationwide product GTIN.
+export function linkedStoreBarcode(code, barcode) {
+  const internal=String(code??'').trim(), raw=String(barcode??'').trim();
+  if(!/^\d{6}$/.test(internal)||!/^2\d{12}$/.test(raw)||raw.slice(1,7)!==internal)return false;
+  const sum=[...raw].reduce((total,digit,i)=>total+Number(digit)*(i%2===0?1:3),0);
+  return sum%10===0;
+}
+
 export function normalizeText(value) {
   return String(value ?? '')
     .normalize('NFD')
@@ -149,9 +158,11 @@ export function resolveCatalogItem(item, index, options = {}) {
   const description = String(item?.desc_prod ?? item?.descricao ?? item?.description ?? item?.name ?? '').trim();
   const minScore = Number.isFinite(options.minScore) ? options.minScore : DEFAULT_MIN_SCORE;
 
-  const ean=normalizeEan(item?.barCode ?? item?.barcode ?? item?.codigo_barras ?? item?.ean);
+  const rawBarcode=item?.barCode ?? item?.barcode ?? item?.codigo_barras ?? item?.ean;
+  const ean=normalizeEan(rawBarcode);
+  const localLabel=linkedStoreBarcode(code,rawBarcode);
   for(const [map,key,type] of [[index.byCode,code,'internal_code'],[index.byEan,ean,'ean']]) {
-    const candidates=key ? (map?.get(key) ?? []).filter(record=>!ean || !record.ean || record.ean===ean) : [];
+    const candidates=key ? (map?.get(key) ?? []).filter(record=>!ean || !record.ean || record.ean===ean || (type==='internal_code' && localLabel && record.internalCode===code)) : [];
     const unique=[...new Map(candidates.map(record=>[record.productId,record])).values()];
     if(unique.length===1)return {input:item,matched:true,matchType:type,score:1,product:unique[0]};
     if(unique.length>1)return {input:item,matched:false,matchType:'ambiguous',score:1,product:null};

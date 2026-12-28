@@ -1,3 +1,4 @@
+import {linkedStoreBarcode} from './handler.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {buildCatalogIndex, enrichPromotion, createHandler, normalizeText, resolveCatalogItem, resolvePromotions} from './handler.mjs';
@@ -74,4 +75,11 @@ test('description matching rejects incompatible sizes and identical ambiguous ca
     {produto_id:'2',descricao:'Chocolate Marca Especial 90g',imagem:'https://cdn.example.test/2.jpg'}];
   assert.equal(resolveCatalogItem({description:'Chocolate Marca Especial 90g'},buildCatalogIndex(products)).matched,false);
   assert.equal(resolveCatalogItem({description:'Chocolate Marca Especial 100g'},buildCatalogIndex([products[0]])).matched,false);
+});
+
+test('local linked label never overrules unrelated code or a bad checksum',()=>{
+ assert.equal(linkedStoreBarcode('250228','2250228000001'),true);
+ assert.equal(linkedStoreBarcode('250229','2250228000001'),false);
+ assert.equal(linkedStoreBarcode('250228','2250228000002'),false);
+ assert.equal(linkedStoreBarcode('250228','7898065900457'),false);
 });
