@@ -42,7 +42,7 @@ test('all existing Android regression suites remain in the central check', () =>
     'com.example.entrypoints.NrdWidgetSearchTest', 'com.example.entrypoints.NrdWidgetCatalogTest', 'com.example.entrypoints.NrdLeafletWidgetPolicyTest',
     'com.example.entrypoints.NrdPriceWidgetTest', 'com.example.entrypoints.NrdDaysOffWidgetTest', 'com.example.ui.NrdResponsiveProfileTest',
     'com.example.ui.ModernHomeLayoutTest', 'com.example.ui.ModernHomeCategoriesTest', 'com.example.data.DaysOffCalendarPlanTest', 'com.example.ui.SearchKeyboardStateTest', 'com.example.ui.SearchKeyboardTouchTest', 'com.example.ui.theme.MulticolorThemeTest', 'com.example.data.ProductNameFormattingTest', 'com.example.util.DrawerUpdateRefreshGateTest',
-    'com.example.ui.OrganizedDrawerPolicyTest', 'com.example.ui.ProfileAvatarPickerTest', 'com.example.ui.ProfileAvatarStoreTest', 'com.example.ui.MestreQuickActionsTest', 'com.example.ui.MestreGroupedSettingsTest', 'com.example.ui.PersonalSettingsSectionTest'];
+    'com.example.ui.OrganizedDrawerPolicyTest', 'com.example.ui.ProfileAvatarPickerTest', 'com.example.ui.ProfileAvatarStoreTest', 'com.example.ui.MestreQuickActionsTest', 'com.example.ui.MestreGroupedSettingsTest', 'com.example.ui.PersonalSettingsSectionTest', 'com.example.ui.PersonalProfileFidelityTest', 'com.example.data.PersonalProfileSyncTest'];
   assert.deepEqual(filters, required);
   assert.match(jobs.checks, /android_regression: .*steps\.android_regression\.outcome/);
   assert.match(jobs.checks, /id: android_regression\n      if: needs\.scope\.outputs\.android == 'true'/);

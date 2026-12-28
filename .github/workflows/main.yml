@@ -142,7 +142,8 @@ jobs:
         import base64
         for path in sorted(Path("app/build/profile-preview").glob("*.jpg")):
             data = base64.b64encode(path.read_bytes()).decode()
-            print(f"PROFILE_IMAGE {path.name} {data}")
+            for i in range(0, len(data), 8000):
+                print(f"PROFILE_IMAGE {path.name} {i // 8000} {data[i:i+8000]}")
         PY
         fi
     - name: Upload profile previews
