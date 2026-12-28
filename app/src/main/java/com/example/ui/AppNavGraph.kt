@@ -813,6 +813,7 @@ fun AppNavGraph(
                     val displayProfileLabel = if (!linked) "Perfil local" else when (userRole) { "mestre" -> "MESTRE · Conta vinculada"; "admin" -> "ADM · Conta vinculada"; else -> "Conta vinculada" }
                     val loginAction: (() -> Unit)? = if (linked) null else ({ scope.launch { drawerState.open() } })
                     var confirmPreferencesImport by remember(avatarOwnerUid) { mutableStateOf(false) }
+                    var showProfileSyncOptions by remember(avatarOwnerUid) { mutableStateOf(false) }
                     fun profileAction(action: String) {
                         when(action) {
                             "favorites", "history" -> navController.navigate("profile_activity/$action")
@@ -820,6 +821,7 @@ fun AppNavGraph(
                             "point" -> openProfileSection("point")
                             "reports" -> openProfileSection("reports")
                             "import_preferences" -> if (linked) confirmPreferencesImport = true
+                            "sync_options" -> if (linked) showProfileSyncOptions = true
                             "appearance", "notifications" -> scope.launch {
                                 viewModel.userPreferences.setSettingsAppearanceExpanded(action == "appearance")
                                 viewModel.userPreferences.setSettingsNotificationsExpanded(action == "notifications")
@@ -836,6 +838,13 @@ fun AppNavGraph(
                             } }
                         }
                     }
+                    if (showProfileSyncOptions && linked) AlertDialog(
+                        onDismissRequest = { showProfileSyncOptions = false },
+                        title = { Text("Sincronização de dados") },
+                        text = { Text("Atualize as escolhas desta conta ou importe suas preferências antigas deste aparelho.") },
+                        confirmButton = { TextButton(onClick = { showProfileSyncOptions = false; profileAction("sync") }) { Text("Sincronizar agora") } },
+                        dismissButton = { TextButton(onClick = { showProfileSyncOptions = false; confirmPreferencesImport = true }) { Text("Importar preferências locais") } }
+                    )
                     if (confirmPreferencesImport && avatarOwnerUid != null) AlertDialog(
                         onDismissRequest = { confirmPreferencesImport = false },
                         title = { Text("Importar preferências locais?") },
