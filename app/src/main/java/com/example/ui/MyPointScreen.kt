@@ -176,7 +176,17 @@ fun MyPointScreen(
     val pendingClockReminders = remember(clockSettingsRevision) { clockRepository.pendingReminders() }
     val manualDayOffReminders = remember(clockSettingsRevision) { clockRepository.dayOffReminders() }
     val manualDaysOff = remember(context) { com.example.data.ManualDaysOffRepository(context.applicationContext) }
-    val researchRepository = remember(context) { com.example.data.ResearchRepository(context.applicationContext) }
+    val researchOwnerUid = remember(clockSettingsRevision) { com.example.data.personalProfileAccountUid() }
+    val researchRepository = remember(context, researchOwnerUid) { com.example.data.ResearchRepository(context.applicationContext, researchOwnerUid) }
+    var researchSyncStatus by remember(researchOwnerUid) { mutableStateOf(if (researchOwnerUid == null) "Salvo neste aparelho" else "Sincronizando pesquisas…") }
+    suspend fun syncResearch() {
+        if (researchOwnerUid != null) {
+            researchSyncStatus = "Sincronizando pesquisas…"
+            researchSyncStatus = if (researchRepository.sync()) "Pesquisas sincronizadas" else "Salvo no aparelho · sincronização pendente"
+            researchRevision++
+        }
+    }
+    LaunchedEffect(researchRepository) { syncResearch() }
     LaunchedEffect(manualDaysOff) {
         manualDaysOff.observe().collect { workSchedules = it }
     }
@@ -284,7 +294,7 @@ fun MyPointScreen(
                     }
                 }
                 IconButton(
-                    onClick = ::load,
+                    onClick = { load(); scope.launch { syncResearch() } },
                     enabled = !loading,
                     modifier = if (isExpressive) Modifier.background(
                         MaterialTheme.colorScheme.primaryContainer,
@@ -342,12 +352,15 @@ fun MyPointScreen(
                         onToggle = { daysOffExpanded = !daysOffExpanded },
                         onSelectMonth = { selectedScheduleKey = it }
                     )
-                    ResearchCard(
-                        repository = researchRepository,
-                        revision = researchRevision,
-                        palette = profilePalette,
-                        onChanged = { researchRevision++ }
-                    )
+                    androidx.compose.runtime.key(researchOwnerUid) {
+                        ResearchCard(
+                            repository = researchRepository,
+                            revision = researchRevision,
+                            syncStatus = researchSyncStatus,
+                            palette = profilePalette,
+                            onChanged = { researchRevision++; scope.launch { syncResearch() } }
+                        )
+                    }
                     benefit?.takeIf { cardAppearance.benefitCardEnabled }?.let { summary ->
                         BenefitCardSurface(
                             modifier = Modifier
@@ -615,6 +628,7 @@ private fun DaysOffCalendarDialog(year: Int, month: Int, selectedDay: Int, onDis
 private fun ResearchCard(
     repository: com.example.data.ResearchRepository,
     revision: Int,
+    syncStatus: String,
     palette: ProfileThemePalette? = null,
     onChanged: () -> Unit
 ) {
@@ -622,6 +636,7 @@ private fun ResearchCard(
     var expanded by remember { mutableStateOf(false) }
     var selectorExpanded by remember { mutableStateOf(false) }
     var settingsExpanded by remember { mutableStateOf(false) }
+    var confirmImport by remember { mutableStateOf(false) }
     val now = remember { java.util.Calendar.getInstance() }
     var selectedYear by remember { mutableIntStateOf(now.get(java.util.Calendar.YEAR)) }
     var selectedMonth by remember { mutableIntStateOf(now.get(java.util.Calendar.MONTH) + 1) }
@@ -639,6 +654,8 @@ private fun ResearchCard(
                 }
             }
             if (expanded) {
+                Text(syncStatus, style = MaterialTheme.typography.bodySmall, color = palette?.secondaryText ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                if (repository.hasLocalRecordsToImport()) TextButton(onClick = { confirmImport = true }) { Text("Importar pesquisas deste aparelho") }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.OutlinedButton(onClick = { selectorExpanded = true }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -687,6 +704,13 @@ private fun ResearchCard(
             }
         }
     }
+    if (confirmImport) AlertDialog(
+        onDismissRequest = { confirmImport = false },
+        title = { Text("Importar pesquisas locais?") },
+        text = { Text("Confirme que estes registros pertencem a você. Eles serão copiados para esta conta, sem apagar os originais nem substituir registros já sincronizados.") },
+        confirmButton = { TextButton(onClick = { confirmImport = false; if (repository.importLocalRecords()) onChanged() }) { Text("Importar") } },
+        dismissButton = { TextButton(onClick = { confirmImport = false }) { Text("Cancelar") } }
+    )
     selectedDay?.let { day ->
         ResearchDayDialog(
             year = selectedYear,

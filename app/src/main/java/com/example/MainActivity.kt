@@ -224,11 +224,9 @@ class MainActivity : ComponentActivity() {
             val expressiveGlassOpacity by userPreferences.expressiveGlassLayerOpacity.collectAsState(initial = 0.60f)
             val expressiveWaterOpacity by userPreferences.expressiveWaterOpacity.collectAsState(initial = 0.32f)
             val expressiveReflectionOpacity by userPreferences.expressiveReflectionOpacity.collectAsState(initial = 0.32f)
-            val hasLocalThemeChoice by applicationContext.dataStore.data
-                .map { preferences -> preferences[UserPreferences.APP_THEME] != null }
+            val hasLocalThemeChoice by userPreferences.profileThemeChosen
                 .collectAsState(initial = false)
-            val hasLocalAppearanceChoice by applicationContext.dataStore.data
-                .map { preferences -> preferences[UserPreferences.APPEARANCE_MODE] != null }
+            val hasLocalAppearanceChoice by userPreferences.profileModeChosen
                 .collectAsState(initial = false)
             val remoteAppearance by com.example.data.FirebaseService.observeAppearanceSettings()
                 .collectAsState(initial = AppearanceSettings())

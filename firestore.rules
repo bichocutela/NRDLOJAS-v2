@@ -303,6 +303,24 @@ service cloud.firestore {
         request.resource.data.updatedAt == request.time;
     }
 
+    // Dados pessoais, separados por UID. Visitantes e autenticação anônima não sincronizam.
+    match /personal_profile_sync/{uid}/sections/{section} {
+      function owner() {
+        return isSignedIn() && request.auth.uid == uid &&
+          request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      function allowedSection() {
+        return section in ['avatar', 'research', 'preferences'];
+      }
+      allow get: if owner() && allowedSection();
+      allow list, delete: if false;
+      allow create, update: if owner() && allowedSection() &&
+        request.resource.data.keys().hasOnly(['payload', 'updatedAt']) &&
+        request.resource.data.payload is string &&
+        request.resource.data.payload.size() <= 350000 &&
+        request.resource.data.updatedAt == request.time;
+    }
+
     // Qualquer coleção não declarada acima permanece bloqueada por padrão.
     match /{document=**} {
       allow read, write: if false;

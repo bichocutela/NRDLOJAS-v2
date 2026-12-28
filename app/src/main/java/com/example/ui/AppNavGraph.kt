@@ -143,33 +143,50 @@ fun AppNavGraph(
     var isLoggedIn by remember { mutableStateOf(firebaseAuth.currentUser != null) }
     var signedInEmail by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.email) }
     var signedInUid by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.uid) }
-    val avatarOwnerUid = signedInUid?.takeIf { isLoggedIn }
+    val avatarOwnerUid = signedInUid?.takeIf { isLoggedIn && firebaseAuth.currentUser?.isAnonymous == false }
     val avatarStore = remember(context) { ProfileAvatarStore(context.applicationContext) }
-    var selectedAvatar by remember(avatarOwnerUid) { mutableIntStateOf(avatarStore.get(avatarOwnerUid)) }
+    var selectedAvatar by remember(avatarOwnerUid) { mutableIntStateOf(if (avatarOwnerUid == null) avatarStore.getGuest() else avatarStore.get(avatarOwnerUid)) }
     var showAvatarPicker by remember(avatarOwnerUid) { mutableStateOf(false) }
     var showAvatarOfficialPhoto by remember(avatarOwnerUid) { mutableStateOf(false) }
-    val canChooseAvatar = avatarOwnerUid != null
-    fun openAvatarPicker() {
-        if (avatarOwnerUid != null && firebaseAuth.currentUser?.uid == avatarOwnerUid) showAvatarPicker = true
+    val canChooseAvatar = true
+    fun avatarSessionMatches() = com.example.data.personalProfileAccountUid() == avatarOwnerUid
+    LaunchedEffect(avatarOwnerUid) {
+        if (avatarOwnerUid != null) {
+            avatarStore.syncAccount(avatarOwnerUid)
+            if (avatarSessionMatches()) selectedAvatar = avatarStore.get(avatarOwnerUid)
+        }
     }
-    if (showAvatarPicker && avatarOwnerUid != null) {
+    LaunchedEffect(avatarOwnerUid) {
+        avatarOwnerUid?.let { com.example.data.AccountPreferenceBridge.sync(context, it) }
+    }
+    fun openAvatarPicker() {
+        if (avatarSessionMatches()) showAvatarPicker = true
+    }
+    if (showAvatarPicker) {
         ProfileAvatarPicker(
             currentAvatar = selectedAvatar,
-            hasOfficialPhoto = access.profile && drawerProfilePhotoModel != null,
+            hasOfficialPhoto = avatarOwnerUid != null && access.profile && drawerProfilePhotoModel != null,
             onViewOfficialPhoto = {
                 showAvatarPicker = false
-                if (firebaseAuth.currentUser?.uid == avatarOwnerUid && access.profile) showAvatarOfficialPhoto = true
+                if (avatarOwnerUid != null && avatarSessionMatches() && access.profile) showAvatarOfficialPhoto = true
             },
             onDismiss = { showAvatarPicker = false },
             onSelect = { choice ->
-                if (firebaseAuth.currentUser?.uid == avatarOwnerUid && avatarStore.save(avatarOwnerUid, choice)) {
-                    selectedAvatar = choice
+                if (avatarSessionMatches()) {
+                    val saved = if (avatarOwnerUid == null) avatarStore.saveGuest(choice) else avatarStore.save(avatarOwnerUid, choice)
+                    if (saved) {
+                        selectedAvatar = choice
+                        if (avatarOwnerUid != null) scope.launch {
+                            avatarStore.syncAccount(avatarOwnerUid)
+                            if (avatarSessionMatches()) selectedAvatar = avatarStore.get(avatarOwnerUid)
+                        }
+                    }
                 }
                 showAvatarPicker = false
             }
         )
     }
-    if (showAvatarOfficialPhoto && access.profile && firebaseAuth.currentUser?.uid == avatarOwnerUid) {
+    if (showAvatarOfficialPhoto && avatarOwnerUid != null && avatarSessionMatches() && access.profile) {
         drawerProfilePhotoModel?.let { photo ->
             NossaGenteProfilePhotoDialog(
                 photoModel = photo, userName = drawerEmployeeProfile?.name,
