@@ -2,6 +2,8 @@ package com.example.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -11,9 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.*
 import org.junit.Assert.assertEquals
@@ -30,7 +31,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @OptIn(ExperimentalMaterial3Api::class)
 class PersonalProfileFidelityTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Composable
     private fun PreviewTheme(content: @Composable () -> Unit) {
@@ -47,7 +48,18 @@ class PersonalProfileFidelityTest {
         compose.waitForIdle()
         val result = File("build/profile-preview", "$name.jpg")
         result.parentFile?.mkdirs()
-        result.outputStream().use { stream -> check(compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, 90, stream)) }
+        // Robolectric Native renders the actual activity view to a bitmap without
+        // PixelCopy's asynchronous wait for a hardware compositor.
+        compose.runOnIdle {
+            val view = compose.activity.window.decorView
+            check(view.width > 0 && view.height > 0)
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            result.outputStream().use { stream ->
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
+            }
+            bitmap.recycle()
+        }
     }
 
     @Test fun linkedOverviewRendersGroupedRoutineAndAllNavigation() {
