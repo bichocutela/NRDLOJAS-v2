@@ -9,6 +9,25 @@ internal object VerifiedImageDiskBudget {
     private val tempName = Regex("ean-[0-9]{8,14}-.*\\.tmp")
     private val lock = Any()
 
+    fun isManagedName(name: String): Boolean = imageName.matches(name)
+    /** Move the existing replaceable cache out of persistent user files. Keep only recent images. */
+    fun migrateLegacy(legacy: File, destination: File) = synchronized(lock) {
+        if (!legacy.isDirectory) return@synchronized
+        destination.mkdirs()
+        val root = runCatching { legacy.canonicalFile }.getOrNull() ?: return@synchronized
+        trim(legacy)
+        legacy.listFiles().orEmpty().filter { file ->
+            file.isFile && imageName.matches(file.name) &&
+                runCatching { file.canonicalFile == File(root, file.name) }.getOrDefault(false)
+        }.forEach { old ->
+            val target = File(destination, old.name)
+            if (target.isFile) old.delete()
+            else old.renameTo(target)
+            // A failed move leaves only the bounded legacy cache for another startup.
+        }
+        trim(destination)
+    }
+
     fun touch(file: File, now: Long = System.currentTimeMillis()) {
         if (imageName.matches(file.name) && file.isFile) file.setLastModified(now)
     }

@@ -19,7 +19,7 @@ class MyApplication : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .diskCache {
             DiskCache.Builder().directory(cacheDir.resolve("nrd_public_images"))
-                .maxSizeBytes(64L * 1024L * 1024L).build()
+                .maxSizeBytes(32L * 1024L * 1024L).build()
         }
         .okHttpClient {
             OkHttpClient.Builder()
@@ -35,7 +35,11 @@ class MyApplication : Application(), ImageLoaderFactory {
         super.onCreate()
         CrashReporter.setup(this)
         applicationScope.launch {
-            runCatching { com.example.data.promotions.VerifiedImageDiskBudget.trim(java.io.File(filesDir, "verified_cosmos_images")) }
+            runCatching {
+                val images = java.io.File(cacheDir, "verified_cosmos_images")
+                com.example.data.promotions.VerifiedImageDiskBudget.migrateLegacy(java.io.File(filesDir, "verified_cosmos_images"), images)
+                com.example.data.promotions.VerifiedImageDiskBudget.trim(images)
+            }
             runCatching { com.example.util.UpdateChecker.cleanupInstalledUpdateApks(this@MyApplication) }
         }
         com.example.data.promotions.PromotionSyncCoordinator.get(this).startForegroundMonitoring()

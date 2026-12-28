@@ -19,6 +19,16 @@ class VerifiedImageDiskBudgetTest {
         assertEquals(10L, VerifiedImageDiskBudget.trim(root, keep = active, maxBytes = 20, now = 4000))
         assertFalse(old.exists()); assertTrue(recent.exists()); assertTrue(active.exists()); assertTrue(unrelated.exists())
     }
+    @Test fun relocationMovesOnlyDerivedImagesOutOfPersistentFiles() {
+        val source = folder.newFolder("old")
+        val target = folder.newFolder("cache")
+        val photo = File(source, "7891132165674.png").apply { writeBytes(ByteArray(10)) }
+        val personal = File(source, "manual-photo.png").apply { writeBytes(ByteArray(10)) }
+        VerifiedImageDiskBudget.migrateLegacy(source, target)
+        assertFalse(photo.exists())
+        assertTrue(File(target, photo.name).exists())
+        assertTrue(personal.exists())
+    }
     @Test fun installedApksOnlyAreEligibleForCleanup() {
         assertTrue(UpdateChecker.expiredUpdateApk("nrd", 1038, "nrd", 1038))
         assertTrue(UpdateChecker.expiredUpdateApk("nrd", 1038, "nrd", 1037))
