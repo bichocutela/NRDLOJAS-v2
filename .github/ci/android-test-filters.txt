@@ -54,3 +54,5 @@ com.example.ui.ProfileAvatarStoreTest
 com.example.ui.MestreQuickActionsTest
 com.example.ui.MestreGroupedSettingsTest
 com.example.ui.PersonalSettingsSectionTest
+com.example.ui.PersonalProfileFidelityTest
+com.example.data.PersonalProfileSyncTest

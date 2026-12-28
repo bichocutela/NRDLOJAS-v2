@@ -23,99 +23,173 @@ import com.example.ui.theme.LocalGlassSoftStyle
 import kotlinx.coroutines.launch
 
 @Composable
+private fun profileSurface(): Color {
+    val expressive = LocalExpressiveStyle.current.enabled
+    val glass = com.example.ui.theme.LocalExpressiveGlassStyle.current
+    val soft = LocalGlassSoftStyle.current
+    val colors = MaterialTheme.colorScheme
+    return when {
+        glass.enabled -> glass.surfaceBase.copy(alpha = if (glass.isDark) .86f else .83f)
+        expressive && !com.example.ui.theme.LocalNrdDarkMode.current -> Color(0xFFF7FAFD)
+        expressive -> colors.surfaceContainer
+        soft.enabled -> colors.surface.copy(alpha = soft.surfaceAlpha)
+        else -> colors.surface
+    }
+}
+
+@Composable
+private fun profileLinkColor(): Color = if (LocalExpressiveStyle.current.enabled && !com.example.ui.theme.LocalNrdDarkMode.current)
+    Color(0xFF175A9C) else MaterialTheme.colorScheme.primary
+
+@Composable
+private fun ProfileIconTile(icon: ImageVector, color: Color, size: androidx.compose.ui.unit.Dp = 36.dp) {
+    val expressive = LocalExpressiveStyle.current.enabled
+    val tint = if (expressive) color else MaterialTheme.colorScheme.primary
+    Box(Modifier.size(size).background(tint.copy(alpha = if (expressive) .14f else .10f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(23.dp))
+    }
+}
+
+@Composable
 internal fun PersonalProfileHeader(name: String, label: String, avatarId: Int, onChooseAvatar: () -> Unit, onLogin: (() -> Unit)? = null) {
+    val linked = label != "Perfil local"
+    val expressive = LocalExpressiveStyle.current.enabled
+    val light = !com.example.ui.theme.LocalNrdDarkMode.current
+    val chipColor = when {
+        expressive && linked && light -> Color(0xFFCFF6E7)
+        expressive && linked -> Color(0xFF174A3C)
+        expressive && light -> Color(0xFFD6E7F4)
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val chipText = when {
+        expressive && linked && light -> Color(0xFF006B46)
+        expressive && linked -> Color(0xFFADF2D5)
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        ProfileAvatarCircle(avatarId = avatarId, size = 72.dp, onClick = onChooseAvatar)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Surface(shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(label, Modifier.padding(horizontal = 12.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium)
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        ProfileAvatarCircle(avatarId = avatarId, size = 88.dp, onClick = onChooseAvatar)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+            Surface(shape = RoundedCornerShape(30.dp), color = chipColor, contentColor = chipText) {
+                Row(Modifier.padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(if (linked) Icons.Default.CheckCircle else Icons.Default.PersonOutline, null, modifier = Modifier.size(15.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium)
+                }
             }
-            TextButton(onClick = onChooseAvatar, contentPadding = PaddingValues(0.dp)) {
-                Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Trocar avatar")
+            Row(Modifier.clickable(onClick = onChooseAvatar).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Default.Edit, null, tint = profileLinkColor(), modifier = Modifier.size(17.dp))
+                Text("Trocar avatar", color = profileLinkColor(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         }
     }
-    if (onLogin != null) Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Sua conta NRD", fontWeight = FontWeight.Bold)
-            Text("Entre para recuperar suas preferências e recursos da conta.", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onLogin) { Text("Entrar") }
+    if (onLogin != null) Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = profileSurface())) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileIconTile(Icons.Default.PersonOutline, Color(0xFF1976D2), 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Sua conta NRD", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("Entre com sua conta para acessar seus recursos.", style = MaterialTheme.typography.bodySmall)
+            }
+            Button(onClick = onLogin, colors = ButtonDefaults.buttonColors(containerColor = profileLinkColor())) { Text("Entrar") }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSummaryCard(label: String, value: String, icon: ImageVector, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = profileSurface())) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 9.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileIconTile(icon, tint, 35.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(value, style = MaterialTheme.typography.bodyMedium)
+            }
+            Icon(Icons.Default.ChevronRight, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 internal fun PersonalProfileSummary(nextDayOff: String?, balance: String, onDaysOff: () -> Unit, onPoint: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Card(Modifier.weight(1f).clickable(onClick = onDaysOff), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Default.CalendarToday, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Próxima folga", style = MaterialTheme.typography.labelMedium)
-                Text(nextDayOff ?: "Consultar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-        }
-        Card(Modifier.weight(1f).clickable(onClick = onPoint), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Default.AccessTime, null, tint = MaterialTheme.colorScheme.primary)
-                Text("Banco de horas", style = MaterialTheme.typography.labelMedium)
-                Text(balance, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-        }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProfileSummaryCard("Próxima folga", nextDayOff ?: "Consultar", Icons.Default.CalendarToday, Color(0xFF744BCE), Modifier.weight(1f), onDaysOff)
+        ProfileSummaryCard("Banco de horas", balance, Icons.Default.AccessTime, Color(0xFF176BCD), Modifier.weight(1f), onPoint)
     }
 }
 
 @Composable
 internal fun ProfileSectionTitle(text: String) {
-    Text(text, Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp),
+    Text(text, Modifier.padding(start = 6.dp, top = 9.dp, bottom = 5.dp),
         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.Bold)
 }
 
+internal data class PersonalProfileRow(val key: String, val label: String, val icon: ImageVector, val color: Color)
+
 @Composable
-private fun ProfileShortcut(label: String, icon: ImageVector, expressiveColor: Color, onClick: () -> Unit) {
-    val expressive = LocalExpressiveStyle.current.enabled
-    val tint = if (expressive) expressiveColor else MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
+private fun ProfileRowGroup(rows: List<PersonalProfileRow>, action: (String) -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = profileSurface())) {
+        Column {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider(Modifier.padding(start = 54.dp, end = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .50f))
+                Row(Modifier.fillMaxWidth().clickable { action(row.key) }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    ProfileIconTile(row.icon, row.color, 34.dp)
+                    Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                }
+            }
         }
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+internal fun PersonalProfileRoutineGroup(action: (String) -> Unit) {
+    ProfileSectionTitle("MINHA ROTINA")
+    ProfileRowGroup(listOf(
+        PersonalProfileRow("days_off", "Minhas folgas", Icons.Default.CalendarToday, Color(0xFF009D70)),
+        PersonalProfileRow("research", "Pesquisas", Icons.Default.Assignment, Color(0xFF1688BE)),
+        PersonalProfileRow("point", "Meu ponto e banco de horas", Icons.Default.AccessTime, Color(0xFF176BCD)),
+        PersonalProfileRow("reports", "Relatórios pessoais", Icons.Default.BarChart, Color(0xFF7455CF))
+    ), action)
 }
 
 @Composable
 internal fun PersonalProfileShortcutGroups(linked: Boolean, canUseOffers: Boolean, action: (String) -> Unit) {
     ProfileSectionTitle("MINHA ATIVIDADE")
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-        Column {
-            ProfileShortcut("Produtos favoritos", Icons.Default.Favorite, Color(0xFFE5A000)) { action("favorites") }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-            ProfileShortcut("Histórico de pesquisas", Icons.Default.History, Color(0xFFCF426C)) { action("history") }
-            if (canUseOffers) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-                ProfileShortcut("Loja de ofertas favorita", Icons.Default.LocalOffer, Color(0xFF6A56C8)) { action("offers") }
-            }
-        }
-    }
+    ProfileRowGroup(buildList {
+        add(PersonalProfileRow("favorites", "Produtos favoritos", Icons.Default.StarBorder, Color(0xFFD89B00)))
+        add(PersonalProfileRow("history", "Histórico de pesquisas", Icons.Default.Search, Color(0xFFCF426C)))
+        if (canUseOffers) add(PersonalProfileRow("offers", "Loja de ofertas favorita", Icons.Default.LocalOffer, Color(0xFF6A56C8)))
+    }, action)
     ProfileSectionTitle("PREFERÊNCIAS")
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-        Column {
-            ProfileShortcut("Aparência", Icons.Default.Palette, Color(0xFF1688BE)) { action("appearance") }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-            ProfileShortcut("Notificações", Icons.Default.Notifications, Color(0xFFC63D67)) { action("notifications") }
-            if (linked) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-                ProfileShortcut("Sincronizar preferências e atividade", Icons.Default.Sync, Color(0xFF008D6C)) { action("sync") }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .45f))
-                ProfileShortcut("Importar preferências locais", Icons.Default.CloudUpload, Color(0xFF1688BE)) { action("import_preferences") }
-            }
-        }
+    ProfileRowGroup(buildList {
+        add(PersonalProfileRow("appearance", "Aparência", Icons.Default.Palette, Color(0xFF1688BE)))
+        add(PersonalProfileRow("notifications", "Notificações", Icons.Default.Notifications, Color(0xFFC63D67)))
+        if (linked) add(PersonalProfileRow("sync_options", "Sincronização de dados", Icons.Default.Sync, Color(0xFF008D6C)))
+    }, action)
+    if (!linked) Row(Modifier.padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Icon(Icons.Default.Info, null, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Preferências e atividade salvas neste aparelho.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (!linked) Text("Preferências e atividade salvas neste aparelho.", Modifier.padding(top=6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+internal fun PersonalProfileOverviewContent(name: String, label: String, linked: Boolean, avatarId: Int,
+    canUseRoutine: Boolean, canUseOffers: Boolean, nextDayOff: String?, balance: String,
+    onChooseAvatar: () -> Unit, onLogin: (() -> Unit)?, onRoutine: (String) -> Unit, onAction: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        PersonalProfileHeader(name, label, avatarId, onChooseAvatar, onLogin)
+        if (canUseRoutine) {
+            PersonalProfileSummary(nextDayOff, balance, { onRoutine("days_off") }, { onRoutine("point") })
+            PersonalProfileRoutineGroup(onRoutine)
+        }
+        PersonalProfileShortcutGroups(linked, canUseOffers, onAction)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,10 +198,19 @@ internal fun LocalPersonalProfileScreen(name: String, label: String, linked: Boo
     canUseOffers: Boolean, onChooseAvatar: () -> Unit, onLogin: (() -> Unit)?, onBack: () -> Unit, onAction: (String) -> Unit) {
     val translucent = LocalExpressiveStyle.current.enabled || LocalGlassSoftStyle.current.enabled
     Scaffold(containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Text("Meu Perfil") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar") } }) }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { PersonalProfileHeader(name, label, avatarId, onChooseAvatar, onLogin) }
-            item { PersonalProfileShortcutGroups(linked, canUseOffers, onAction) }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(title = { Text("Meu Perfil", fontWeight = FontWeight.Bold) },
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.surface),
+                actions = {
+                    if (linked) IconButton(onClick = { onAction("sync") }) { Icon(Icons.Default.Refresh, "Atualizar") }
+                    IconButton(onClick = { onAction("appearance") }) { Icon(Icons.Default.Settings, "Configurações") }
+                })
+        }) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+            item { PersonalProfileOverviewContent(name, label, linked, avatarId, false, canUseOffers, null, "", onChooseAvatar, onLogin, {}, onAction) }
         }
     }
 }

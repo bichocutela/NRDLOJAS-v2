@@ -13,6 +13,9 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -165,6 +168,22 @@ fun MyPointScreen(
             notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
     val profileListState = rememberLazyListState()
+    val compactProfile = onChooseAvatar != null && onProfileAction != null
+    var routineDetail by rememberSaveable { mutableStateOf<String?>(null) }
+    var handledProfileFocus by rememberSaveable { mutableStateOf(0L) }
+    fun openRoutine(section: String) {
+        if (section == "days_off") daysOffExpanded = true
+        routineDetail = section
+        scope.launch { profileListState.scrollToItem(0) }
+    }
+    fun navigateProfileBack() {
+        if (compactProfile && routineDetail != null) {
+            routineDetail = null
+            scope.launch { profileListState.scrollToItem(0) }
+        } else onNavigateBack()
+    }
+    BackHandler(enabled = compactProfile && routineDetail != null, onBack = ::navigateProfileBack)
+
     val daysOffRequester = remember { BringIntoViewRequester() }
     val hoursRequester = remember { BringIntoViewRequester() }
     val pointRequester = remember { BringIntoViewRequester() }
@@ -264,6 +283,18 @@ fun MyPointScreen(
     LaunchedEffect(focusRequestKey, loading, focusSection) {
         if (focusRequestKey <= 0L || focusSection == null) return@LaunchedEffect
         if (loading && focusSection == com.example.util.ProfileNotificationRouting.SECTION_BENEFIT) return@LaunchedEffect
+        if (compactProfile) {
+            if (handledProfileFocus == focusRequestKey) return@LaunchedEffect
+            handledProfileFocus = focusRequestKey
+            when (focusSection) {
+                com.example.util.ProfileNotificationRouting.SECTION_DAYS_OFF -> openRoutine("days_off")
+                com.example.util.ProfileNotificationRouting.SECTION_HOURS, com.example.util.ProfileNotificationRouting.SECTION_POINT -> openRoutine("point")
+                "reports" -> openRoutine("reports")
+                com.example.util.ProfileNotificationRouting.SECTION_BENEFIT -> openRoutine("benefit")
+                else -> { routineDetail = null; profileListState.scrollToItem(0) }
+            }
+            return@LaunchedEffect
+        }
         if (focusSection == com.example.util.ProfileNotificationRouting.SECTION_DAYS_OFF) {
             daysOffExpanded = true
         }
@@ -280,17 +311,26 @@ fun MyPointScreen(
 
     Scaffold(
         containerColor = if (glassStyle.enabled || isExpressive) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
         TopAppBar(
+            windowInsets = WindowInsets(0, 0, 0, 0),
             title = {
                 Text(
-                    "Meu Perfil",
+                    when (routineDetail) {
+                        "days_off" -> "Minhas folgas"
+                        "research" -> "Pesquisas"
+                        "point" -> "Meu ponto e banco de horas"
+                        "reports" -> "Relatórios pessoais"
+                        "benefit" -> "Convênio"
+                        else -> "Meu Perfil"
+                    },
                     fontWeight = if (isExpressive) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Normal
                 )
             },
-            navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.Default.ArrowBack, "Voltar") } },
+            navigationIcon = { IconButton(onClick = ::navigateProfileBack) { Icon(Icons.Default.ArrowBack, "Voltar") } },
             actions = {
-                if (onChooseAvatar != null) {
+                if (!compactProfile && onChooseAvatar != null) {
                     IconButton(onClick = onChooseAvatar) {
                         ProfileAvatarCircle(
                             avatarId = avatarId,
@@ -303,7 +343,7 @@ fun MyPointScreen(
                     onClick = { load(); scope.launch { syncResearch() }; if (profileLinked) onProfileAction?.invoke("sync") },
                     enabled = !loading,
                     modifier = if (isExpressive) Modifier.background(
-                        MaterialTheme.colorScheme.primaryContainer,
+                        if (com.example.ui.theme.LocalNrdDarkMode.current) MaterialTheme.colorScheme.primaryContainer else Color(0xFFD2E5F4),
                         RoundedCornerShape(16.dp)
                     ) else Modifier
                 ) {
@@ -316,7 +356,7 @@ fun MyPointScreen(
                 IconButton(
                     onClick = { showProfileNotificationSettings = true },
                     modifier = if (isExpressive) Modifier.background(
-                        MaterialTheme.colorScheme.secondaryContainer,
+                        if (com.example.ui.theme.LocalNrdDarkMode.current) MaterialTheme.colorScheme.secondaryContainer else Color(0xFFD2E5F4),
                         RoundedCornerShape(16.dp)
                     ) else Modifier
                 ) {
@@ -336,10 +376,11 @@ fun MyPointScreen(
             )
         )
     }) { padding ->
-            LazyColumn(state = profileListState, modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(state = profileListState, modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(horizontal = contentPadding, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    if (onChooseAvatar != null) {
-                        PersonalProfileHeader(employeeProfile?.name?.takeIf { it.isNotBlank() } ?: profileName, profileLabel, avatarId, onChooseAvatar, onProfileLogin)
+                    if (compactProfile && routineDetail == null && onChooseAvatar != null && onProfileAction != null) {
                         val today = com.example.data.timeclock.TimeClock.today()
                         val folgas = workSchedules.flatMap { schedule ->
                             schedule.employees.flatMap { employee -> employee.daysOff.map { day ->
@@ -351,11 +392,11 @@ fun MyPointScreen(
                         val period = com.example.data.timeclock.TimeClock.periodDates(com.example.data.timeclock.TimeClock.competence(today, closing), closing).toSet()
                         val days = clockRepository.days().filter { it.date in period }.map { if (it.date in folgas) it.copy(dayOff = true, absent = false) else it }
                         val total = com.example.data.timeclock.TimeClock.totals(days).withAdjustments(clockRepository.adjustments().filter { it.date in period })
-                        PersonalProfileSummary(next, com.example.data.timeclock.TimeClock.duration(total.balance, true),
-                            onDaysOff = { daysOffExpanded = true; scope.launch { daysOffRequester.bringIntoView() } },
-                            onPoint = { onProfileAction?.invoke("point") })
-                        ProfileSectionTitle("MINHA ROTINA")
-                    }
+                        PersonalProfileOverviewContent(employeeProfile?.name?.takeIf { it.isNotBlank() } ?: profileName,
+                            profileLabel, profileLinked, avatarId, true, canUseOffers,
+                            next, com.example.data.timeclock.TimeClock.duration(total.balance, true),
+                            onChooseAvatar, onProfileLogin, ::openRoutine, onProfileAction)
+                        if (employeeProfile != null || cardAppearance.benefitCardEnabled) Spacer(Modifier.height(12.dp))
                     employeeProfile?.let { profile ->
                         EmployeeProfileCard(
                             profile = profile,
@@ -366,24 +407,6 @@ fun MyPointScreen(
                             palette = profilePalette
                         )
                         Spacer(Modifier.height(10.dp))
-                    }
-                    MyDaysOffCard(
-                        modifier = Modifier.bringIntoViewRequester(daysOffRequester),
-                        schedules = workSchedules,
-                        selectedKey = selectedScheduleKey,
-                        expanded = daysOffExpanded,
-                        palette = profilePalette,
-                        onToggle = { daysOffExpanded = !daysOffExpanded },
-                        onSelectMonth = { selectedScheduleKey = it }
-                    )
-                    androidx.compose.runtime.key(researchOwnerUid) {
-                        ResearchCard(
-                            repository = researchRepository,
-                            revision = researchRevision,
-                            syncStatus = researchSyncStatus,
-                            palette = profilePalette,
-                            onChanged = { researchRevision++; scope.launch { syncResearch() } }
-                        )
                     }
                     benefit?.takeIf { cardAppearance.benefitCardEnabled }?.let { summary ->
                         BenefitCardSurface(
@@ -400,13 +423,68 @@ fun MyPointScreen(
                             onClick = { showBenefitDetails = true }
                         )
                     }
-                    ManualTimeClockCard(profilePalette, workSchedules, Modifier.bringIntoViewRequester(hoursRequester), focusRequestKey, focusSection)
-                    onProfileAction?.let { action ->
-                        TextButton(onClick = { action("reports") }, modifier = Modifier.fillMaxWidth()) { Text("Relatórios pessoais do ponto") }
-                        PersonalProfileShortcutGroups(profileLinked, canUseOffers, action)
+
+                    } else {
+                        if (!compactProfile) {
+                    employeeProfile?.let { profile ->
+                        EmployeeProfileCard(
+                            profile = profile,
+                            photoModel = employeePhotoModel ?: profile.photoUrl,
+                            isExpressive = isExpressive,
+                            glassEnabled = glassStyle.enabled,
+                            expressiveGlassEnabled = expressiveGlassStyle.enabled,
+                            palette = profilePalette
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                        }
+                        if (!compactProfile || routineDetail == "days_off") {
+                    MyDaysOffCard(
+                        modifier = Modifier.bringIntoViewRequester(daysOffRequester),
+                        schedules = workSchedules,
+                        selectedKey = selectedScheduleKey,
+                        expanded = daysOffExpanded,
+                        palette = profilePalette,
+                        onToggle = { daysOffExpanded = !daysOffExpanded },
+                        onSelectMonth = { selectedScheduleKey = it }
+                    )
+                        }
+                        if (!compactProfile || routineDetail == "research") {
+                    androidx.compose.runtime.key(researchOwnerUid) {
+                        ResearchCard(
+                            repository = researchRepository,
+                            revision = researchRevision,
+                            syncStatus = researchSyncStatus,
+                            initiallyExpanded = compactProfile && routineDetail == "research",
+                            palette = profilePalette,
+                            onChanged = { researchRevision++; scope.launch { syncResearch() } }
+                        )
+                    }
+                        }
+                        if (!compactProfile || routineDetail == "benefit") {
+                    benefit?.takeIf { cardAppearance.benefitCardEnabled }?.let { summary ->
+                        BenefitCardSurface(
+                            modifier = Modifier
+                                .bringIntoViewRequester(benefitRequester)
+                                .glassSoftShadow(RoundedCornerShape(20.dp), 3.dp),
+                            backgroundUrl = cardAppearance.activeCardBackground(cardThemeKey),
+                            themeKey = cardThemeKey,
+                            name = employeeProfile?.name.orEmpty(),
+                            limit = summary.limit.orEmpty(),
+                            spent = summary.spent.orEmpty(),
+                            balance = summary.balance.orEmpty(),
+                            period = summary.period.orEmpty(),
+                            onClick = { showBenefitDetails = true }
+                        )
+                    }
+                        }
+                        if (!compactProfile || routineDetail in setOf("point", "reports")) {
+                    ManualTimeClockCard(profilePalette, workSchedules, Modifier.bringIntoViewRequester(hoursRequester), focusRequestKey, focusSection,
+                        forceExpanded = compactProfile && routineDetail in setOf("point", "reports"),
+                        showReportOnOpen = compactProfile && routineDetail == "reports")
+                        }
                     }
                 }
-
             }
     }
     if (showBenefitDetails && cardAppearance.benefitCardEnabled) {
@@ -657,11 +735,12 @@ private fun ResearchCard(
     repository: com.example.data.ResearchRepository,
     revision: Int,
     syncStatus: String,
+    initiallyExpanded: Boolean = false,
     palette: ProfileThemePalette? = null,
     onChanged: () -> Unit
 ) {
     val context = LocalContext.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
     var selectorExpanded by remember { mutableStateOf(false) }
     var settingsExpanded by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf(false) }

@@ -133,6 +133,26 @@ jobs:
       id: android_regression
       if: needs.scope.outputs.android == 'true'
       run: bash scripts/ci/android-checks.sh "${{ github.event_name == 'pull_request' && 'pr' || 'main' }}"
+    - name: Capture profile visual regression
+      if: github.event_name == 'pull_request' && needs.scope.outputs.android == 'true'
+      run: |
+        if [ -d app/build/profile-preview ]; then
+          python3 - <<'PY'
+        from pathlib import Path
+        import base64
+        for path in sorted(Path("app/build/profile-preview").glob("*.jpg")):
+            data = base64.b64encode(path.read_bytes()).decode()
+            for i in range(0, len(data), 8000):
+                print(f"PROFILE_IMAGE {path.name} {i // 8000} {data[i:i+8000]}")
+        PY
+        fi
+    - name: Upload profile previews
+      if: github.event_name == 'pull_request' && hashFiles('app/build/profile-preview/*.jpg') != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: profile-visual-previews
+        path: app/build/profile-preview/*.jpg
+
 
   package:
     needs: scope

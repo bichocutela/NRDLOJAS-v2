@@ -29,10 +29,10 @@ import java.util.Calendar
 import java.util.Locale
 
 @Composable
-internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<WorkSchedule>, modifier: Modifier = Modifier, focusRequestKey: Long = 0L, focusSection: String? = null) {
+internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<WorkSchedule>, modifier: Modifier = Modifier, focusRequestKey: Long = 0L, focusSection: String? = null, forceExpanded: Boolean = false, showReportOnOpen: Boolean = false) {
     val context = LocalContext.current
     val repository = remember(context) { TimeClockRepository(context.applicationContext) }
-    var expanded by remember { mutableStateOf(repository.expanded()) }
+    var expanded by remember { mutableStateOf(forceExpanded || repository.expanded()) }
     var accountRevision by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
     var selectedDate by remember { mutableStateOf(TimeClock.today()) }
@@ -41,7 +41,7 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
     var nowMinute by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { nowMinute = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }; kotlinx.coroutines.delay(30_000) } }
     var showHours by remember { mutableStateOf(false) }
-    var showReport by remember { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(showReportOnOpen) }
     var editingDate by remember { mutableStateOf<String?>(null) }
     var confirmation by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -52,7 +52,7 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
         val auth = FirebaseAuth.getInstance()
         val listener = FirebaseAuth.AuthStateListener {
             revision++; accountRevision++
-            expanded = repository.expanded()
+            expanded = forceExpanded || repository.expanded()
             com.example.util.PersonalClockWorker.schedule(context)
             val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -1) }.let { java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(it.time) }
             val unfinished = repository.days().firstOrNull { it.date == yesterday && ClockJourney.isOvernight(it) && !it.complete && it.punches[0] != null }
