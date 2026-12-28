@@ -266,7 +266,8 @@ internal data class AcpSearchRequest(
     val textTerms: List<String>,
     val sizeValue: BigDecimal? = null,
     val sizeUnit: String? = null,
-    val qualifiers: List<String> = emptyList()
+    val qualifiers: List<String> = emptyList(),
+    val hashGroups: List<String> = emptyList()
 )
 
 private val acpMeasurePattern = Regex("(?<![\\p{L}])(\\d+(?:[.,]\\d+)?)\\s*(mililitros?|ml|litros?|l|quilogramas?|kg|gramas?|g)\\b", RegexOption.IGNORE_CASE)
@@ -299,12 +300,14 @@ internal fun acpSearchRequest(rawQuery: String): AcpSearchRequest {
     }
     if (field != AcpSearchField.DESCRIPTION) return AcpSearchRequest(field, clean, emptyList())
 
-    // Hash groups after the product are required qualifiers. Match a compound
-    // brand such as TioJoão to Tio João without matching parts of unrelated words.
+    // Hash groups are interchangeable: product#brand and brand#product.
+    // Normalize before sorting so accents and order cannot change the search.
     val measure = acpMeasurePattern.find(clean)
     val canonicalMeasure = measure?.let { canonicalAcpMeasure(it.groupValues[1], it.groupValues[2]) }
     val queryWithoutMeasure = if (measure != null) clean.replaceRange(measure.range, " ") else clean
-    val groups = queryWithoutMeasure.split('#').map(::normalizeAcpSearchText).filter { it.isNotBlank() }
+    val parsedGroups = queryWithoutMeasure.split('#').map(::normalizeAcpSearchText).filter { it.isNotBlank() }
+    val hashGroups = if ('#' in clean && parsedGroups.size >= 2) parsedGroups.distinct().sorted() else emptyList()
+    val groups = if (hashGroups.size >= 2) hashGroups else parsedGroups
     val terms = groups.firstOrNull().orEmpty().split(' ').filter { it.length >= 2 }
     val seed = terms.firstOrNull() ?: normalizeAcpSearchText(clean).substringBefore(' ').ifBlank { clean }
     return AcpSearchRequest(
@@ -313,7 +316,8 @@ internal fun acpSearchRequest(rawQuery: String): AcpSearchRequest {
         textTerms = terms,
         sizeValue = canonicalMeasure?.first,
         sizeUnit = canonicalMeasure?.second,
-        qualifiers = groups.drop(1)
+        qualifiers = groups.drop(1),
+        hashGroups = hashGroups.takeIf { it.size >= 2 }.orEmpty()
     )
 }
 
@@ -340,9 +344,20 @@ internal fun AcpProduct.matchesAcpSearch(request: AcpSearchRequest): Boolean {
     if (request.field != AcpSearchField.DESCRIPTION) return false
     val productFields = listOfNotNull(description, characteristic, productFamily, contentUnit, unit) + auxDescriptions
     val searchable = normalizeAcpSearchText(productFields.joinToString(" ")).split(' ')
-    if (request.textTerms.any { term -> searchable.none { it.contains(term) } }) return false
-    val brandFields = productFields + listOfNotNull(brand)
-    if (request.qualifiers.any { qualifier -> brandFields.none { it.hasAcpQualifier(qualifier) } }) return false
+    if (request.hashGroups.isNotEmpty()) {
+        // Require every group, without treating the first as a mandatory product.
+        // Whole compounds prevent brand prefixes and separated pieces from matching.
+        fun brandMatches(group: String) = brand?.hasAcpQualifier(group) == true
+        val explicitBrand = request.hashGroups.any(::brandMatches)
+        fun productMatches(group: String) = productFields.any { it.hasAcpQualifier(group) } ||
+            (explicitBrand && group.split(' ').all { term -> searchable.any { it.contains(term) } })
+        if (request.hashGroups.none(::productMatches) ||
+            request.hashGroups.any { !productMatches(it) && !brandMatches(it) }) return false
+    } else {
+        if (request.textTerms.any { term -> searchable.none { it.contains(term) } }) return false
+        val brandFields = productFields + listOfNotNull(brand)
+        if (request.qualifiers.any { qualifier -> brandFields.none { it.hasAcpQualifier(qualifier) } }) return false
+    }
 
     val wantedValue = request.sizeValue ?: return true
     val wantedUnit = request.sizeUnit ?: return true
@@ -452,24 +467,8 @@ internal suspend fun AcpApi.searchProductsSuggestion(query: String, page: Int = 
     val clean = query.trim()
     require(clean.isNotBlank() && clean.length <= 200 && page >= 0)
     if (clean.all { it in '0'..'9' }) return searchConsultationCodes(clean, page)
-    val field = AcpSearchField.DESCRIPTION
     val request = acpSearchRequest(clean)
-    if (request.qualifiers.isEmpty() && '#' !in clean) {
-        return collectAccentDescription(clean, request, null, preview = true).page(page)
-    }
-    val seed = request.query
-    var preview = searchProductsOnce(field, seed, null, page)
-    var matches = preview.items.filter { it.matchesAcpSearch(request) }
-    if (matches.isEmpty() && request.qualifiers.isNotEmpty() && seed.length > 4) {
-        // One bounded fallback for varied accents or when the source sorts similar products first.
-        val alternative = if (preview.items.isEmpty()) seed.take(4) else request.qualifiers.first()
-        if (alternative != seed) {
-            preview = searchProductsOnce(field, alternative, null, page)
-            matches = preview.items.filter { it.matchesAcpSearch(request) }
-        }
-    }
-    // Preview only: don't expose unrelated items or claim these are all matches.
-    return preview.copy(items = matches, totalPages = 1, totalCount = matches.size)
+    return collectAccentDescription(clean, request, null, preview = true).page(page)
 }
 
 /** Re-query the selected identity, never pick the first partial barcode match. */

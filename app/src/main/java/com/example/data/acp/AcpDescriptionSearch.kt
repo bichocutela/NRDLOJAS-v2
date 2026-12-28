@@ -36,23 +36,9 @@ internal suspend fun AcpApi.descriptionSearch(query: String, category: AcpCatego
     val upstreamQuery = request.query
     if (upstreamQuery.isBlank()) throw AcpFailure("Digite uma palavra, código ou código de barras para pesquisar.")
     descriptionSearchSnapshot = null // Release the previous query before collecting its replacement.
-    if ('#' !in query && request.qualifiers.isEmpty()) {
-        val snapshot = collectAccentDescription(query, request, category, preview = false)
-        descriptionSearchSnapshot = snapshot
-        return snapshot.page(page)
-    }
-    val seeds = listOf(upstreamQuery) + if (request.qualifiers.isNotEmpty() && upstreamQuery.length > 4)
-        listOf(upstreamQuery.take(4)) else emptyList()
-    // The shorter seed is a fallback for providers that do not ignore accents.
-    // It is never shown directly: both the full product and qualifier are still checked.
-    for ((attempt, seed) in seeds.withIndex()) {
-        val snapshot = loadDescriptionMatches(query, request, seed, category)
-        if (snapshot.items.isNotEmpty() || attempt == seeds.lastIndex) {
-            descriptionSearchSnapshot = snapshot
-            return snapshot.page(page)
-        }
-    }
-    error("Missing description seed")
+    val snapshot = collectAccentDescription(query, request, category, preview = false)
+    descriptionSearchSnapshot = snapshot
+    return snapshot.page(page)
 }
 
 
@@ -89,6 +75,27 @@ internal fun acpDescriptionSeeds(raw: String): List<String> {
     return (listOf(key) + seeds.filter { it.isNotBlank() }).distinct()
 }
 
+
+/** Same prioritized seed set for brand#product and product#brand. Query both
+ * groups instead of exhausting the first product name before trying the brand. */
+internal fun acpHashSeeds(groups: List<String>): List<String> {
+    val normalized = groups.map(::normalizeAcpSearchText).filter { it.isNotBlank() }.distinct().sorted()
+    val lists = normalized.map(::acpDescriptionSeeds)
+    val aliases = mapOf("kitkat" to listOf("kit kat"), "tiojoao" to listOf("tio joao", "tio joão"))
+    return buildList {
+        addAll(normalized)
+        lists.forEach { list -> list.getOrNull(1)?.let { value -> add(value) } }
+        for (group in normalized) {
+            val compact = group.replace(" ", "")
+            addAll(aliases[compact].orEmpty())
+            if (' ' in group) add(compact) else if (group.length >= 6) add(group.take(4))
+        }
+        for (index in 1 until (lists.maxOfOrNull { it.size } ?: 0)) {
+            lists.forEach { list -> list.getOrNull(index)?.let { value -> add(value) } }
+        }
+    }.distinct()
+}
+
 private data class AcpAccentSeedPlan(
     val seed: String, var next: Int = 0, var pages: Int = 1, var total: Int? = null,
     var received: Int = 0, val ids: MutableSet<String> = mutableSetOf()
@@ -99,8 +106,10 @@ private data class AcpAccentSeedPlan(
 internal suspend fun AcpApi.collectAccentDescription(
     query: String, request: AcpSearchRequest, category: AcpCategory?, preview: Boolean
 ): AcpDescriptionSearchSnapshot {
-    val plans = acpDescriptionSeeds(request.query).map { AcpAccentSeedPlan(it) }
-    val budget = if (preview) (if (request.query.length <= 3) 1 else 6) else 40
+    val seeds = if (request.hashGroups.isNotEmpty()) acpHashSeeds(request.hashGroups) else acpDescriptionSeeds(request.query)
+    val plans = seeds.map { AcpAccentSeedPlan(it) }
+    val queryLength = if (request.hashGroups.isNotEmpty()) request.hashGroups.sumOf { it.length } else request.query.length
+    val budget = if (preview) (if (queryLength <= 3) 1 else 6) else 40
     val size = 250
     val found = linkedMapOf<Triple<String, String, String>, AcpProduct>()
     var reads = 0
@@ -161,38 +170,3 @@ internal suspend fun AcpApi.collectAccentDescription(
     return AcpDescriptionSearchSnapshot(query, category?.id, found.values.toList().orderedSearchMatches(query), queriedAt, provider, partial)
 }
 
-private suspend fun AcpApi.loadDescriptionMatches(
-    query: String, request: AcpSearchRequest, seed: String, category: AcpCategory?
-): AcpDescriptionSearchSnapshot {
-    val parameters = buildList {
-        add("description" to seed)
-        add("pageSize" to "250")
-        category?.let { add("productCategoryIds" to it.id) }
-    }
-    val products = mutableListOf<AcpProduct>()
-    var receivedCount = 0
-    val ids = mutableSetOf<String>()
-    var total: Int? = null
-    var source: String? = null
-    val queriedAt = System.currentTimeMillis()
-    for (index in 0 until 40) {
-        currentCoroutineContext().ensureActive()
-        val root = getFresh("Product/all", parameters + ("pageIndex" to index.toString()))
-        val result = AcpProductParser.page(root, index)
-        val provider = root.optString("nrdProvider").takeIf { it.isNotBlank() }
-        if (index == 0) { total = result.totalCount; source = provider }
-        if (result.pageIndex != index || result.totalCount != total || provider != source ||
-            result.items.any { !ids.add(it.id) }) {
-            throw AcpFailure("O catálogo mudou durante a pesquisa. Pesquise novamente para atualizar a lista.")
-        }
-        receivedCount += result.items.size
-        products += result.items.filter { it.matchesAcpSearch(request) }
-        if (index + 1 >= result.totalPages) {
-            if (receivedCount != total) throw AcpFailure("A ACP retornou uma pesquisa incompleta. Tente novamente.")
-            currentCoroutineContext().ensureActive()
-            return AcpDescriptionSearchSnapshot(query, category?.id, products.orderedSearchMatches(query), queriedAt, source)
-        }
-        if (result.items.isEmpty()) throw AcpFailure("A ACP retornou uma página incompleta. Tente novamente.")
-    }
-    throw AcpFailure("A pesquisa tem mais de 10.000 produtos. Acrescente outra palavra ou use # para refinar.")
-}
