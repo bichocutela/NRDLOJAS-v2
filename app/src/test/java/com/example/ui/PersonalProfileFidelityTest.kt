@@ -53,6 +53,8 @@ class PersonalProfileFidelityTest {
     @Test fun linkedOverviewRendersGroupedRoutineAndAllNavigation() {
         var routine = ""
         var action = ""
+        // Freeze the continuous glass animation for deterministic UI assertions and captures.
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             PreviewTheme {
                 Scaffold(containerColor = Color.Transparent, contentWindowInsets = WindowInsets(0,0,0,0),
@@ -67,6 +69,7 @@ class PersonalProfileFidelityTest {
                 }
             }
         }
+        compose.mainClock.advanceTimeBy(128)
         compose.onNodeWithText("MINHA ROTINA").assertExists()
         compose.onNodeWithText("Minhas folgas").assertExists()
         compose.onNodeWithText("Pesquisas").assertExists()
@@ -84,12 +87,15 @@ class PersonalProfileFidelityTest {
 
     @Test fun visitorOverviewRetainsLocalActionsAndHidesRestrictedRoutine() {
         var login = false
+        // Freeze the continuous glass animation for deterministic UI assertions and captures.
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             PreviewTheme {
                 LocalPersonalProfileScreen("Visitante", "Perfil local", false, DEFAULT_AVATAR, true,
                     {}, { login = true }, {}, {})
             }
         }
+        compose.mainClock.advanceTimeBy(128)
         compose.onNodeWithText("Sua conta NRD").assertExists()
         compose.onNodeWithText("MINHA ROTINA").assertDoesNotExist()
         compose.onNodeWithText("Sincronização de dados").assertDoesNotExist()
