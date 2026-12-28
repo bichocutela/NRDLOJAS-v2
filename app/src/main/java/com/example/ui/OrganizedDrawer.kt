@@ -125,7 +125,7 @@ internal fun OrganizedDrawerProfile(role:String,canOpen:Boolean,userName:String?
     val expressive=LocalExpressiveStyle.current.enabled
     val foco=LocalFocoTheme.current
     val label=if(canOpen)"Meu Perfil" else "Minha conta"
-    val roleLabel=when(role){"mestre"->"MESTRE";"admin"->"ADMINISTRADOR";else->"USUÁRIO"}
+    val roleLabel=when(role){"mestre"->"MESTRE";"admin"->"ADMINISTRADOR";"visitante"->"VISITANTE";else->"USUÁRIO"}
     val shape=RoundedCornerShape(if(expressive)20.dp else 14.dp)
     val content: @Composable ()->Unit={
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {

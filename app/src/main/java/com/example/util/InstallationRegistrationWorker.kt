@@ -30,6 +30,12 @@ class InstallationRegistrationWorker(context: Context, parameters: WorkerParamet
 
 class InstallationUpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) InstallationRegistrationWorker.schedule(context)
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        InstallationRegistrationWorker.schedule(context)
+        val result = goAsync()
+        Thread {
+            try { runCatching { UpdateChecker.cleanupInstalledUpdateApks(context.applicationContext) } }
+            finally { result.finish() }
+        }.start()
     }
 }

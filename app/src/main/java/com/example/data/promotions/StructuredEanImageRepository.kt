@@ -26,7 +26,7 @@ internal class StructuredEanImageRepository(
     private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build(),
     private val now: () -> Long = System::currentTimeMillis
 ) {
-    private val imageDirectory = java.io.File(context.applicationContext.filesDir, "verified_cosmos_images")
+    private val imageDirectory = java.io.File(context.applicationContext.cacheDir, "verified_cosmos_images")
     private val cache = context.applicationContext.getSharedPreferences("structured_ean_images_v1", Context.MODE_PRIVATE)
     private val locks = Array(32) { Mutex() }
     private val slots = Semaphore(2)
@@ -67,9 +67,21 @@ internal class StructuredEanImageRepository(
         locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
             val entry = cache.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
             if (entry != null && entry.optLong("expires") > now()) {
-                val cachedUrl = entry.optString("url").takeIf { it.isNotBlank() }
+                var cachedUrl = entry.optString("url").takeIf { it.isNotBlank() }
+                if (source == "cosmos" && cachedUrl != null) {
+                    val old = android.net.Uri.parse(cachedUrl).path?.let { java.io.File(it) }
+                    if (old != null && !old.isFile && VerifiedImageDiskBudget.isManagedName(old.name)) {
+                        val relocated = java.io.File(imageDirectory, old.name)
+                        if (relocated.isFile) {
+                            cachedUrl = android.net.Uri.fromFile(relocated).toString()
+                            entry.put("url", cachedUrl)
+                            cache.edit().putString(key, entry.toString()).apply()
+                        }
+                    }
+                }
                 if (source != "cosmos" || cachedUrl == null ||
                     android.net.Uri.parse(cachedUrl).path?.let { java.io.File(it).isFile } == true) {
+                    if (source == "cosmos" && cachedUrl != null) android.net.Uri.parse(cachedUrl).path?.let { VerifiedImageDiskBudget.touch(java.io.File(it), now()) }
                     return@withLock PromofarmaImageRepository.Lookup(cachedUrl, entry.optLong("retryAt").takeIf { it > 0 })
                 }
             }
@@ -197,6 +209,8 @@ internal class StructuredEanImageRepository(
             } finally {
                 temporary.delete()
             }
+            VerifiedImageDiskBudget.touch(target, now())
+            VerifiedImageDiskBudget.trim(imageDirectory, keep = target, now = now())
             return android.net.Uri.fromFile(target).toString()
         }
     }

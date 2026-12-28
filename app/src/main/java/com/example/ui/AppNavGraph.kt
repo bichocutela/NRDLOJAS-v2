@@ -143,33 +143,50 @@ fun AppNavGraph(
     var isLoggedIn by remember { mutableStateOf(firebaseAuth.currentUser != null) }
     var signedInEmail by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.email) }
     var signedInUid by remember(firebaseAuth) { mutableStateOf(firebaseAuth.currentUser?.uid) }
-    val avatarOwnerUid = signedInUid?.takeIf { isLoggedIn }
+    val avatarOwnerUid = signedInUid?.takeIf { isLoggedIn && firebaseAuth.currentUser?.isAnonymous == false }
     val avatarStore = remember(context) { ProfileAvatarStore(context.applicationContext) }
-    var selectedAvatar by remember(avatarOwnerUid) { mutableIntStateOf(avatarStore.get(avatarOwnerUid)) }
+    var selectedAvatar by remember(avatarOwnerUid) { mutableIntStateOf(if (avatarOwnerUid == null) avatarStore.getGuest() else avatarStore.get(avatarOwnerUid)) }
     var showAvatarPicker by remember(avatarOwnerUid) { mutableStateOf(false) }
     var showAvatarOfficialPhoto by remember(avatarOwnerUid) { mutableStateOf(false) }
-    val canChooseAvatar = avatarOwnerUid != null
-    fun openAvatarPicker() {
-        if (avatarOwnerUid != null && firebaseAuth.currentUser?.uid == avatarOwnerUid) showAvatarPicker = true
+    val canChooseAvatar = true
+    fun avatarSessionMatches() = com.example.data.personalProfileAccountUid() == avatarOwnerUid
+    LaunchedEffect(avatarOwnerUid) {
+        if (avatarOwnerUid != null) {
+            avatarStore.syncAccount(avatarOwnerUid)
+            if (avatarSessionMatches()) selectedAvatar = avatarStore.get(avatarOwnerUid)
+        }
     }
-    if (showAvatarPicker && avatarOwnerUid != null) {
+    LaunchedEffect(avatarOwnerUid) {
+        avatarOwnerUid?.let { com.example.data.AccountPreferenceBridge.sync(context, it); viewModel.syncPersonalActivity(it) }
+    }
+    fun openAvatarPicker() {
+        if (avatarSessionMatches()) showAvatarPicker = true
+    }
+    if (showAvatarPicker) {
         ProfileAvatarPicker(
             currentAvatar = selectedAvatar,
-            hasOfficialPhoto = access.profile && drawerProfilePhotoModel != null,
+            hasOfficialPhoto = avatarOwnerUid != null && access.profile && drawerProfilePhotoModel != null,
             onViewOfficialPhoto = {
                 showAvatarPicker = false
-                if (firebaseAuth.currentUser?.uid == avatarOwnerUid && access.profile) showAvatarOfficialPhoto = true
+                if (avatarOwnerUid != null && avatarSessionMatches() && access.profile) showAvatarOfficialPhoto = true
             },
             onDismiss = { showAvatarPicker = false },
             onSelect = { choice ->
-                if (firebaseAuth.currentUser?.uid == avatarOwnerUid && avatarStore.save(avatarOwnerUid, choice)) {
-                    selectedAvatar = choice
+                if (avatarSessionMatches()) {
+                    val saved = if (avatarOwnerUid == null) avatarStore.saveGuest(choice) else avatarStore.save(avatarOwnerUid, choice)
+                    if (saved) {
+                        selectedAvatar = choice
+                        if (avatarOwnerUid != null) scope.launch {
+                            avatarStore.syncAccount(avatarOwnerUid)
+                            if (avatarSessionMatches()) selectedAvatar = avatarStore.get(avatarOwnerUid)
+                        }
+                    }
                 }
                 showAvatarPicker = false
             }
         )
     }
-    if (showAvatarOfficialPhoto && access.profile && firebaseAuth.currentUser?.uid == avatarOwnerUid) {
+    if (showAvatarOfficialPhoto && avatarOwnerUid != null && avatarSessionMatches() && access.profile) {
         drawerProfilePhotoModel?.let { photo ->
             NossaGenteProfilePhotoDialog(
                 photoModel = photo, userName = drawerEmployeeProfile?.name,
@@ -454,7 +471,7 @@ fun AppNavGraph(
                     },
                     onGoToMyPoint = {
                         scope.launch { drawerState.close() }
-                        openProfileSection("profile")
+                        navController.navigate("my_profile") { launchSingleTop = true }
                     },
                     onGoToNewProducts = if (newProductsOwnerUid != null) ({
                         scope.launch { drawerState.close() }
@@ -791,13 +808,60 @@ fun AppNavGraph(
                     }
                 }
                 composable("my_profile") {
-                    RestrictedRoute(access.loading, access.profile, { navController.navigateToSearch() }) {
+                    val linked = avatarOwnerUid != null
+                    val displayProfileName = if (linked) signedInEmail?.substringBefore('@')?.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) } ?: "Meu perfil" else "Visitante"
+                    val displayProfileLabel = if (!linked) "Perfil local" else when (userRole) { "mestre" -> "MESTRE · Conta vinculada"; "admin" -> "ADM · Conta vinculada"; else -> "Conta vinculada" }
+                    val loginAction: (() -> Unit)? = if (linked) null else ({ scope.launch { drawerState.open() } })
+                    var confirmPreferencesImport by remember(avatarOwnerUid) { mutableStateOf(false) }
+                    fun profileAction(action: String) {
+                        when(action) {
+                            "favorites", "history" -> navController.navigate("profile_activity/$action")
+                            "offers" -> if (access.promotions) navController.navigate("promotions")
+                            "point" -> openProfileSection("point")
+                            "reports" -> openProfileSection("reports")
+                            "import_preferences" -> if (linked) confirmPreferencesImport = true
+                            "appearance", "notifications" -> scope.launch {
+                                viewModel.userPreferences.setSettingsAppearanceExpanded(action == "appearance")
+                                viewModel.userPreferences.setSettingsNotificationsExpanded(action == "notifications")
+                                navController.navigate("settings")
+                            }
+                            "sync" -> avatarOwnerUid?.let { owner -> scope.launch {
+                                val avatarOk = avatarStore.syncAccount(owner)
+                                val preferencesOk = com.example.data.AccountPreferenceBridge.sync(context, owner)
+                                viewModel.syncPersonalActivity(owner)
+                                if (avatarSessionMatches()) {
+                                    selectedAvatar = avatarStore.get(owner)
+                                    android.widget.Toast.makeText(context, if (avatarOk && preferencesOk) "Avatar e preferências atualizados" else "Sincronização pendente. Seus dados continuam salvos.", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            } }
+                        }
+                    }
+                    if (confirmPreferencesImport && avatarOwnerUid != null) AlertDialog(
+                        onDismissRequest = { confirmPreferencesImport = false },
+                        title = { Text("Importar preferências locais?") },
+                        text = { Text("Confirme que são suas escolhas. Apenas os campos ainda não configurados na conta serão copiados; as preferências existentes serão preservadas.") },
+                        confirmButton = { TextButton(onClick = {
+                            confirmPreferencesImport = false
+                            scope.launch {
+                                val ok = com.example.data.AccountPreferenceBridge.importLocalChoices(context, avatarOwnerUid)
+                                if (avatarSessionMatches()) android.widget.Toast.makeText(context, if (ok) "Preferências sincronizadas" else "Importação salva; sincronização pendente", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text("Importar") } },
+                        dismissButton = { TextButton(onClick = { confirmPreferencesImport = false }) { Text("Cancelar") } }
+                    )
+                    if (access.profile) androidx.compose.runtime.key(avatarOwnerUid) {
                         MyPointScreen(
                             api = nossaGenteApi,
                             focusSection = requestedProfileSection,
                             focusRequestKey = profileFocusRequestKey,
                             avatarId = selectedAvatar,
                             onChooseAvatar = if (canChooseAvatar) ::openAvatarPicker else null,
+                            profileName = displayProfileName,
+                            profileLabel = displayProfileLabel,
+                            profileLinked = linked,
+                            canUseOffers = access.promotions,
+                            onProfileLogin = loginAction,
+                            onProfileAction = ::profileAction,
                             onNavigateBack = { navController.popBackStack() },
                             onSignOut = {
                                 if (firebaseAuth.currentUser?.email?.endsWith("@usuarios.nrdlojas.com") == true) {
@@ -810,6 +874,19 @@ fun AppNavGraph(
                                 }
                             }
                         )
+
+                    } else {
+                        LocalPersonalProfileScreen(displayProfileName, displayProfileLabel, linked, selectedAvatar,
+                            access.promotions, ::openAvatarPicker, loginAction, { navController.popBackStack() }, ::profileAction)
+                    }
+                }
+                composable("profile_activity/{kind}") { entry ->
+                    val kind = entry.arguments?.getString("kind").orEmpty()
+                    androidx.compose.runtime.key(avatarOwnerUid) {
+                        ProfileActivityScreen(kind, viewModel, { navController.popBackStack() }) { code ->
+                            viewModel.updateSearchQuery(code)
+                            navController.navigate("search") { popUpTo(navController.graph.findStartDestination().id) { inclusive = false }; launchSingleTop = true }
+                        }
                     }
                 }
                 composable("my_point") {
@@ -1019,7 +1096,7 @@ fun LoginDrawerContent(
             val loginName = signedInEmail?.takeIf { it.endsWith("@usuarios.nrdlojas.com") && userRole == "user" }
                 ?.substringBefore('@')?.replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
             OrganizedDrawerProfile(
-                role = userRole, canOpen = showMyProfile,
+                role = userRole, canOpen = true,
                 userName = myProfileName?.takeIf { showMyProfile } ?: loginName,
                 photoModel = myProfilePhotoModel?.takeIf { showMyProfile },
                 avatarId = avatarId,
@@ -1027,10 +1104,9 @@ fun LoginDrawerContent(
                 onPhotoClick = if (showMyProfile && myProfilePhotoModel != null) ({ showMyProfilePhoto = true }) else null,
                 onClick = onGoToMyPoint
             )
-        } else if (showMyProfile) {
-            Button(onClick = onGoToMyPoint, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text("Meu Perfil")
-            }
+        } else {
+            OrganizedDrawerProfile(role = "visitante", canOpen = true, userName = "Visitante", photoModel = null,
+                avatarId = avatarId, onChooseAvatar = onChooseAvatar, onPhotoClick = null, onClick = onGoToMyPoint)
         }
         if (!isLoggedIn) {
             Spacer(modifier = Modifier.height(8.dp))

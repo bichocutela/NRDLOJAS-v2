@@ -47,6 +47,14 @@ data class Workday(val date: String, val punches: List<Int?> = List(4) { null },
 data class WorkHours(val start: Int = 13 * 60 + 45, val end: Int = 22 * 60 + 40, val breakMinutes: Int = 70) {
     val expectedMinutes get() = ((end - start + 1440) % 1440) - breakMinutes
     fun validate() { require(start in 0..1439 && end in 0..1439 && breakMinutes >= 0 && expectedMinutes in 1..1440) { "O intervalo deve ser menor que a jornada." } }
+    /** Preserves the user's start and lunch; only the planned exit changes. */
+    fun withDailyTarget(minutes: Int): WorkHours {
+        require(start in 0..1439 && breakMinutes >= 0 && minutes > 0 && minutes + breakMinutes < 1440) { "Jornada e intervalo devem caber em um dia." }
+        return copy(end = (start + minutes + breakMinutes) % 1440).also { it.validate() }
+    }
+    companion object {
+        const val FIVE_BY_TWO_DAILY_MINUTES = 8 * 60 + 24
+    }
 }
 data class MonthTotals(val worked: Int, val expected: Int, val credit: Int, val debit: Int, val pending: Int) {
     val balance get() = credit - debit

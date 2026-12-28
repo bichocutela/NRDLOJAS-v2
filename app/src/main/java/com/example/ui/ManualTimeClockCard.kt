@@ -67,8 +67,9 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
         onDispose { auth.removeAuthStateListener(listener); stopChanges() }
     }
     LaunchedEffect(focusRequestKey, focusSection, accountRevision) {
-        if (focusRequestKey > 0 && focusSection in listOf(com.example.util.ProfileNotificationRouting.SECTION_POINT, com.example.util.ProfileNotificationRouting.SECTION_HOURS) && repository.consumeFocus(focusRequestKey)) {
+        if (focusRequestKey > 0 && focusSection in listOf(com.example.util.ProfileNotificationRouting.SECTION_POINT, com.example.util.ProfileNotificationRouting.SECTION_HOURS, "reports") && repository.consumeFocus(focusRequestKey)) {
             expanded = true; repository.setExpanded(true)
+            if (focusSection == "reports") showReport = true
         }
     }
     val savedDays = remember(revision) { repository.days() }
@@ -223,9 +224,24 @@ private fun WorkHoursDialog(initial: WorkHours, initialClosing: Int, onDismiss: 
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Minha jornada") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ClockTimeField("Entrada prevista", start) { start = it }
+            val fiveByTwo = WorkHours(start, end, lunch).expectedMinutes == WorkHours.FIVE_BY_TWO_DAILY_MINUTES
+            FilterChip(selected = fiveByTwo, onClick = {
+                runCatching { WorkHours(start, end, lunch).withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES) }
+                    .onSuccess { end = it.end; error = null }
+                    .onFailure { error = it.message }
+            }, label = { Text("5×2 · 8h24 por dia") })
+            Text("42h em cinco dias de trabalho. As folgas continuam sendo definidas em Minhas Folgas.", style = MaterialTheme.typography.bodySmall)
+            ClockTimeField("Entrada prevista", start) { value ->
+                start = value
+                if (fiveByTwo) runCatching { WorkHours(start, end, lunch).withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES) }
+                    .onSuccess { end = it.end; error = null }.onFailure { error = it.message }
+            }
             ClockTimeField("Saída prevista", end) { end = it }
-            ClockTimeField("Duração do almoço", lunch) { lunch = it }
+            ClockTimeField("Duração do almoço", lunch) { value ->
+                lunch = value
+                if (fiveByTwo) runCatching { WorkHours(start, end, lunch).withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES) }
+                    .onSuccess { end = it.end; error = null }.onFailure { error = it.message }
+            }
             OutlinedTextField(closing, onValueChange = { closing = it.filter(Char::isDigit).take(2) }, label = { Text("Dia de fechamento (0 = mês civil)") }, singleLine = true)
             Text("Nos relatórios enviados: fechamento 24, período de 25 a 24.", style = MaterialTheme.typography.bodySmall)
             Text("As alterações valem para novos dias. O histórico mantém a jornada registrada em cada data.", style = MaterialTheme.typography.bodySmall)
