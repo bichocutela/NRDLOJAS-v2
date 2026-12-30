@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.util.timeClockFailureMessage
+
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.material.icons.filled.ExpandLess
@@ -150,7 +152,7 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = current.dayOff, enabled = selectedDate !in manualFolgas, onClick = {
                     runCatching { repository.save(current.copy(dayOff = !current.dayOff, absent = false)) }
-                        .onSuccess { revision++; error = null }.onFailure { error = it.message }
+                        .onSuccess { revision++; error = null }.onFailure { error = timeClockFailureMessage(it) }
                 }, label = { Text(if (selectedDate in manualFolgas) "Folga do perfil" else "Folga") })
                 Text(if (selectedDate in manualFolgas) "Identificada em Minhas Folgas" else "Marque se hoje não tem jornada.", style = MaterialTheme.typography.bodySmall, color = secondary, modifier = Modifier.weight(1f))
             }
@@ -182,7 +184,7 @@ internal fun ManualTimeClockCard(palette: ProfileThemePalette?, schedules: List<
             text = { Text("${TimeClock.displayDate(selectedDate)} às ${TimeClock.time(minute)}") },
             confirmButton = { TextButton(onClick = {
                 runCatching { repository.punch(selectedDate, index, minute, selectedDate in manualFolgas) }
-                    .onSuccess { revision++; error = null }.onFailure { error = it.message }
+                    .onSuccess { revision++; error = null }.onFailure { error = timeClockFailureMessage(it) }
                 confirmation = null
             }) { Text("Registrar") } }, dismissButton = { TextButton(onClick = { confirmation = null }) { Text("Cancelar") } })
     }
@@ -228,19 +230,19 @@ private fun WorkHoursDialog(initial: WorkHours, initialClosing: Int, onDismiss: 
             FilterChip(selected = fiveByTwo, onClick = {
                 runCatching { WorkHours(start, end, lunch).withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES) }
                     .onSuccess { end = it.end; error = null }
-                    .onFailure { error = it.message }
+                    .onFailure { error = timeClockFailureMessage(it) }
             }, label = { Text("5×2 · 8h24 por dia") })
             Text("42h em cinco dias de trabalho. As folgas continuam sendo definidas em Minhas Folgas.", style = MaterialTheme.typography.bodySmall)
             ClockTimeField("Entrada prevista", start) { value ->
                 start = value
                 if (fiveByTwo) runCatching { WorkHours(start, end, lunch).withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES) }
-                    .onSuccess { end = it.end; error = null }.onFailure { error = it.message }
+                    .onSuccess { end = it.end; error = null }.onFailure { error = timeClockFailureMessage(it) }
             }
             ClockTimeField("Saída prevista", end) { end = it }
             ClockTimeField("Duração do almoço", lunch) { value ->
                 lunch = value
                 if (fiveByTwo) runCatching { WorkHours(start, end, lunch).withDailyTarget(WorkHours.FIVE_BY_TWO_DAILY_MINUTES) }
-                    .onSuccess { end = it.end; error = null }.onFailure { error = it.message }
+                    .onSuccess { end = it.end; error = null }.onFailure { error = timeClockFailureMessage(it) }
             }
             OutlinedTextField(closing, onValueChange = { closing = it.filter(Char::isDigit).take(2) }, label = { Text("Dia de fechamento (0 = mês civil)") }, singleLine = true)
             Text("Nos relatórios enviados: fechamento 24, período de 25 a 24.", style = MaterialTheme.typography.bodySmall)
@@ -249,7 +251,7 @@ private fun WorkHoursDialog(initial: WorkHours, initialClosing: Int, onDismiss: 
             if (hours.expectedMinutes > 0) Text("Jornada líquida: ${TimeClock.duration(hours.expectedMinutes)}")
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
-    }, confirmButton = { TextButton(onClick = { runCatching { WorkHours(start, end, lunch).also { it.validate(); val close = closing.toIntOrNull(); require(close != null && close in 0..31) { "Informe fechamento entre 0 e 31." }; onSave(it, close) } }.onFailure { error = it.message } }) { Text("Salvar jornada") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
+    }, confirmButton = { TextButton(onClick = { runCatching { WorkHours(start, end, lunch).also { it.validate(); val close = closing.toIntOrNull(); require(close != null && close in 0..31) { "Informe fechamento entre 0 e 31." }; onSave(it, close) } }.onFailure { error = timeClockFailureMessage(it) } }) { Text("Salvar jornada") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
 @Composable
@@ -296,7 +298,7 @@ private fun WorkdayEditor(initial: Workday, onDismiss: () -> Unit, onSave: (Work
             }
             onSave(initial.copy(punches = punches, expectedMinutes = expected, dayOff = dayOff, absent = absent, note = note.trim(), edited = true,
                 scheduledStart = scheduledStart, scheduledBreak = scheduledBreak, holiday = holiday, extras = extras, receipts = initial.receipts.filterKeys { punches[it] == initial.punches[it] }))
-        }.onFailure { error = it.message ?: "Confira os horários." }
+        }.onFailure { error = timeClockFailureMessage(it, "Confira os horários.") }
     }) { Text("Salvar dia") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
@@ -382,7 +384,7 @@ private fun ClockToolsDialog(repository: TimeClockRepository, date: String, onDi
     var debit by remember { mutableStateOf(true) }
     var revision by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
-    fun action(block: () -> Unit) { runCatching(block).onSuccess { revision++; onChanged(); error = null }.onFailure { error = it.message } }
+    fun action(block: () -> Unit) { runCatching(block).onSuccess { revision++; onChanged(); error = null }.onFailure { error = timeClockFailureMessage(it) } }
     val templates = remember(revision) { repository.templates() }
     val adjustments = remember(revision) { repository.adjustments() }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Organizar minha jornada") }, text = {
