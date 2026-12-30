@@ -1,0 +1,290 @@
+[
+  {
+    "theme": "blue",
+    "driveId": "1xX9Y3GLH-VPcI3Tu854JG2-pdsXUlauR",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "52bb9e36f021b2ef33f752d5961b5b9cbb675eacf90aa1eae8fd57d4972966ab"
+  },
+  {
+    "theme": "gold",
+    "driveId": "1cIKLP3idVLCgdw4gL4B2ni5J4zJkJcR_",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "486564996e69662b273e7396582c267b2394922a096f2adb476bc1e187ab56b0"
+  },
+  {
+    "theme": "green",
+    "driveId": "1qPCCBfi38gO_EsAt2UXG4LOSDsEqT62X",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "17b72336faccca3c94ab50a96b6e6cd63ae1ad8b3c9e66f17155cfd331e2d462"
+  },
+  {
+    "theme": "orange",
+    "driveId": "1lrB-GxqqOkAhhOmzPo74AOiE_GGXjPSW",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "63f8e25e1486d843f4cdb72fe16e5f9cc3d347ba13de62d8f58d765d3ec204dd"
+  },
+  {
+    "theme": "red",
+    "driveId": "1IY8MnGDmLvXOWF62PZcjoROeldP6LLK_",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "1e06e81f60fd17b2dbecc3256bd6064e17b4376d0b893cab721a4f96413b5869"
+  },
+  {
+    "theme": "multicolor",
+    "driveId": "16-i6APgQwJ5ZOPZiKJE9YC8qA2JPD4TE",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "2227df1c82e15aa809cc7f92efc4446373c8fe8dc2fc8a4e4b9060e0be988576"
+  },
+  {
+    "theme": "glass",
+    "driveId": "1Ynq_yIPA-1lTe2yKn8YtwQsxwayBr6AA",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "f13665a62b2bbc6dfc762325b580683407fa7f37c01b3ebe8897ba5380aca155"
+  },
+  {
+    "theme": "expressive",
+    "driveId": "1MLkfYXXjkClTBE-5EhY61YAkwVx5stDq",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "e8a90a48b01264e98912c4d5931dc4b51a2e7f30e559912171ca8cc3190b55ec"
+  },
+  {
+    "theme": "foco",
+    "driveId": "1CbNdhuzySzIe94O-U-W7gQBtDCNW1zJZ",
+    "start": "2027-01-02",
+    "end": "2027-01-03",
+    "campaign": "churrasco",
+    "sha256": "23d3f2096ee7f6b915390800becddb1e845ecc580c004a4de5c32b4a765a2be9"
+  },
+  {
+    "theme": "blue",
+    "driveId": "1SCq4id8--dmwU2Q-mVNo2hSFZ2C5UbER",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "b3fc61fc3e5f943d59c5c74cbcdbab9611c94d151efcf7ef25466c0ef927870a"
+  },
+  {
+    "theme": "gold",
+    "driveId": "1yr3csKpih0fs0c2j9A79-pGU6vLp-pJI",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "abaf3acd05aa66182a6ea6488ae1f8a85a86ff816cef538581c7d1d66ee10de0"
+  },
+  {
+    "theme": "green",
+    "driveId": "19T45xkKEZMhPLuQvTBhZUNgYWpwJIu1q",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "9fcf160da122df874bc75da3287c2bcc36430ab2f9f090fcf4b2f7023aa5d812"
+  },
+  {
+    "theme": "orange",
+    "driveId": "1dlUMs7TDq9e2aA_6Qiunen2puRO55ByP",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "774bbe84d11c42c8ab6edb17a5a9e6e526f5258f568603a55d423c2c81c32347"
+  },
+  {
+    "theme": "red",
+    "driveId": "1706VLohFFoMt6e-XLz5ssP_ITEzQCvd4",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "8584e79bbc5fbcfedc2e3f8addb15316b32d1496719acfbf1270a9233a8ec62f"
+  },
+  {
+    "theme": "multicolor",
+    "driveId": "1Ch6UpSxgrBX3FLAhXHBgUsuA-UNTyHsv",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "a28e39f7b56f82a531963fffcd2a838eb6845525fe8f1176b007b2dce4d9c08f"
+  },
+  {
+    "theme": "glass",
+    "driveId": "1skSpdIhY-UepnthSXkP3YrXNmVmUaJ39",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "2728e8be86fd5a714ba4337fa390d6028659efc0109aaf3ab2d75fcac6b91c64"
+  },
+  {
+    "theme": "expressive",
+    "driveId": "1Baq-mXWjSkwNkJY9lq3GtKZh4MhxLFm-",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "39645f9933cfd9881bf34a1adaa1ba1f8e8e2e093517567c8d097205efe4e3b3"
+  },
+  {
+    "theme": "foco",
+    "driveId": "1ItvxMgtU0lmsvbJ94O7xdsvhV9WK9hIV",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "campaign": "basica",
+    "sha256": "2c6038df3649fe3f622b0326d867255da82b77c3de8bfe543eaf3d06f972c439"
+  },
+  {
+    "theme": "blue",
+    "driveId": "1q44tY7L80JQW_nzcCQaFClyDXgN1eHak",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "cc2fe7de399dced6cb3c364d339d60a48f32d3af98647893920db60188420d00"
+  },
+  {
+    "theme": "gold",
+    "driveId": "1HkTDIz1x3bM94620qHNMoVdmjVQqM6ib",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "9fac153314f72dc6edc08e822207e1bc8156053d88aa6e6ce539aa60299ba791"
+  },
+  {
+    "theme": "green",
+    "driveId": "1pTLNLra60-0tyeKmXdu-YJqSewbl6t44",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "e2ededd8073800e75c15b8fb6ca451df2434f6aa9a1d6a307fea717cf4b93747"
+  },
+  {
+    "theme": "orange",
+    "driveId": "1RPptwgPE5XH8qj_QjniMxPNvRYEG_qGT",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "3b87ccb6e898ecde0f1b2154230d4bb93c8041e1b47686f28b4c6693f06cf889"
+  },
+  {
+    "theme": "red",
+    "driveId": "11KsXI2trN7IKIxFgvXMHWl_7n0gBSOrz",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "d6e9927dd9dd66a6de93e5ed9d91b981dd31db0d5323b0a5edcc88203cb01068"
+  },
+  {
+    "theme": "multicolor",
+    "driveId": "1RJ8ysoe181EW9i_AUbE3ajVrvmjrtggU",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "2d03ecf23be9196d44738d048109b8f31a4625d5031dc4c56b68ceeb93e86777"
+  },
+  {
+    "theme": "glass",
+    "driveId": "1LrHGU4ahK4kzko0EBtxqjgm1gosemKK3",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "0ce6686039a43359e1b486265eba123cb68e2c1b0e12adf676be32a4a60553de"
+  },
+  {
+    "theme": "expressive",
+    "driveId": "117RlYPsy6yoFBztCtafNBo03gDPFcX1w",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "25123f1038b8fb806dd7ccc7e5dfdf39681fd37ff2dffb0321d7bb42a2b0546e"
+  },
+  {
+    "theme": "foco",
+    "driveId": "11QZJ7wmzx7dhTBoTivlU6g9rmRVvxF_t",
+    "start": "2027-01-06",
+    "end": "2027-01-07",
+    "campaign": "horti",
+    "sha256": "8c154a956057e4cb2fafd3e552ef5add7372f3dd2a92cba3ac5ad99c366335ba"
+  },
+  {
+    "theme": "blue",
+    "driveId": "11jU9_f3vOE5mShb3bffEPOoYQJOdwdgu",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "9031c59cf8834d74b24608415265802a3da592773f1e4813443d82fbf29512af"
+  },
+  {
+    "theme": "gold",
+    "driveId": "10iXRDL3ChtT7X2L1O693MlFyfoecXE3p",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "33a6f91641482f889e0abbff39147fd902c24d19c985bd020acdb8d410fa6ec0"
+  },
+  {
+    "theme": "green",
+    "driveId": "1R_xU2lain47pHr2L9b_7aJ1xVXHjVVBt",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "e8e92b8224e7d8800dbd9a87bc36275b436b837fcde6d19ee8cd0e79f1be2cec"
+  },
+  {
+    "theme": "orange",
+    "driveId": "1ApzxVO-XFk3494CJr66Fm74Vam88dJw1",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "7af034f141491d28a2aa37ebef7dfaf12b85053496b87db03dc257f66829b4e9"
+  },
+  {
+    "theme": "red",
+    "driveId": "1IdWjUKuAEc_sal7kyq4rgxpZzPmGbDIB",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "4a5e0d6123d0c714fcd2aff8f7d824c0203448531f1092ead1e8141471bfa87c"
+  },
+  {
+    "theme": "multicolor",
+    "driveId": "1TWhzaUixdpmqJXnCr1e3Dkg0NwHrQINX",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "2a9b1b8b2898d334b81f8433af09f9046523c9c66bd0436e2943561368a55b02"
+  },
+  {
+    "theme": "glass",
+    "driveId": "1sCIMxMCPn6MpG-WEw4XjS0cKyfXZXXJs",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "3a98a6ce5d34aa91153abb6860a9a732d35891ef06a3d0b765d99e809c6e32de"
+  },
+  {
+    "theme": "expressive",
+    "driveId": "1OdyS13el2j4OoPx__LrsinHs1MAILMFn",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "ded492fdb47e3102bb7848596e037100d94c313a8bd9a83f0129dcb1df9f7e73"
+  },
+  {
+    "theme": "foco",
+    "driveId": "1w9bGgQd8exs8PaY1g19cvXcdfZitykYI",
+    "start": "2027-01-09",
+    "end": "2027-01-10",
+    "campaign": "churrasco",
+    "sha256": "26499b20e4928c0eb13f4fcc3a7550b6127fe25b0bca7eb4171b737254a47228"
+  }
+]
