@@ -286,5 +286,149 @@
     "end": "2027-01-10",
     "campaign": "churrasco",
     "sha256": "26499b20e4928c0eb13f4fcc3a7550b6127fe25b0bca7eb4171b737254a47228"
+  },
+  {
+    "theme": "blue",
+    "driveId": "1y8EG-U-A4kSuUB74rIvMK5T8CZA8Byg7",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "aa753dbfecc5f142e7f8e59c73f48aeb7f7ceb874e11075855c9528a085ee885"
+  },
+  {
+    "theme": "red",
+    "driveId": "1UsEoNc7aMIQ6ikmi7QMB3nTuABkm2aB5",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "b0f67cc53143ae473a52ef3910754a10dac0866d94892c7fa294a7390a5b2a08"
+  },
+  {
+    "theme": "gold",
+    "driveId": "1GszDvxqwMrl7HtPqpAdLe-LQ5CI-1_md",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "b390f97663f6226f11d6195a990fefedaf2372f968ea16f2dbbad10546e2ea3e"
+  },
+  {
+    "theme": "orange",
+    "driveId": "1-rshhM_46vfFJM7Xt-JXGRTTnyJDm7B2",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "b80e01d590b51acc40deb20e03350ba1e984638e76bc92c8e8d8eec858995913"
+  },
+  {
+    "theme": "green",
+    "driveId": "17Fw2WFLNZyphmJOq3u8-LAd80usDyIqI",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "fe1484fa24d1b84acf26cf4db1b6548e8cd35e3d84243a15fc34322f6f5d7dbf"
+  },
+  {
+    "theme": "foco",
+    "driveId": "1HnXC9U0AODN06a8nXM0W7w_CbSXA7uWT",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "cd15b4431676cb6e2c4c55ecd7fb4ee4ddcdb9b3654044477bfbc19027b95f22"
+  },
+  {
+    "theme": "glass",
+    "driveId": "1RtVJCl-UfAvsvumf71GqeCkwcW22T1kt",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "88d290a61d4ba9e6c00fe382237c6614b66bcac3beb05a45b4d341581838b9e9"
+  },
+  {
+    "theme": "expressive",
+    "driveId": "1lNZwVgWrn38He3hc15BSd06IMo99EIgE",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "0839875140006738a1218edfa04099e6a59e630a6289e2d8dc11c088f70d3bdc"
+  },
+  {
+    "theme": "multicolor",
+    "driveId": "1GOOe18w2Gjl29pCG43zGbV4WQTAzYhj8",
+    "start": "2027-01-11",
+    "end": "2027-01-12",
+    "campaign": "basica",
+    "sha256": "7c5bcd9304d43d808c25421902fe9226d399dd486b1da578bdd1b3a7e9320375"
+  },
+  {
+    "theme": "red",
+    "driveId": "1GyXQE3-VzXwJxKXNa7lqfs5XhlEBfydK",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "242455ca30856e55ee6910b15c272dc3fdfe11c07cd4d36c54505a1982dcb5e3"
+  },
+  {
+    "theme": "gold",
+    "driveId": "1KXI8pM3chKoBPzkwwpD-jKFtfs1okBj7",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "b9ec5b576b6652b8c7ffface14b299bef947aa1ba3a1046aabba82f55a08e4b4"
+  },
+  {
+    "theme": "green",
+    "driveId": "15qWbqMgOYxwSZh36H6N7nLxuGRUQPVC4",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "9fe8c60e2daef06bb1246605a905afdec57a05c0dd4e48539b80377d260a7ead"
+  },
+  {
+    "theme": "orange",
+    "driveId": "1DKnXtMiOCiOsQPfEx5cIcP7qXdxoFDzS",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "6f3cedbb109ba82708c694ae979b624207d308e9aa157596147422885ee973b4"
+  },
+  {
+    "theme": "blue",
+    "driveId": "1ItRbetmHLHz3Fj8lC9rdpP4GvZkupijO",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "4159b586b1c083c48dec9b9941c173f8a34292e86148727fe195ba12f13273c3"
+  },
+  {
+    "theme": "glass",
+    "driveId": "1_D3lI66y-YFNkAY2PvW-FtdsPZHE_kWX",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "f97fe71a43bc345f09c8ce1bdf4090cce0d9ab27e23d553033ac22e23457fbe9"
+  },
+  {
+    "theme": "expressive",
+    "driveId": "15EQ4QebTOj6h383fvN9GOSyDDRFXsnsr",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "c33eb440d8047afa616a0e0771c4dad2c9240fc8d1be4fa01b0cbf81fdec828b"
+  },
+  {
+    "theme": "foco",
+    "driveId": "11MaH7AwEnr8f2jyzivfkEH3oq_Uz1kxJ",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "7b788d1e5e2e172c20ded9a1efabc003da616fb00c00cf2bb914b2a88346e54f"
+  },
+  {
+    "theme": "multicolor",
+    "driveId": "13cXbhJeM7n18i39hNqEU5AZfS2crHVx3",
+    "start": "2027-01-13",
+    "end": "2027-01-14",
+    "campaign": "horti",
+    "sha256": "2902b723db2d6ffa586c5c56dc6f8bb46f4f7f001003e7cae8377f31d0173d2a"
   }
 ]
