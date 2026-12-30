@@ -4,7 +4,12 @@ import com.example.ui.acpErrorMessage
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class SystemDisplayTextTest {
     @Test fun publicLabelsUseTheRightSystemAndCorrectArticles() {
         assertEquals("O Sistema retornou uma pesquisa incompleta.", systemDisplayText("A ACP retornou uma pesquisa incompleta."))
