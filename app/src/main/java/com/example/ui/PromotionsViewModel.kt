@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.data.acp.systemDisplayText
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +23,7 @@ internal data class PromotionsUiState(
         sync.error?.let { raw ->
             val message = if (showDiagnostics) raw
                 else "Não foi possível confirmar as ofertas no Sistema. Atualize para consultar as ofertas atuais."
-            Regex("(?i)\\bACP\\b").replace(message, "Sistema")
+            systemDisplayText(message)
         }
 }
 

@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.data.acp.systemDisplayText
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -321,6 +323,6 @@ fun AcpConsultationScreen(
 
 internal fun acpErrorMessage(error: Exception): String = when (error) {
     is AcpUnauthorized -> "Sua sessão terminou. Não foi possível renová-la automaticamente."
-    is AcpFailure -> error.message ?: "Não foi possível consultar a Sistema."
-    else -> "Não foi possível conectar à Sistema. Verifique a internet e tente novamente."
+    is AcpFailure -> systemDisplayText(error.message ?: "Não foi possível consultar o Sistema.")
+    else -> "Não foi possível conectar ao Sistema. Verifique a internet e tente novamente."
 }

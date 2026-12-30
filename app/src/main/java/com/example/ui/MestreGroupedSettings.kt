@@ -32,7 +32,7 @@ internal enum class MestreSettingsEntry(val label: String, val detail: String) {
     NOTIFICATIONS("Notificações globais", "Políticas aplicadas aos aparelhos dos usuários"),
     NOVELTY("Inserir Novidade", "Crie avisos visuais por versão do aplicativo"),
     ACCESS("Cadastros e Acessos", "Criar login e escolher as abas permitidas"),
-    LOGINS("Logins", "Testar e trocar os acessos de Ofertas, Sistema e Sistema Tech"),
+    LOGINS("Logins", "Testar e trocar os acessos de Ofertas, Sistema e Sistema Novo"),
     UPDATE("Atualização do aplicativo", "Escolher a versão mínima permitida"),
     PWA("PWA", "Mostrar ou ocultar Promoções e Consultar Preços na versão web")
 }

@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.data.acp.systemDisplayText
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -243,9 +245,9 @@ private fun AuthorizedAcpCampaignsPage(
     val countsAndGroups = remember(snapshot, today) {
         snapshot?.campaigns.orEmpty().groupBy { it.period(today) }
     }
-    val visibleCampaigns = remember(countsAndGroups, filter, campaignQuery, order) {
+    val visibleCampaigns = remember(countsAndGroups, filter, campaignQuery, order, showDiagnostics) {
         val terms = campaignSearchTerms(campaignQuery)
-        val campaigns = countsAndGroups[filter].orEmpty().filter { it.matches(terms) }
+        val campaigns = countsAndGroups[filter].orEmpty().filter { it.matches(terms, includePublicName = !showDiagnostics) }
         fun dateOf(row: MasterCampaign) = if (filter == MasterCampaignPeriod.CLOSED) row.endDate else row.startDate
         campaigns.sortedWith { a, b ->
             compareCampaignDates(dateOf(a), dateOf(b), order).takeIf { it != 0 }
@@ -398,7 +400,7 @@ private fun AuthorizedAcpCampaignsPage(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         SelectionContainer {
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(row.name, style = MaterialTheme.typography.titleMedium)
+                                Text(systemDisplayText(row.name, showDiagnostics), style = MaterialTheme.typography.titleMedium)
                                 CampaignMetadata(row, today, showDiagnostics)
                             }
                         }
@@ -413,7 +415,7 @@ private fun AuthorizedAcpCampaignsPage(
                     TextButton(onClick = ::closeDetail) { Text("Voltar à lista de campanhas") }
                     SelectionContainer {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(campaign.name, style = MaterialTheme.typography.titleLarge)
+                            Text(systemDisplayText(campaign.name, showDiagnostics), style = MaterialTheme.typography.titleLarge)
                             CampaignMetadata(campaign, today, showDiagnostics)
                         }
                     }
@@ -439,7 +441,7 @@ private fun AuthorizedAcpCampaignsPage(
             }
             if (visibleProducts.isEmpty()) item { Text("Nenhum item encontrado.") }
             items(productPage.rows) { offer ->
-                ProductOfferCard(offer, onOpen = {
+                ProductOfferCard(offer, showDiagnostics, onOpen = {
                     focus.clearFocus()
                     selectedOffer = offer
                 })
@@ -475,7 +477,7 @@ private fun AuthorizedAcpCampaignsPage(
     }
     if (campaign != null) {
         selectedOffer?.let { offer ->
-            CampaignOfferDetails(offer, campaign, onClose = { selectedOffer = null })
+            CampaignOfferDetails(offer, campaign, showDiagnostics, onClose = { selectedOffer = null })
         }
     }
 }
@@ -500,7 +502,7 @@ private fun CampaignMetadata(campaign: MasterCampaign, today: String, showDiagno
 }
 
 @Composable
-private fun ProductOfferCard(offer: MasterCampaignItem, onOpen: () -> Unit) {
+private fun ProductOfferCard(offer: MasterCampaignItem, showDiagnostics: Boolean, onOpen: () -> Unit) {
     OutlinedCard(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(12.dp),
@@ -514,7 +516,7 @@ private fun ProductOfferCard(offer: MasterCampaignItem, onOpen: () -> Unit) {
                     offer.packagingLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     val reference = offer.code?.let { "Código: $it" } ?: offer.ean?.let(::formatCampaignBarcode)
                     if (reference != null) Text(reference, style = MaterialTheme.typography.bodySmall)
-                    CampaignPriceSummary(offer)
+                    CampaignPriceSummary(offer, showDiagnostics)
                 }
             }
         }
@@ -523,7 +525,7 @@ private fun ProductOfferCard(offer: MasterCampaignItem, onOpen: () -> Unit) {
 
 /** Same hierarchy and conditions in the product list and in the details dialog. */
 @Composable
-private fun CampaignPriceSummary(offer: MasterCampaignItem, detailed: Boolean = false) {
+private fun CampaignPriceSummary(offer: MasterCampaignItem, showDiagnostics: Boolean, detailed: Boolean = false) {
     val currency = remember { NumberFormat.getCurrencyInstance(brazil) }
     val presentation = remember(offer) { campaignPricePresentation(offer) }
     Surface(
@@ -549,7 +551,7 @@ private fun CampaignPriceSummary(offer: MasterCampaignItem, detailed: Boolean = 
             presentation.benefits.forEach {
                 Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             }
-            presentation.condition?.let { Text("Condição: $it", style = MaterialTheme.typography.bodySmall) }
+            presentation.condition?.let { Text("Condição: ${systemDisplayText(it, showDiagnostics)}", style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -558,6 +560,7 @@ private fun CampaignPriceSummary(offer: MasterCampaignItem, detailed: Boolean = 
 private fun CampaignOfferDetails(
     offer: MasterCampaignItem,
     campaign: MasterCampaign,
+    showDiagnostics: Boolean,
     onClose: () -> Unit
 ) {
     Dialog(onDismissRequest = onClose) {
@@ -593,7 +596,7 @@ private fun CampaignOfferDetails(
                         offer.ean?.let { Text(formatCampaignBarcode(it), style = MaterialTheme.typography.bodySmall) }
                         offer.unit?.let { Text("Unidade: $it", style = MaterialTheme.typography.bodySmall) }
                         HorizontalDivider()
-                        CampaignPriceSummary(offer, detailed = true)
+                        CampaignPriceSummary(offer, showDiagnostics, detailed = true)
                         Text("Vigência da campanha: ${formatCampaignPeriod(campaign.startDate, campaign.endDate)}")
                         if (offer.startDate != null || offer.endDate != null) {
                             Text("Data do item: ${formatCampaignPeriod(offer.startDate, offer.endDate)}")

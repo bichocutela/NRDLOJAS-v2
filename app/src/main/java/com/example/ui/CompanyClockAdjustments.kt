@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.util.timeClockFailureMessage
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +46,7 @@ internal fun CompanyClockAdjustments(
                         val minutes = requireNotNull(TimeClock.parseDuration(amount)) { "Informe horas e minutos, por exemplo 02:30." }
                         repository.saveCompanyAdjustment(account, ClockAdjustment(editing?.id ?: UUID.randomUUID().toString(),
                             entryDate, if (debit) -minutes else minutes, reason.trim().ifBlank { "Ajuste do ponto da empresa" }, company = true), editing != null)
-                    }.onSuccess { reset(); onChanged() }.onFailure { error = it.message ?: "Não foi possível salvar." }
+                    }.onSuccess { reset(); onChanged() }.onFailure { error = timeClockFailureMessage(it, "Não foi possível salvar.") }
                 }) { Text(if (editing == null) "Lançar ajuste" else "Salvar edição") }
                 if (editing != null) TextButton(onClick = { reset() }) { Text("Cancelar edição") }
             }
@@ -73,7 +75,7 @@ internal fun CompanyClockAdjustments(
                 runCatching {
                     require(repository.accountKey() == account) { "A conta mudou. Abra o ajuste novamente." }
                     repository.removeAdjustment(item.id)
-                }.onSuccess { if (editing?.id == item.id) reset(); onChanged() }.onFailure { error = it.message }
+                }.onSuccess { if (editing?.id == item.id) reset(); onChanged() }.onFailure { error = timeClockFailureMessage(it) }
                 remove = null
             }) { Text("Remover") } },
             dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancelar") } })

@@ -46,7 +46,10 @@ internal class MasterCampaign(source: JSONObject) {
     private val searchText = campaignSearchText(listOfNotNull(name, sourceCode).joinToString(" "))
 
     fun period(today: String) = campaignPeriod(startDate, endDate, today, archived, active, status)
-    fun matches(terms: List<String>) = terms.all(searchText::contains) || items.any { it.matches(terms) }
+    fun matches(terms: List<String>, includePublicName: Boolean = false): Boolean {
+        val publicSearchText = if (includePublicName) campaignSearchText(listOfNotNull(systemDisplayText(name), sourceCode).joinToString(" ")) else ""
+        return terms.all(searchText::contains) || (includePublicName && terms.all(publicSearchText::contains)) || items.any { it.matches(terms) }
+    }
 }
 
 internal class MasterCampaignItem(private val source: JSONObject) {

@@ -140,6 +140,11 @@ internal enum class OfferSortOption(val label: String) {
     PRICE_DESC("Preço maior para menor")
 }
 
+/** Fresh visits default to savings; an explicit restored selection is never overwritten. */
+internal fun promotionSortFromSavedName(name: String? = null): OfferSortOption =
+    OfferSortOption.values().firstOrNull { it.name == name } ?: OfferSortOption.DISCOUNT_DESC
+
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromotionsLoginScreen(
@@ -372,7 +377,7 @@ fun PromotionsScreen(
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedStore by rememberSaveable { mutableStateOf("0012") }
     var favoriteStoreCode by rememberSaveable { mutableStateOf<String?>(null) }
-    var sortOptionName by rememberSaveable { mutableStateOf(OfferSortOption.ADDED.name) }
+    var sortOptionName by rememberSaveable { mutableStateOf(promotionSortFromSavedName().name) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var visibleOfferCount by rememberSaveable { mutableStateOf(INITIAL_OFFER_PAGE) }
     val context = LocalContext.current
@@ -384,8 +389,7 @@ fun PromotionsScreen(
     val glassStyle = LocalGlassSoftStyle.current
     val expressive = LocalExpressiveStyle.current.enabled
     val userPreferences = remember { UserPreferences(context) }
-    val sortOption = OfferSortOption.values().firstOrNull { it.name == sortOptionName }
-        ?: OfferSortOption.ADDED
+    val sortOption = promotionSortFromSavedName(sortOptionName)
     var enlargedImageUrl by remember { mutableStateOf<String?>(null) }
     var selectedOffer by remember { mutableStateOf<OfferGroup?>(null) }
     val scope = rememberCoroutineScope()

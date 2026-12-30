@@ -19,7 +19,7 @@ class AuthRepository {
         }
 
     suspend fun login(email: String, pass: String): AuthResult {
-        if (!isConfigured) return AuthResult.Error("Firebase indisponível (não configurado).")
+        if (!isConfigured) return AuthResult.Error("O acesso está indisponível. Tente novamente mais tarde.")
         
         return try {
             _authState.value = AuthState.Loading
@@ -40,7 +40,7 @@ class AuthRepository {
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             android.util.Log.e("LoginDebug", "Erro: Timeout no login (demorou muito)", e)
             _authState.value = AuthState.Unauthenticated
-            AuthResult.Error("O Firebase demorou demais para responder.")
+            AuthResult.Error("A conexão demorou demais. Tente entrar novamente.")
         } catch (e: com.google.firebase.FirebaseNetworkException) {
             android.util.Log.e("LoginDebug", "Erro de rede real (FirebaseNetworkException): ${e.message}", e)
             _authState.value = AuthState.Unauthenticated
@@ -60,7 +60,9 @@ class AuthRepository {
         } catch (e: com.google.firebase.FirebaseException) {
             android.util.Log.e("LoginDebug", "Erro do Firebase (FirebaseException): ${e.message}", e)
             _authState.value = AuthState.Unauthenticated
-            AuthResult.Error(e.message ?: "Erro no Firebase")
+            AuthResult.Error("Não foi possível entrar agora. Tente novamente.")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             android.util.Log.e("LoginDebug", "Erro geral/desconhecido: ${e.javaClass.simpleName} - ${e.message}", e)
             val msg = e.message?.lowercase() ?: ""
@@ -69,7 +71,7 @@ class AuthRepository {
                 msg.contains("no user") || msg.contains("not found") -> "usuário inexistente"
                 msg.contains("network") || msg.contains("host") -> "sem internet"
                 msg.contains("format") || msg.contains("badly") -> "formato de usuário inválido"
-                else -> "erro técnico: ${e.message}"
+                else -> com.example.util.sessionFailureMessage(e, signingOut = false)
             }
             _authState.value = AuthState.Unauthenticated
             AuthResult.Error(erroMsg)
@@ -81,7 +83,7 @@ class AuthRepository {
     }
     
     suspend fun createAccount(email: String, pass: String): AuthResult {
-         if (!isConfigured) return AuthResult.Error("Firebase não configurado.")
+         if (!isConfigured) return AuthResult.Error("O acesso está indisponível. Tente novamente mais tarde.")
          
          return try {
             _authState.value = AuthState.Loading
@@ -89,9 +91,13 @@ class AuthRepository {
             val result = auth.createUserWithEmailAndPassword(email, pass).await()
             _authState.value = AuthState.Authenticated(result.user?.email ?: "")
             AuthResult.Success(result.user?.email ?: "")
-        } catch (e: Exception) {
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
             _authState.value = AuthState.Unauthenticated
-            AuthResult.Error(e.message ?: "Erro desconhecido ao criar conta")
+            throw cancelled
+        } catch (e: Exception) {
+            android.util.Log.w("LoginDebug", "Falha ao criar conta", e)
+            _authState.value = AuthState.Unauthenticated
+            AuthResult.Error("Não foi possível criar a conta. Confira os dados e tente novamente.")
         }
     }
 

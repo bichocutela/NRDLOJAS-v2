@@ -495,21 +495,14 @@ private fun isRemoteVersionNewer(currentVersion: String, remoteTag: String): Boo
     return false
 }
 
-private fun releaseFailureMessage(result: com.example.util.ReleaseCheckResult): String = when (result) {
-    is com.example.util.ReleaseCheckResult.NetworkError -> "Sem internet: ${result.message}."
-    is com.example.util.ReleaseCheckResult.InvalidResponse -> "Resposta inválida do GitHub: ${result.message}."
+internal fun releaseFailureMessage(result: com.example.util.ReleaseCheckResult): String = when (result) {
+    is com.example.util.ReleaseCheckResult.NetworkError -> "Não foi possível consultar a atualização. Confira a internet e tente novamente."
+    is com.example.util.ReleaseCheckResult.InvalidResponse -> "A atualização não está disponível para consulta agora. Tente novamente mais tarde."
     is com.example.util.ReleaseCheckResult.HttpError -> {
-        val rateLimitDetails = listOfNotNull(
-            result.rateLimitRemaining?.let { "restante: $it" },
-            result.rateLimitReset?.let { "reset: $it" },
-            result.retryAfter?.let { "tente novamente após: $it" }
-        ).joinToString(", ")
         if (result.responseCode == 403 || result.responseCode == 429) {
-            "Limite da API do GitHub atingido (HTTP ${result.responseCode}). " +
-                "${result.message}" +
-                if (rateLimitDetails.isNotBlank()) " [$rateLimitDetails]" else ""
+            "A consulta de atualizações está temporariamente limitada. Aguarde um pouco e tente novamente."
         } else {
-            "Erro HTTP ${result.responseCode} no GitHub: ${result.message}"
+            "Não foi possível consultar a atualização agora. Tente novamente mais tarde."
         }
     }
     is com.example.util.ReleaseCheckResult.Success -> ""

@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.util.timeClockFailureMessage
+
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.pm.PackageManager
@@ -101,7 +103,7 @@ private fun ReviewPointReceipt(
             runCatching {
                 val minutes = requireNotNull(TimeClock.parseTime(time)) { "Confira a hora no formato HH:mm." }
                 onSave(shift, receipt.copy(date = date, minute = minutes), index)
-            }.onFailure { error = it.message ?: "Não foi possível salvar a batida." }
+            }.onFailure { error = timeClockFailureMessage(it, "Não foi possível salvar a batida.") }
         }) { Text("Salvar batida") }
     }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }

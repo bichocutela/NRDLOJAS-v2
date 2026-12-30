@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PromotionSortingTest {
+    @Test fun promotionsOpenWithLargestDiscountAndRespectManualSelection() {
+        assertEquals(OfferSortOption.DISCOUNT_DESC, promotionSortFromSavedName())
+        assertEquals(OfferSortOption.DISCOUNT_DESC, promotionSortFromSavedName("invalid"))
+        OfferSortOption.values().forEach { option ->
+            assertEquals(option, promotionSortFromSavedName(option.name))
+        }
+        val rows = listOf(offer("recent", "R$ 9,00", "R$ 10,00", addedAt = 20),
+            offer("largest", "R$ 1,00", "R$ 10,00", addedAt = 5), offer("unknown", null))
+        assertEquals(listOf("largest", "recent", "unknown"), sortOfferGroups(rows, promotionSortFromSavedName()).map { it.id })
+    }
+
     @Test fun deviceHistoryOnlyFiltersExplicitNewViewAndNeverChangesFullCatalog() {
         val rows=listOf(offer("a","R$ 1,00"),offer("b","R$ 2,00"),offer("c","R$ 3,00",store="0005"))
         val firstHistory=setOf(com.example.data.promotions.offerIdentity("0012","a"))

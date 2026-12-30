@@ -1,5 +1,7 @@
 package com.example.util
 
+import com.example.data.acp.systemDisplayText
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -271,11 +273,12 @@ internal object CampaignNotifications {
             .setContentText("Abra o aplicativo para conferir.")
             .build()
         val message = "Início: $start • Fim: $end"
+        val campaignName = systemDisplayText(campaign.name, FirebaseAuth.getInstance().currentUser?.email?.trim()?.equals("mestre@nrdlojas.com", ignoreCase = true) == true)
         val notice = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification_campaign)
-            .setContentTitle("Campanha vigente: ${campaign.name}")
+            .setContentTitle("Campanha vigente: ${campaignName}")
             .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("${campaign.name}\nInício: $start\nFim: $end"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("${campaignName}\nInício: $start\nFim: $end"))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(generic)
             .setAutoCancel(true)

@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.data.acp.systemDisplayText
+
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
@@ -162,7 +164,7 @@ internal fun AcpOfferPoster(
                     }
                 }
                 if (club) Text("Exclusivo Clube de Vantagens", fontWeight = FontWeight.Bold, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium)
-                Text(offer.detail, style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall)
+                Text(systemDisplayText(offer.detail), style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth().height(if (compact) 3.dp else 4.dp)) {
                 listOf(red, Color(0xFF00863D), Color(0xFFFFA000), blue).forEach { color -> Box(Modifier.weight(1f).fillMaxHeight().background(color)) }
@@ -216,7 +218,7 @@ internal fun AcpOfferLandscapePoster(
                         compact = true
                     )
                     Text(productName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(offer.detail, style = MaterialTheme.typography.bodySmall)
+                    Text(systemDisplayText(offer.detail), style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(color = Color.Black.copy(alpha = 0.12f))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -271,7 +273,7 @@ internal fun AcpOfferLandscapePoster(
                             compact = true
                         )
                         Text(productName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(offer.detail, style = MaterialTheme.typography.bodySmall)
+                        Text(systemDisplayText(offer.detail), style = MaterialTheme.typography.bodySmall)
                         if (isMaster) TextButton(onClick = { editValidity = true }, contentPadding = PaddingValues(0.dp)) { Text("Validade Oferta") }
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -426,7 +428,7 @@ private fun PersonalizedOfferBanner(
                     offer.headline?.let { Text(it, color = Color(0xFFB90012), fontWeight = FontWeight.Black, style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge) }
                     offer.price?.let { Text(it.brl(), color = Color(0xFFB90012), fontWeight = FontWeight.Black, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium) }
                     if (offer.price == null && offer.headline == null) Text(offer.title.uppercase(), fontWeight = FontWeight.Black, style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
-                    Text(offer.detail, style = MaterialTheme.typography.labelSmall, maxLines = if (compact) 1 else 2)
+                    Text(systemDisplayText(offer.detail), style = MaterialTheme.typography.labelSmall, maxLines = if (compact) 1 else 2)
                 }
             }
         }

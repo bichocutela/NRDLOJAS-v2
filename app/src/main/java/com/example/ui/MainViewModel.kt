@@ -728,8 +728,8 @@ class MainViewModel(private val repository: ProductRepository, val userPreferenc
         viewModelScope.launch {
             _isSyncing.value = true
             if (!FirebaseService.isFirebaseConfigured()) {
-                val msg = FirebaseService.lastError ?: "Configuração ausente."
-                _syncMessage.emit("Nuvem não configurada: $msg")
+                android.util.Log.w("NRD", "Catálogo: configuração da nuvem indisponível")
+                _syncMessage.emit("Não foi possível conectar ao catálogo. Tente novamente mais tarde.")
                 _isSyncing.value = false
                 return@launch
             }

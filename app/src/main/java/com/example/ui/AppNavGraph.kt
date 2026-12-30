@@ -51,6 +51,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.CancellationException
+import com.example.util.sessionFailureMessage
+import com.example.util.performLogoutWithFeedback
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
@@ -370,21 +373,28 @@ fun AppNavGraph(
     // Release the NRD device reservation before clearing local state or navigating.
     // Every explicit exit for Mestre-created users must use this same path.
     suspend fun logoutNrdSession() {
-        try {
-            com.example.data.RestrictedAccessRepository.logout()
-            com.example.util.FcmTopicSubscription.reconcileMasterUpdates(isMaster = false)
-            clearPersonalSession()
-            isLoggedIn = false
-            userRole = "user"
-            drawerState.close()
-            navController.navigate("search") {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+        performLogoutWithFeedback(
+            release = { com.example.data.RestrictedAccessRepository.logout() },
+            clearLocal = {
+                // Clean up before any new suspension after the successful release.
+                clearPersonalSession()
+                isLoggedIn = false
+                userRole = "user"
+            },
+            finish = {
+                com.example.util.FcmTopicSubscription.reconcileMasterUpdates(isMaster = false)
+                drawerState.close()
+                navController.navigate("search") {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
+            onFailure = { error, message ->
+                android.util.Log.w("NRD", "Falha ao encerrar sessão", error)
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
             }
-        } catch (error: Exception) {
-            android.widget.Toast.makeText(context, error.message ?: "Não foi possível sair. Tente novamente.", android.widget.Toast.LENGTH_LONG).show()
-        }
+        )
     }
 
     fun openProfileSection(section: String) {
@@ -1202,10 +1212,15 @@ fun LoginDrawerContent(
                                 com.example.data.RestrictedAccessRepository.abandonLogin()
                                 loginStatus = "Acesso não liberado pelo Mestre."
                             }
+                        } catch (timeout: TimeoutCancellationException) {
+                            runCatching { com.example.data.RestrictedAccessRepository.abandonLogin() }
+                            loginStatus = "A conexão demorou demais. Tente entrar novamente."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (error: Exception) {
                             runCatching { com.example.data.RestrictedAccessRepository.abandonLogin() }
-                            loginStatus = if (error is IllegalStateException) error.message
-                                else "Não foi possível entrar. Confira o login, a senha e a conexão."
+                            android.util.Log.w("NRD", "Falha ao entrar", error)
+                            loginStatus = sessionFailureMessage(error, signingOut = false)
                         } finally { isLoading = false }
                     }
                 },
