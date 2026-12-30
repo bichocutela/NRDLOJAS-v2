@@ -257,14 +257,14 @@ private fun AcpProviderSettings() {
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Switch(checked = draftAcpTech, enabled = !loading && !saving && loadError == null,
             onCheckedChange = { enabled -> draftAcpTech = enabled; if (enabled && draftPrimary !in setOf("legacy", "acptech")) draftPrimary = "acptech" })
-        Text("Sistema Tech", modifier = Modifier.padding(start = 8.dp))
+        Text("Sistema Novo", modifier = Modifier.padding(start = 8.dp))
     }
     if (draftLegacy && draftAcpTech) {
         Text("Provedor principal", style = MaterialTheme.typography.titleSmall)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             RadioButton(selected = draftPrimary == "acptech", enabled = !loading && !saving && loadError == null,
                 onClick = { draftPrimary = "acptech" })
-            Text("Sistema Tech", modifier = Modifier.clickable(enabled = !loading && !saving && loadError == null) { draftPrimary = "acptech" })
+            Text("Sistema Novo", modifier = Modifier.clickable(enabled = !loading && !saving && loadError == null) { draftPrimary = "acptech" })
         }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             RadioButton(selected = draftPrimary == "legacy", enabled = !loading && !saving && loadError == null,

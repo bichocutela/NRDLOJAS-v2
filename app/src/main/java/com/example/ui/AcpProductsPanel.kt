@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.data.acp.systemDisplayText
+
 import com.example.data.ProductStandards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1135,9 +1137,9 @@ internal fun AcpProductsPanel(
                             campaigns.forEach { campaign ->
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(campaign.name, style = MaterialTheme.typography.titleSmall)
+                                        Text(systemDisplayText(campaign.name, canCopyDiagnostic), style = MaterialTheme.typography.titleSmall)
                                         campaign.code?.let { Text("Código: $it") }
-                                        campaign.description?.takeIf { it != campaign.name }?.let { Text(it) }
+                                        campaign.description?.takeIf { it != campaign.name }?.let { Text(systemDisplayText(it, canCopyDiagnostic)) }
                                         Text("Início: ${acpDateLabel(campaign.startDate) ?: "não informado"} • Fim: ${acpDateLabel(campaign.endDate) ?: "não informado"}")
                                         Text("Ativa: ${campaign.active?.let { if (it) "sim" else "não" } ?: "não informado"} • Autoexclusão: ${campaign.autoExclusion?.let { if (it) "sim" else "não informado"} }")
                                         val rules = campaign.productRules.count { it.matches(product) }

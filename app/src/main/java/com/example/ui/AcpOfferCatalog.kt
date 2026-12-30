@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.data.acp.systemDisplayText
+
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,7 +59,7 @@ internal fun AcpOfferCatalog(
             } catch (_: AcpUnauthorized) {
                 onSessionExpired()
             } catch (failure: Exception) {
-                error = failure.message ?: "Não foi possível carregar os produtos."
+                error = systemDisplayText(failure.message ?: "Não foi possível carregar os produtos.")
             } finally {
                 busy = false
             }
@@ -144,7 +146,7 @@ internal fun AcpOfferCatalog(
                     if (offers.isEmpty()) Text("Nenhuma condição promocional informada para este cadastro.")
                     offers.forEach { offer ->
                         Text(offer.title, fontWeight = FontWeight.Bold)
-                        Text(offer.detail)
+                        Text(systemDisplayText(offer.detail))
                     }
                     product.stockQuantity?.let { Text("Estoque: ${it.quantity()}") }
                 }
