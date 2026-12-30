@@ -7,12 +7,13 @@ on:
       - '.github/data-jobs/churrasco-202612/links.json'
       - '.github/data-jobs/foco-reveillon-2026/**'
       - '.github/data-jobs/foco-janeiro-2027/**'
+      - '.github/data-jobs/verao-janeiro-2027/**'
   workflow_dispatch:
     inputs:
       campaign:
         description: Campanha para publicar
         type: choice
-        options: [hortifruti, churrasco, foco-reveillon, foco-janeiro]
+        options: [hortifruti, churrasco, foco-reveillon, foco-janeiro, verao-janeiro]
         default: hortifruti
 
 permissions:
@@ -49,7 +50,11 @@ jobs:
             changed=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/churrasco-202612/links.json)
             foco=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-reveillon-2026)
             janeiro=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-janeiro-2027)
-            if [[ -n "$janeiro" ]]; then
+            verao=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/verao-janeiro-2027)
+            if [[ -n "$verao" ]]; then
+              [[ -z "$changed" && -z "$foco" && -z "$janeiro" ]]
+              selected=verao-janeiro
+            elif [[ -n "$janeiro" ]]; then
               [[ -z "$changed" && -z "$foco" ]]
               selected=foco-janeiro
             elif [[ -n "$foco" ]]; then
@@ -61,7 +66,7 @@ jobs:
               selected=hortifruti
             fi
           fi
-          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon || "$selected" == foco-janeiro ]]
+          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon || "$selected" == foco-janeiro || "$selected" == verao-janeiro ]]
           echo "name=$selected" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
@@ -90,6 +95,23 @@ jobs:
         run: |
           node --test .github/data-jobs/foco-janeiro-2027/publish.test.mjs
           node .github/data-jobs/foco-janeiro-2027/publish.mjs publish
+      - name: Testar e publicar fundos de verão dos nove temas
+        if: steps.campaign.outputs.name == 'verao-janeiro'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node --test .github/data-jobs/verao-janeiro-2027/publish.test.mjs
+          node .github/data-jobs/verao-janeiro-2027/publish.mjs publish
+      - name: Guardar backup e recibo do verão
+        if: always() && steps.campaign.outputs.name == 'verao-janeiro'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verao-janeiro-2027
+          path: |
+            verao-appearance-before.json
+            verao-publication-result.json
+          retention-days: 30
+          if-no-files-found: ignore
       - name: Guardar backup da agenda e recibo de publicação
         if: always() && steps.campaign.outputs.name == 'hortifruti'
         uses: actions/upload-artifact@v4
