@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {prepare} from './publish.mjs';
+const s=stringValue=>({stringValue});
+const r=(id,start,end,url='prior')=>({mapValue:{fields:{id:s(id),startDate:s(start),endDate:s(end),url:s(url),isActive:{booleanValue:true}}}});
+const blue=r('nrd-festas-2026-ano-blue','2027-01-01','2027-01-07','https://drive.google.com/uc?export=download&id=1mJswAJZMYPKTGvKyYVHZIIJJY_spFwak');
+const assets=[{theme:'blue',driveId:'aaaaaaaaaaaaaaaaaaa',sha256:'a'.repeat(64)},{theme:'foco',driveId:'bbbbbbbbbbbbbbbbbbb',sha256:'b'.repeat(64)}];
+const fixture=()=>({fields:{appearanceRevision:{integerValue:'1'},appearanceThemeBackgrounds:{mapValue:{fields:Object.fromEntries(['blue','foco','glass','expressive','gold','green','multicolor','orange','red'].map(t=>[t,{arrayValue:{values:[...Array.from({length:6},(_,i)=>r(t+'summer'+i,'2027-01-0'+(i+2),'2027-01-0'+(i+2))),...(t==='blue'?[structuredClone(blue)]:[])]}}]))}}}});
+test('só dois fundos e idempotente',()=>{const a=fixture(),p=prepare(a,assets,10);assert.equal(p.changed,2);assert.equal(prepare({fields:p.fields},assets,11).changed,0);assert.equal(a.fields.appearanceRevision.integerValue,'1')});
+test('não substitui ajuste recente de Foco',()=>{const a=fixture();a.fields.appearanceThemeBackgrounds.mapValue.fields.foco.arrayValue.values.push(r('outro','2027-01-01','2027-01-01'));assert.throws(()=>prepare(a,assets))});
+test('não substitui URL azul modificada',()=>{const a=fixture();a.fields.appearanceThemeBackgrounds.mapValue.fields.blue.arrayValue.values.at(-1).mapValue.fields.url=s('new');assert.throws(()=>prepare(a,assets))});
+test('rejeita mudança numa data futura se verão não cobrir',()=>{const a=fixture();a.fields.appearanceThemeBackgrounds.mapValue.fields.blue.arrayValue.values.shift();assert.throws(()=>prepare(a,assets))});
