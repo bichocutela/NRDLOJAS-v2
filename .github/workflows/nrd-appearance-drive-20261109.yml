@@ -8,12 +8,13 @@ on:
       - '.github/data-jobs/foco-reveillon-2026/**'
       - '.github/data-jobs/foco-janeiro-2027/**'
       - '.github/data-jobs/verao-janeiro-2027/**'
+      - '.github/data-jobs/ano-novo-2027-reparo/**'
   workflow_dispatch:
     inputs:
       campaign:
         description: Campanha para publicar
         type: choice
-        options: [hortifruti, churrasco, foco-reveillon, foco-janeiro, verao-janeiro]
+        options: [hortifruti, churrasco, foco-reveillon, foco-janeiro, verao-janeiro, ano-novo-reparo]
         default: hortifruti
 
 permissions:
@@ -51,7 +52,11 @@ jobs:
             foco=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-reveillon-2026)
             janeiro=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/foco-janeiro-2027)
             verao=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/verao-janeiro-2027)
-            if [[ -n "$verao" ]]; then
+            reparo=$(git diff --name-only "$BEFORE" HEAD -- .github/data-jobs/ano-novo-2027-reparo)
+            if [[ -n "$reparo" ]]; then
+              [[ -z "$verao" && -z "$changed" && -z "$foco" && -z "$janeiro" ]]
+              selected=ano-novo-reparo
+            elif [[ -n "$verao" ]]; then
               [[ -z "$changed" && -z "$foco" && -z "$janeiro" ]]
               selected=verao-janeiro
             elif [[ -n "$janeiro" ]]; then
@@ -66,7 +71,7 @@ jobs:
               selected=hortifruti
             fi
           fi
-          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon || "$selected" == foco-janeiro || "$selected" == verao-janeiro ]]
+          [[ "$selected" == hortifruti || "$selected" == churrasco || "$selected" == foco-reveillon || "$selected" == foco-janeiro || "$selected" == verao-janeiro || "$selected" == ano-novo-reparo ]]
           echo "name=$selected" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
@@ -131,4 +136,22 @@ jobs:
             churrasco-appearance-before.json
             churrasco-publication-result.json
           retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Testar e corrigir apenas Azul e Foco de Ano Novo
+        if: steps.campaign.outputs.name == 'ano-novo-reparo'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node --test .github/data-jobs/ano-novo-2027-reparo/publish.test.mjs
+          node .github/data-jobs/ano-novo-2027-reparo/publish.mjs publish
+      - name: Guardar recibo de Ano Novo
+        if: always() && steps.campaign.outputs.name == 'ano-novo-reparo'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ano-novo-2027-reparo
+          path: |
+            ano-novo-appearance-before.json
+            ano-novo-publication-result.json
+          retention-days: 7
           if-no-files-found: ignore
